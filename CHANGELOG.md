@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.4.2] — 2026-11-DD
+## [0.4.2] — 2026-12-03
 
 **In Acrobat Reader, text in some embedded fonts could not be copied,
 searched or read aloud, and form field values were not extracted.** This
