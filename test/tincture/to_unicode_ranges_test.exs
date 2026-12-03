@@ -68,6 +68,20 @@ defmodule Tincture.ToUnicodeRangesTest do
      "c18987ea8e567e202d6fdb73053a8ab39225241df6130a79969f5c92865dd0b0"}
   ]
 
+  @archival "examples/output/archival.pdf"
+
+  # archival.pdf is not 0.4.1's document: 9351462 added a "Display check"
+  # section, whose heading DISPLAY CHECK and body text add one character to
+  # each font, K (U+004B) and k (U+006B). That is the only addition. Its
+  # tables are checked twice: less that one entry, each must be 0.4.1's
+  # table exactly, so every 0.4.1 entry is present and unchanged; and whole,
+  # each is pinned as this branch writes it.
+  @archival_additions %{10 => {"006B", "006B"}, 16 => {"004B", "004B"}}
+  @archival_tables [
+    {@archival, 10, 51, "cb379585936249a40dbe74f63000856f32221ef1d08049226ab319970997dc81"},
+    {@archival, 16, 53, "5acd205992b4670e9345f74ce4433541f2774769ed7254d7da087268d80e8a70"}
+  ]
+
   setup_all do
     {:ok, documents: ToUnicodeMap.documents()}
   end
@@ -109,13 +123,53 @@ defmodule Tincture.ToUnicodeRangesTest do
   end
 
   test "every code maps to what it mapped to in 0.4.1", %{documents: documents} do
-    now =
+    tables =
       for {name, pdf} <- documents,
-          {font, cmap} <- ToUnicodeMap.cmaps(pdf) do
-        {count, sha} = ToUnicodeMap.digest(ToUnicodeMap.table(cmap))
-        {name, font, count, sha}
+          {font, cmap} <- ToUnicodeMap.cmaps(pdf),
+          do: {name, font, ToUnicodeMap.table(cmap)}
+
+    {archival, others} = Enum.split_with(tables, fn {name, _, _} -> name == @archival end)
+
+    assert Enum.map(others, &digest_row/1) ==
+             Enum.reject(@tables_at_0_4_1, &match?({@archival, _, _, _}, &1))
+
+    assert Enum.map(archival, &digest_row/1) == @archival_tables
+
+    without_additions =
+      for {name, font, table} <- archival do
+        addition = Map.fetch!(@archival_additions, font)
+        assert addition in table, "#{name}, font object #{font}: #{inspect(addition)} is missing"
+        digest_row({name, font, List.delete(table, addition)})
       end
 
-    assert now == @tables_at_0_4_1
+    assert without_additions == Enum.filter(@tables_at_0_4_1, &match?({@archival, _, _, _}, &1))
+  end
+
+  defp digest_row({name, font, table}) do
+    {count, sha} = ToUnicodeMap.digest(table)
+    {name, font, count, sha}
+  end
+
+  # The tests above read the default output, whose ToUnicode streams are
+  # compressed. The same documents exported with compress: false must carry
+  # the same map, byte for byte, so the fix holds on both paths.
+  test "compress: false writes the same ToUnicode bytes the default compresses" do
+    compressed = ToUnicodeMap.built_documents([])
+    uncompressed = ToUnicodeMap.built_documents(compress: false)
+
+    assert Enum.map(compressed, &elem(&1, 0)) == Enum.map(uncompressed, &elem(&1, 0))
+
+    for {{name, pdf}, {_name, plain}} <- Enum.zip(compressed, uncompressed) do
+      filters = ToUnicodeMap.filters(pdf)
+      assert filters != [], "#{name} has no ToUnicode map"
+
+      assert Enum.all?(filters, &(&1 == {:name, "FlateDecode"})),
+             "#{name}: the default output's ToUnicode is not Flate-compressed"
+
+      assert Enum.all?(ToUnicodeMap.filters(plain), &is_nil/1),
+             "#{name}: the compress: false output's ToUnicode carries a /Filter"
+
+      assert ToUnicodeMap.cmaps(pdf) == ToUnicodeMap.cmaps(plain), name
+    end
   end
 end

@@ -5,6 +5,7 @@ defmodule TinctureTest do
   import Tincture.Test.PDFObjects, only: [decoded: 1]
 
   alias Tincture.Test.PDFObjects
+  alias Tincture.Test.ToUnicodeMap
   alias Tincture.Typography.RichText
 
   test "new/0 builds a pdf state struct" do
@@ -1362,20 +1363,22 @@ defmodule TinctureTest do
     # The four share the high surrogate D83D, so the CIDToGIDMap falls back
     # to /Identity and says so; that is not what this test is about.
     capture_log(fn ->
-      pdf_binary =
-        Tincture.new()
-        |> Tincture.register_ttf_font("DemoUnicodeNonBMPBlock", path)
-        |> Tincture.set_font("DemoUnicodeNonBMPBlock", 12)
-        |> Tincture.text_at(50, 700, "\u{1F4FE}\u{1F4FF}\u{1F500}\u{1F501}")
-        |> Tincture.export()
-
-      send(self(), {:pdf, pdf_binary})
+      pdf = non_bmp_block_document(path)
+      send(self(), {:pdf, Tincture.export(pdf), Tincture.export(pdf, compress: false)})
     end)
 
-    assert_received {:pdf, pdf_binary}
+    assert_received {:pdf, pdf_binary, uncompressed}
 
-    assert pdf_binary =~ "<D83DDCFE> <D83DDCFF> <D83DDCFE>\n<D83DDD00> <D83DDD01> <D83DDD00>"
-    refute pdf_binary =~ "<D83DDCFE> <D83DDD01>"
+    assert decoded(pdf_binary) =~
+             "<D83DDCFE> <D83DDCFF> <D83DDCFE>\n<D83DDD00> <D83DDD01> <D83DDD00>"
+
+    refute decoded(pdf_binary) =~ "<D83DDCFE> <D83DDD01>"
+
+    # The default compresses the map; compress: false must write the same
+    # map, byte for byte.
+    assert ToUnicodeMap.filters(pdf_binary) == [{:name, "FlateDecode"}]
+    assert ToUnicodeMap.filters(uncompressed) == [nil]
+    assert ToUnicodeMap.cmaps(pdf_binary) == ToUnicodeMap.cmaps(uncompressed)
 
     File.rm(path)
   end
@@ -6505,6 +6508,14 @@ defmodule TinctureTest do
       >>
 
     <<0::16-big, 1::16-big, 3::16-big, 1::16-big, 12::32-big, subtable::binary>>
+  end
+
+  # U+1F4FE-U+1F501 drawn in the format 12 font at `path`, unexported.
+  defp non_bmp_block_document(path) do
+    Tincture.new()
+    |> Tincture.register_ttf_font("DemoUnicodeNonBMPBlock", path)
+    |> Tincture.set_font("DemoUnicodeNonBMPBlock", 12)
+    |> Tincture.text_at(50, 700, "\u{1F4FE}\u{1F4FF}\u{1F500}\u{1F501}")
   end
 
   defp cmap_format12(groups) do

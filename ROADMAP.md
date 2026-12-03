@@ -304,7 +304,7 @@ What remains:
 ## 2. Archival — PDF/A
 
 **Status:** `examples/output/archival.pdf` passes veraPDF 1.30.2 in CI on
-every commit; at 0.4.1: PDF/A-2b (144 of 144 rules, 3488 of 3488 checks), PDF/A-2u
+every commit; at 0.4.2: PDF/A-2b (144 of 144 rules, 3488 of 3488 checks), PDF/A-2u
 (146 of 146 rules, 4170 of 4170 checks) and **PDF/A-2a** (153 of 153 rules,
 4514 of 4514 checks) — and the PDF/UA-1 profile at the same time (106 of 106
 rules, 2496 of 2496 checks), since 2a is the accessible archival level and
