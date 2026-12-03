@@ -1,11 +1,11 @@
 # Compare the examples built with `compress: false` with the bytes pinned for
-# them: those Tincture 0.4.1, the release before stream compression, wrote.
+# them: those Tincture 0.4.2, the release before stream compression, wrote.
 #
 #     TINCTURE_EXAMPLES_UNCOMPRESSED=1 mix examples
 #     elixir scripts/check_uncompressed_examples.exs
 #
 # `compress: false` is meant to change nothing but compression, so every
-# example built with it must be byte-identical to 0.4.1's file. Those files
+# example built with it must be byte-identical to 0.4.2's file. Those files
 # are pinned by SHA-256 in scripts/uncompressed_examples.tsv, one row per
 # committed example: its path under examples/output, its size, and the hash.
 # An example whose own script has changed since is pinned to its new bytes

@@ -237,7 +237,7 @@ jobs:
 
       # compress: false is meant to change nothing but compression. Built with
       # it, into tmp/examples-uncompressed, every example must be the bytes
-      # pinned for it: 0.4.1's, the release before compression, unless the
+      # pinned for it: 0.4.2's, the release before compression, unless the
       # example itself has changed since (scripts/uncompressed_examples.tsv).
       - name: Built uncompressed, the examples match their pinned bytes
         env:

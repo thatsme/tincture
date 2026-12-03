@@ -33,7 +33,7 @@ The committed PDFs are compressed, as `export/2` writes by default. To read
 their content streams as text, build them uncompressed; they are then written
 to `tmp/examples-uncompressed/` and the committed files are left alone. CI
 builds them this way too, and checks each against its pinned bytes in
-`scripts/uncompressed_examples.tsv`: those 0.4.x wrote, unless the example
+`scripts/uncompressed_examples.tsv`: those 0.4.2 wrote, unless the example
 itself has changed since, as `archival.exs` has:
 
     TINCTURE_EXAMPLES_UNCOMPRESSED=1 mix examples

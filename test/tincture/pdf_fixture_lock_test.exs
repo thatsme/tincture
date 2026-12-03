@@ -3,7 +3,7 @@ defmodule Tincture.PDFFixtureLockTest do
   Locks the bytes of the fixture documents, twice.
 
   Exported with `compress: false`, each document must still be the bytes
-  0.4.x wrote for it: `<name>.sha256` was pinned before streams were
+  0.4.2 wrote for it: `<name>.sha256` was pinned before streams were
   compressed and is unchanged, so this proves compression changed nothing
   else. Exported with the defaults, it is pinned by `<name>.compressed.sha256`.
   Both depend on the reference zlib; see `Tincture.ZlibCanaryTest`.

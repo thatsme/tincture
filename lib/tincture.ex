@@ -2336,9 +2336,9 @@ defmodule Tincture do
       ToUnicode maps and the ICC output profile. Defaults to `true`. The XMP
       metadata is never compressed, so tools that are not PDF-aware can read
       it, and images keep the filters they always have. `compress: false`
-      writes the bytes 0.4.x wrote, which is useful for reading a document's
+      writes the bytes 0.4.2 wrote, which is useful for reading a document's
       content streams as text, or for comparing output byte for byte with
-      what 0.4.x wrote. Any value but `true` or `false` raises
+      what 0.4.2 wrote. Any value but `true` or `false` raises
       `ArgumentError`.
 
   Any other key raises `ArgumentError`, naming every unknown key and the known
