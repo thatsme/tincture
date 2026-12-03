@@ -1,6 +1,6 @@
 defmodule Tincture.Test.ToUnicodeMap do
   @moduledoc """
-  Reads the ToUnicode CMaps of a PDF file as written: each font's `bfrange`
+  Reads the ToUnicode CMaps of a PDF file, decoded: each font's `bfrange`
   and `bfchar` lines, and the code-to-Unicode table they define.
 
   It also builds the documents the ToUnicode tests run on, so that the same
@@ -23,13 +23,38 @@ defmodule Tincture.Test.ToUnicodeMap do
 
   @doc """
   Every ToUnicode CMap in the file, as `{font object number, CMap data}`,
-  one per CMap object, sorted by object number. Raises on a filtered stream:
-  these files write ToUnicode uncompressed.
+  one per CMap object, sorted by object number. The data is decoded
+  (`Tincture.Test.PDFObjects.stream!/4`), so a compressed map reads the same
+  as one written uncompressed.
   """
   @spec cmaps(binary()) :: [{non_neg_integer(), binary()}]
   def cmaps(pdf) do
     %{objects: objects} = PDFObjects.read(pdf)
 
+    objects
+    |> cmap_objects()
+    |> Enum.map(fn {cmap_number, font_number} ->
+      {font_number, PDFObjects.stream!(pdf, objects, cmap_number, [])}
+    end)
+  end
+
+  @doc """
+  The `/Filter` of every ToUnicode CMap in the file, in `cmaps/1`'s order:
+  `nil` for a map written uncompressed.
+  """
+  @spec filters(binary()) :: [term()]
+  def filters(pdf) do
+    %{objects: objects} = PDFObjects.read(pdf)
+
+    objects
+    |> cmap_objects()
+    |> Enum.map(fn {cmap_number, _font_number} ->
+      objects |> Map.fetch!(cmap_number) |> Map.fetch!(:value) |> Map.get("Filter")
+    end)
+  end
+
+  # `{CMap object number, font object number}`, one per CMap object, sorted.
+  defp cmap_objects(objects) do
     objects
     |> Enum.flat_map(fn {number, %{value: value}} ->
       case value do
@@ -39,17 +64,6 @@ defmodule Tincture.Test.ToUnicodeMap do
     end)
     |> Enum.uniq_by(fn {cmap_number, _font} -> cmap_number end)
     |> Enum.sort()
-    |> Enum.map(fn {cmap_number, font_number} ->
-      %{value: dict, stream_at: at} = Map.fetch!(objects, cmap_number)
-
-      if Map.has_key?(dict, "Filter") do
-        raise ArgumentError,
-              "ToUnicode object #{cmap_number} carries a /Filter; read it decoded"
-      end
-
-      length = PDFObjects.resolve(Map.fetch!(dict, "Length"), objects)
-      {font_number, binary_part(pdf, at, length)}
-    end)
   end
 
   @doc """
@@ -143,38 +157,47 @@ defmodule Tincture.Test.ToUnicodeMap do
       |> Enum.sort()
       |> Enum.map(&{&1, File.read!(&1)})
 
-    examples ++
-      [
-        {"whole font", whole_font()},
-        {"full_font field", full_font_field()},
-        {"subset across 256 boundaries", straddling_subset()},
-        {"the 1,202 codes", all_codes()}
-      ]
+    examples ++ built_documents([])
+  end
+
+  @doc """
+  The four documents `documents/0` builds rather than reads, exported with
+  `export_opts`: a font embedded whole, a field font embedded whole with
+  `full_font: true`, the straddling subset, and the 1,202 codes.
+  """
+  @spec built_documents(keyword()) :: [{String.t(), binary()}]
+  def built_documents(export_opts) do
+    [
+      {"whole font", whole_font(export_opts)},
+      {"full_font field", full_font_field(export_opts)},
+      {"subset across 256 boundaries", straddling_subset(export_opts)},
+      {"the 1,202 codes", all_codes(export_opts)}
+    ]
   end
 
   # Text outside WinAnsi, so the font is written as a Type0 font with a
   # ToUnicode map, as the straddling subset below; here the font is whole.
-  defp whole_font do
+  defp whole_font(export_opts) do
     Tincture.new()
     |> Tincture.register_ttf_font("Sans", @sans, subset: :none)
     |> Tincture.set_font("Sans", 12)
     |> Tincture.text_at(72, 700, straddling_text())
-    |> Tincture.export()
+    |> Tincture.export(export_opts)
   end
 
-  defp full_font_field do
+  defp full_font_field(export_opts) do
     Tincture.new()
     |> Tincture.register_ttf_font("Sans", @sans)
     |> Tincture.text_field(72, 700, 200, 20, "name", font: "Sans", value: "Ada", full_font: true)
-    |> Tincture.export()
+    |> Tincture.export(export_opts)
   end
 
-  defp straddling_subset do
+  defp straddling_subset(export_opts) do
     Tincture.new()
     |> Tincture.register_ttf_font("Sans", @sans)
     |> Tincture.set_font("Sans", 12)
     |> Tincture.text_at(72, 700, straddling_text())
-    |> Tincture.export()
+    |> Tincture.export(export_opts)
   end
 
   defp straddling_text do
@@ -182,7 +205,7 @@ defmodule Tincture.Test.ToUnicodeMap do
     |> Enum.map_join(" ", fn range -> Enum.map_join(range, "", &<<&1::utf8>>) end)
   end
 
-  defp all_codes do
+  defp all_codes(export_opts) do
     lines =
       for {lo, hi} <- @ranges, start <- Enum.take_every(lo..hi, 16) do
         start..min(start + 15, hi) |> Enum.map_join(" ", &<<&1::utf8>>)
@@ -204,7 +227,7 @@ defmodule Tincture.Test.ToUnicodeMap do
         {pdf, i + 1}
       end)
 
-    Tincture.export(pdf)
+    Tincture.export(pdf, export_opts)
   end
 
   defp hex(integer, width),
