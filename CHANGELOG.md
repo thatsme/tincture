@@ -24,7 +24,7 @@ XMP stays readable to tools that do not parse PDF (ISO 32000-1 14.3.2).
   - the memory export adds to the VM is unchanged, about 0.9 GB at 1,000
     pages. ROADMAP section 9 gives the method.
 
-`compress: false` on `export/2` and `save/3` writes the bytes 0.4.x wrote.
+`compress: false` on `export/2` and `save/3` writes the bytes 0.4.2 wrote.
 `export/2` and `save/3` now raise on an option they do not know, as 0.4.1's
 warning announced. [Upgrading from 0.4.x](#upgrading-from-04x) says what a
 test suite will see, and what to do.
@@ -49,12 +49,12 @@ test suite will see, and what to do.
   different bytes. *Migration:* inflate the streams before reading them,
   locating each stream's data by its `/Length` (compressed data can contain
   any byte, including the bytes of `endstream`), or export with
-  `compress: false`, which writes 0.4.x's bytes.
+  `compress: false`, which writes 0.4.2's bytes.
 
 ### Added
 
 - **`compress:` on `export/2` and `save/3`**, `true` by default. `false`
-  writes every stream uncompressed, byte for byte as 0.4.x wrote it. Any
+  writes every stream uncompressed, byte for byte as 0.4.2 wrote it. Any
   value but `true` or `false` raises `ArgumentError`.
 - **Images in a validated example.** `archival.exs` places a PNG with
   transparency, written with a soft mask, and a baseline JPEG, each a
@@ -126,7 +126,7 @@ with what it sees and what to do:
 | Slices a stream out of the file by searching for `stream` and `endstream` | compressed bytes, or a stream cut short | the data is Flate, and Flate data can contain the bytes of `endstream` | find the data by `/Length`, then inflate it |
 | Checks a document's content streams with a parser of its own, including on committed files read from disk | Flate data where operators were | the same | inflate first, or check files built with `compress: false` |
 | Extracts an embedded font program (`FontFile2` or `FontFile3`) | Flate data | the program is compressed; `/Length1` stays the program's decoded size | inflate, and compare the result with `/Length1` |
-| Pins the output's hash or size | a different hash and a smaller size | every document's bytes change | pin again, or pin output built with `compress: false`, which is 0.4.x's |
+| Pins the output's hash or size | a different hash and a smaller size | every document's bytes change | pin again, or pin output built with `compress: false`, which is 0.4.2's |
 | Decrypts the streams of an encrypted document and reads them | Flate data after decryption | streams are compressed and then encrypted, the order ISO 32000-1 7.6.2 gives | decrypt, then inflate |
 | Calls `export/2` or `save/3` with an unknown option and expects the 0.4.1 warning, or expects the output unchanged | `ArgumentError` | 0.4.1's warning (W10) announced the raise | correct or remove the key, and assert the raise if the test is about it |
 | Calls any of the 35 functions under Deprecated with an unknown option (not from 0.4.1's suite; see below) | a warning on standard error | W11; it will raise in 0.6.0 | correct or remove the key |
@@ -1609,7 +1609,7 @@ the public API under this name is new and may still move before 1.0.
   keep functions total.
 
 [Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/thatsme/tincture/compare/v0.4.1...v0.5.0
+[0.5.0]: https://github.com/thatsme/tincture/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/thatsme/tincture/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/thatsme/tincture/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/thatsme/tincture/compare/v0.3.13...v0.4.0

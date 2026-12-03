@@ -53,7 +53,7 @@ are as measured at 0.5.0:
 | | `archival_form.pdf` | 153 of 153 rules, 7475 of 7475 checks |
 | | `signed_archival.pdf` | 153 of 153 rules, 2021 of 2021 checks |
 
-[PAC](https://pac.pdf-accessibility.org) 2026, a second and independent
+[PAC](https://pac.pdf-accessibility.org) 2026.1, a second and independent
 PDF/UA checker, was run as a manual audit on 2026-11-10 on each PDF/UA
 document above, as committed at `7688995`, with its streams compressed.
 **Seven passed; `compliant.pdf` passed with two advisory Quality warnings**
@@ -173,7 +173,7 @@ and what to do.
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.0: 1,990 tests · coverage: CI fails below 80%; 91.9% in CI at 0.5.0
+At 0.5.0: 1,995 tests · coverage: CI fails below 80%; 91.9% in CI at 0.5.0
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir

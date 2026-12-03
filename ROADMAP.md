@@ -18,7 +18,7 @@ covered by the test suite only)
 
 | | |
 |---|---|
-| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.0: 106 of 106 rules on each of eight documents, three of them forms. PAC 2026 audit of all eight, 2026-11-10, on the files at `7688995`: passed on each, with two advisory Quality warnings on `compliant.pdf` ([the README](README.md#checked-against-real-validators) lists the files' hashes). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
+| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.0: 106 of 106 rules on each of eight documents, three of them forms. PAC 2026.1 audit of all eight, 2026-11-10, on the files at `7688995`: passed on each, with two advisory Quality warnings on `compliant.pdf` ([the README](README.md#checked-against-real-validators) lists the files' hashes). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
 | Archival — PDF/A-2b, 2u, 2a | passes veraPDF 1.30.2 in CI on every commit; at 0.5.0: up to 153 of 153 rules, on three documents: a report, a form and a signed document ([2](#2-archival--pdfa)) |
 | Digital signatures | SHA-256, SHA-384 and SHA-512 verified by an independent verifier in the test suite; `signed.pdf` and `signed_archival.pdf` pass `openssl cms -verify` in CI on every commit, for integrity only, since their certificates are self-signed ([3](#3-digital-signatures)) |
 | Forms | every field type with its own appearance, embedded fonts in fields, tagged and archival forms; validated by veraPDF at PDF/UA-1 and PDF/A-2a, 2b and 2u in CI ([6](#6-forms-completed)) |
@@ -88,7 +88,7 @@ GPOS kerning, GSUB ligatures), page templates with pagination, tables, JPEG and
 PNG images with alpha, interactive forms with every field type, AES-256
 encryption, tagged PDF for accessibility, PDF/A archival output, digital
 signatures, links within and between documents, telemetry. No required runtime
-dependencies. At 0.5.0: 1,990 tests; coverage: CI fails below 80%, and
+dependencies. At 0.5.0: 1,995 tests; coverage: CI fails below 80%, and
 measured 91.9% in CI at 0.5.0;
 Credo `--strict` clean with pre-existing findings in `lib/` exempted inline one
 by one and `test/` and `scripts/` exempt from the structural checks, clean
@@ -190,7 +190,7 @@ publicly, and it should stay that way — that parser is the seed of
 **Status:** `examples/output/accessible.pdf` passes veraPDF 1.30.2 (PDF/UA-1
 profile) in CI on every commit; at 0.5.0: 106 of 106 rules, 1698 of 1698
 checks. PAC
-2026 audit, 2026-11-10, on the files at `7688995`: this document and the
+2026.1 audit, 2026-11-10, on the files at `7688995`: this document and the
 seven other PDF/UA examples passed, `compliant.pdf` with two advisory
 Quality warnings on its footnote
 ([the README](README.md#checked-against-real-validators) gives the files'
@@ -314,7 +314,7 @@ every commit; at 0.5.0: PDF/A-2b (144 of 144 rules, 3488 of 3488 checks), PDF/A-
 (146 of 146 rules, 4170 of 4170 checks) and **PDF/A-2a** (153 of 153 rules,
 4514 of 4514 checks) — and the PDF/UA-1 profile at the same time (106 of 106
 rules, 2496 of 2496 checks), since 2a is the accessible archival level and
-subsumes the tagging requirement. PAC 2026 audit, 2026-11-10, on the file at
+subsumes the tagging requirement. PAC 2026.1 audit, 2026-11-10, on the file at
 `7688995`: passed. PAC does not check PDF/A.
 
     verapdf --flavour 2a  examples/output/archival.pdf
