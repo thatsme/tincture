@@ -30,7 +30,7 @@ covered by the test suite only)
 | | |
 |---|---|
 | 0.5.1 | **The right glyphs above U+007F.** An OpenType (`.otf`) font draws blank or wrong glyphs once its text has a character above U+007F, and a TrueType font does with some characters above U+FFFF ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.1-glyph-mapping.md)). No function is added or removed; some fonts that cannot be drawn correctly raise |
-| 0.5.2 | **Glyphs missing from a TrueType subset.** Characters above U+007E with `subset: :ascii_basic`, and characters with a variation selector that has its own glyph, are drawn blank (same design, "Next") |
+| 0.5.2 | **Glyphs missing from a TrueType subset, and field text cut off.** Characters above U+007E with `subset: :ascii_basic`, and characters with a variation selector that has its own glyph, are drawn blank. A form field's value in a font with a very tall bounding box, such as Noto Sans JP, is placed too low and cut off (same design, "Next") |
 | 0.5.3 | **Layout time on long text.** Finding why it grows faster than the text, and fixing it ([9](#9-operability)). No change to the API |
 | 0.6.0 | **Signatures for Europe.** The PAdES signature format, and incremental updates, so that a document can carry more than one signature ([3](#3-digital-signatures)). An unknown option raises everywhere, as 0.5.0's warning says |
 
