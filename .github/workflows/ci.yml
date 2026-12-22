@@ -288,64 +288,31 @@ jobs:
       # Every conformance claim in the README rests on veraPDF, so it runs
       # here rather than on whichever machine last had it installed. Through
       # 0.2.0 it did not, which is how a tagged link that was unreachable from
-      # the structure tree shipped twice.
-      - name: Set up Java for veraPDF
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # Pinned to the version the README, ROADMAP and examples/README name.
-      # The unversioned verapdf-installer.zip follows the latest release, so a
-      # veraPDF release could change what CI validates against with no change
-      # here. Moving to a new version is a deliberate edit to this URL and to
-      # those three documents together.
-      - name: Install veraPDF
-        run: |
-          curl -sSfL -o verapdf-installer.zip https://software.verapdf.org/rel/1.30/verapdf-greenfield-1.30.2-installer.zip
-          unzip -q verapdf-installer.zip -d verapdf-installer
-          cat > auto-install.xml <<XML
-          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-          <AutomatedInstallation langpack="eng">
-            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
-            <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
-              <installpath>$HOME/verapdf</installpath>
-            </com.izforge.izpack.panels.target.TargetPanel>
-            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
-              <pack index="0" name="veraPDF GUI" selected="true"/>
-              <pack index="1" name="veraPDF Batch files" selected="true"/>
-              <pack index="2" name="veraPDF Validation model" selected="false"/>
-              <pack index="3" name="veraPDF Documentation" selected="false"/>
-              <pack index="4" name="veraPDF Sample Plugins" selected="false"/>
-            </com.izforge.izpack.panels.packs.PacksPanel>
-            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
-            <com.izforge.izpack.panels.finish.SimpleFinishPanel id="finish"/>
-          </AutomatedInstallation>
-          XML
-          java -jar verapdf-installer/verapdf-greenfield-*/verapdf-izpack-installer-*.jar auto-install.xml
-
+      # the structure tree shipped twice. It runs in the container
+      # scripts/compose.yaml pins, as a local run does.
+      #
       # A machine-readable report per claim, uploaded whether or not the run
       # passes. A conformance claim a stranger cannot check for themselves is a
       # claim they have to take on trust.
       - name: Validate the examples
         run: |
           set -u
-          verapdf="$HOME/verapdf/verapdf"
+          # No stdin: the loop below reads its list from there.
+          verapdf() {
+            docker compose -f scripts/compose.yaml run --rm -T verapdf "$@" < /dev/null
+          }
           mkdir -p verapdf-reports
-          "$verapdf" --version | tee verapdf-reports/verapdf-version.txt
+          verapdf --version | tee verapdf-reports/verapdf-version.txt
 
-          status=0
+          report() { echo "verapdf-reports/$(echo "$2" | tr '/ ' '__')-$1.xml"; }
+
+          # Four at a time: each is a container and a Java process of its own.
+          claims=()
           while read -r flavour document; do
-            pdf="examples/output/$document.pdf"
-            report="verapdf-reports/$(echo "$document" | tr '/ ' '__')-$flavour.xml"
-            "$verapdf" --flavour "$flavour" --format mrr "$pdf" > "$report"
-
-            if "$verapdf" --flavour "$flavour" --format text "$pdf" | grep -q '^PASS'; then
-              echo "PASS  $document  $flavour"
-            else
-              echo "FAIL  $document  $flavour"
-              status=1
-            fi
+            claims+=("$flavour $document")
+            while [ "$(jobs -rp | wc -l)" -ge 4 ]; do wait -n || true; done
+            verapdf --flavour "$flavour" --format mrr "examples/output/$document.pdf" \
+              > "$(report "$flavour" "$document")" &
           done <<CLAIMS
           ua1 compliant
           ua1 accessible
@@ -371,6 +338,21 @@ jobs:
           ua1 linked/Main-report
           ua1 linked/Attached documents/Appendix-A
           CLAIMS
+          wait
+
+          # The verdict is the report's own. A file veraPDF could not read has
+          # none, and fails.
+          status=0
+          for claim in "${claims[@]}"; do
+            read -r flavour document <<< "$claim"
+            xml=$(report "$flavour" "$document")
+            if grep -q ' isCompliant="true"' "$xml" && ! grep -q ' isCompliant="false"' "$xml"; then
+              echo "PASS  $document  $flavour"
+            else
+              echo "FAIL  $document  $flavour"
+              status=1
+            fi
+          done
 
           exit $status
 

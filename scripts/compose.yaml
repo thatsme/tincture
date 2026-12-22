@@ -5,7 +5,7 @@
 #     docker compose -f scripts/compose.yaml run --rm checks scripts/text_check.py
 #
 # Every path is relative to the repository, which is mounted as the working
-# directory. Neither container has a network.
+# directory. No container has a network.
 name: tincture
 
 services:
@@ -21,6 +21,20 @@ services:
       - ..:/w
       # Hides packages installed there on the host: the image has its own.
       - /w/scripts/viewer_pdfjs/node_modules
+
+  # veraPDF, for PDF/A and PDF/UA. Its arguments are its own:
+  #
+  #     docker compose -f scripts/compose.yaml run --rm verapdf \
+  #       --flavour ua1 examples/output/compliant.pdf
+  #
+  # Pinned to the version the README, ROADMAP and examples/README name. Moving
+  # to a new one is an edit to this line and to those three documents together.
+  verapdf:
+    image: verapdf/cli:v1.30.2@sha256:d5ee329657cf9bc4b2400392dd54c7d0a0ce9980ff6fa2da5590eebeec007cdb
+    network_mode: none
+    working_dir: /w
+    volumes:
+      - ..:/w:ro
 
   # The Factur-X validator, for facturx_check.exs.
   mustang:

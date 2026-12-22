@@ -98,6 +98,10 @@ gates, but a failure discovered after tagging costs a version number.
        verapdf --flavour ua1 "examples/output/linked/Main-report.pdf"
        verapdf --flavour ua1 "examples/output/linked/Attached documents/Appendix-A.pdf"
 
+   `verapdf` here is version 1.30.2, installed or in its container:
+
+       verapdf() { docker compose -f scripts/compose.yaml run --rm verapdf "$@"; }
+
    All must report `PASS`. CI runs the same seventeen, listed in the Examples
    job of `.github/workflows/ci.yml`, and uploads the reports, so
    this is a pre-flight rather than the only run — but veraPDF belongs on the
