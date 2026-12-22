@@ -9,7 +9,7 @@
 #   verapdf unreadable  veraPDF gives an error and no verdict
 #   own <rule>       scripts/ua_check.py fails this rule
 #   record           scripts/reading_check.py finds the file reads differently
-#                    from its reviewed record
+#                    from its record
 #
 # scripts/matterhorn_check.py makes a file with each fault, and requires
 # exactly this check to notice it.

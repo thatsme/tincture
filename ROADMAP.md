@@ -288,7 +288,8 @@ What remains:
   and no Linux build, so it cannot join the automated set the way veraPDF has.
   It was run by hand: on 2026-10-19 and 2026-11-05 on the files before 0.5.0,
   and on 2026-11-10 on all eight, at `7688995`, after 0.5.0 compressed their
-  streams. A PAC result describes the files it was run on, and no others.
+  streams. A PAC result describes the files it was run on, and no others; the
+  README names the four that have changed since.
   `scripts/ua_check.py` now looks for the same defects on every commit, and
   for text contrast. `scripts/matterhorn_check.sh` proves that each testable
   condition of the Matterhorn Protocol, which PAC says it follows, is noticed

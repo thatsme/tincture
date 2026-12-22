@@ -8,8 +8,8 @@ Runs in the `checks` container, after
     checks scripts/reading_check.py --update     write the records again
 
 Whether a tag suits its text, and whether the reading order makes sense, takes
-a person. That judgement is made on the records in test/fixtures/reading/,
-when one is written or changes. They hold each document's tags, in order, with
+a person. The records in test/fixtures/reading/ are what to judge it by, when
+one is written or changes. They hold each document's tags, in order, with
 their text, alternative text, language and attributes, and the text outside
 every tag, which is not read aloud.
 

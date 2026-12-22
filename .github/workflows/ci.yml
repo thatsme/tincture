@@ -522,7 +522,7 @@ jobs:
           $CHECKS scripts/ua_check.py --calibrate
           $CHECKS scripts/ua_check.py
 
-      # What a screen reader is given, against the reviewed records.
+      # What a screen reader is given, against the records.
       - name: Check that the PDF/UA examples read as recorded
         run: $CHECKS scripts/reading_check.py
 

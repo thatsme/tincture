@@ -1,14 +1,16 @@
 # An accessibility check beyond veraPDF
 
-Status: **implemented**: rules 1 to 8, in `scripts/ua_check.py`.
+Status: **implemented**: the rules in `scripts/ua_check.py`, the records in
+`scripts/reading_check.py`, and the proof of both in
+`scripts/matterhorn_check.sh`.
 
 ## The case
 
 veraPDF runs on every commit and checks the machine rules of PDF/UA-1. PAC, a
 second checker, has found defects veraPDF passes. PAC is a Windows desktop
 application with no command line, so it could only run by hand, on a release's
-files, and a defect it would catch could sit in the tree until then. Its vendor sells the
-same engine as a licensed service; this project does not use it.
+files, and a defect it would catch could sit in the tree until then. Its vendor
+sells the same engine as a licensed service; this project does not use it.
 
 This is a check of our own, run in CI on every PDF/UA example, for the
 rules PAC has shown to matter and veraPDF does not cover. It replaces the PAC
@@ -171,7 +173,9 @@ each condition, and `scripts/matterhorn_check.sh` proves it with a faulty file.
   font, whose cmap `ua_check.py` reads.
 - **The human conditions** are of two kinds. 13 concern things Tincture does
   not write, or a font licence, which a program can find. For the other 34,
-  `scripts/reading_check.py` holds each document to a reviewed record.
+  `scripts/reading_check.py` holds each document to a record of how it
+  reads. It notices a change; whether the recorded reading is a good one takes
+  a person.
 - **For a human condition the faulty file is one example of the fault**, not
   all of them.
 - **Validators miss more than this list shows.** A
@@ -198,6 +202,8 @@ it ran on.
 
 1. ~~Rules 1 to 7, `--calibrate`, `--self-test`, and the CI step.~~ Done.
 2. ~~Rule 8, measured on the examples first.~~ Done.
+3. ~~The later rules, the reading records, and a faulty file for every testable
+   condition of the Matterhorn Protocol.~~ Done.
 
 The footnote in `compliant.pdf` is a separate change: giving `Note` a `Lbl`
 and a reference would clear both advisories, and needs a look at what the

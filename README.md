@@ -95,11 +95,11 @@ PDF/UA-1 rules. It does not mean that every document made with Tincture
 conforms, and two things limit it even for these:
 
 - **Rules with nothing to check.** 88 of the 106 rules had something to check
-  in these nine documents. The other 18 had nothing to check: `7.1-5`, `7.2-7`, `7.2-26`, `7.2-27`, `7.2-28`,
-  `7.2-38`, `7.4.4-2`, `7.7-1`, `7.10-1`, `7.10-2`, `7.16-1`, `7.18.2-1`,
-  `7.18.6.2-1`, `7.18.6.2-2`, `7.18.8-1`, `7.21.3.3-2`, `7.21.3.3-3`,
-  `7.21.4.2-1`. A rule with nothing to check counts as passed, so for those 18
-  the table says nothing.
+  in these nine documents. The other 18 had nothing to check: `7.1-5`,
+  `7.2-7`, `7.2-26`, `7.2-27`, `7.2-28`, `7.2-38`, `7.4.4-2`, `7.7-1`,
+  `7.10-1`, `7.10-2`, `7.16-1`, `7.18.2-1`, `7.18.6.2-1`, `7.18.6.2-2`,
+  `7.18.8-1`, `7.21.3.3-2`, `7.21.3.3-3`, `7.21.4.2-1`. A rule with nothing to
+  check counts as passed, so for those 18 the table says nothing.
 - **What no program can judge.** Whether a tag suits its text, and whether the
   reading order makes sense, takes a person.
 
@@ -115,9 +115,9 @@ one PDF with each of the 134 faults, and fails unless it is noticed:
 | [`ua_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/ua_check.py), for what veraPDF misses and what Tincture never writes | 22 |
 | [the reading records](https://github.com/thatsme/tincture/tree/main/test/fixtures/reading): each document's tags, in order, with their text, as a screen reader is given them | 34 |
 
-For the last 34, the record is reviewed when it is written, and CI fails when a
-document no longer reads as recorded. That shows a change. It does not show that the
-first judgement was right, which is why the records are public.
+For the last 34, CI fails when a document no longer reads as recorded. That
+shows a change. It does not show that the recorded reading is a good one, which
+is why the records are public.
 
 Writing them found a fault every tool had passed: until 0.5.0, the running
 header and footer of a tagged document did not say that they were one (clause
@@ -167,11 +167,15 @@ legally valid, depends on the XML it is given.
 [PAC](https://pac.pdf-accessibility.org) 2026.1, a second and independent
 PDF/UA checker, was run as a manual audit on 2026-11-10 on each PDF/UA
 document above but `facturx.pdf`, which is newer, as committed at `7688995`,
-with its streams compressed.
-**Seven passed; `compliant.pdf` passed with two advisory Quality warnings**
-on its footnote: the `Note` is not referenced by a `Link`, and contains no
-`Lbl`. Both are best practice for footnotes rather than PDF/UA-1
-requirements, and PAC has reported them since 0.3.4. The files audited:
+with its streams compressed. **Seven passed; `compliant.pdf` passed with two
+advisory Quality warnings** on its footnote: the `Note` is not referenced by a
+`Link`, and contains no `Lbl`. Both are best practice for footnotes rather
+than PDF/UA-1 requirements, and PAC has reported them since 0.3.4.
+
+Four of the files have changed since, and PAC has not been run on them as they
+are now: `accessible.pdf`, `archival_form.pdf`, `tagged_form.pdf` and
+`linked/Attached documents/Appendix-A.pdf`. The other four are still the files
+audited, as their hashes show:
 
 | Document | SHA-256 |
 |---|---|
