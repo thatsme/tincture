@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.0] — 2026-12-DD
+## [0.5.0] — 2026-12-22
 
 **Electronic invoices.** Tincture writes Factur-X files, called ZUGFeRD in
 Germany: one PDF holding the page a person reads and the XML that accounting
