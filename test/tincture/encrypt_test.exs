@@ -386,6 +386,16 @@ defmodule Tincture.EncryptTest do
       assert Enum.any?(assert_streams_decrypt(pdf), &(&1.data =~ "(Reset) Tj"))
     end
 
+    test "an attached file" do
+      pdf =
+        Tincture.attach_file(Tincture.new(), "prices.csv", "bolt,0.10",
+          mime_type: "text/csv",
+          relationship: :data
+        )
+
+      assert Enum.any?(assert_streams_decrypt(pdf), &(&1.data == "bolt,0.10"))
+    end
+
     test "a signature field's appearance" do
       pdf = Tincture.signature_field(Tincture.new(), 72, 400, 200, 40, "sig", label: "Signature")
 

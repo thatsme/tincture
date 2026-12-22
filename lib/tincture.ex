@@ -2238,6 +2238,54 @@ defmodule Tincture do
   end
 
   @doc """
+  Attach a file to the document, for a reader to list, open and save.
+
+      Tincture.attach_file(pdf, "prices.csv", File.read!("prices.csv"),
+        mime_type: "text/csv",
+        relationship: :supplement,
+        description: "Price list",
+        modified: ~U[2026-12-22 09:00:00Z]
+      )
+
+  `name` is the file's name, with no path. It may hold any Unicode characters.
+  `data` is the file's contents. A document may carry several attachments, each
+  with its own name.
+
+  ## Options
+
+    * `:mime_type` — required. The file's media type, such as `"text/csv"`,
+      with no parameters.
+    * `:relationship` — required. What the file is to the document:
+      * `:source` — the document was made from it;
+      * `:data` — it holds data the document presents, such as the figures
+        behind a chart;
+      * `:alternative` — it is another form of the same content;
+      * `:supplement` — it adds to the document;
+      * `:unspecified` — none of these, or not known.
+    * `:description` — text a reader may show beside the name.
+    * `:modified` — a `DateTime`, the file's modification date, written in
+      UTC. Left out of the document when not given: it is never taken from the
+      clock, so the same document exports to the same bytes.
+
+  A missing or invalid value, an unknown option, and a name already attached
+  raise `ArgumentError`.
+
+  ## In an archival document
+
+  PDF/A-3 (`:a3b`, `:a3u` and `:a3a`) exists to allow this. `export/2` refuses
+  an attachment at PDF/A-2, which allows only files that are themselves PDF/A.
+  See `set_pdf_a/2`. The conformance is that of the document, and says nothing
+  about the attached file.
+
+  An attachment is part of the document, so `encrypt/2` encrypts it and a
+  signature made with `sign/3` covers it.
+  """
+  @spec attach_file(PDF.t(), String.t(), binary(), keyword()) :: PDF.t()
+  def attach_file(%PDF{} = pdf, name, data, opts) when is_list(opts) do
+    PDF.attach_file(pdf, name, data, opts, "Tincture.attach_file/4")
+  end
+
+  @doc """
   Declare a PDF/A conformance level, for a document that has to outlive its
   software.
 
@@ -2260,7 +2308,7 @@ defmodule Tincture do
       `tag/4` and `set_language/2`.
 
   `:a3b`, `:a3u` and `:a3a` select part 3, which differs only in permitting
-  arbitrary embedded files.
+  arbitrary embedded files. See `attach_file/4`.
 
   ## What `export/2` refuses
 
@@ -2275,6 +2323,7 @@ defmodule Tincture do
       standard 14, named in the message;
     * encryption;
     * push buttons;
+    * at part 2, a file attached with `attach_file/4`;
     * at `:a2a` and `:a3a`, a document that is not tagged.
 
   Text and choice fields, checkboxes, radio groups and signature fields are
@@ -2333,7 +2382,8 @@ defmodule Tincture do
       declares no level and is not tagged is not checked.
     * `:compress` — whether to Flate-compress the document's streams: page
       content, form XObjects and widget appearances, embedded font programs,
-      ToUnicode maps and the ICC output profile. Defaults to `true`. The XMP
+      ToUnicode maps, the ICC output profile and attached files. Defaults to
+      `true`. The XMP
       metadata is never compressed, so tools that are not PDF-aware can read
       it, and images keep the filters they always have. `compress: false`
       writes the bytes 0.4.2 wrote, which is useful for reading a document's

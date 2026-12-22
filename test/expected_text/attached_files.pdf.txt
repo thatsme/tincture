@@ -1,0 +1,7 @@
+Price list 2027
+Northgate Instruments Ltd
+Item Description Price EUR
+FM-220 Flow meter 1480.00
+PT-110 Pressure transmitter 615.00
+TC-045 Thermocouple, type K 48.50
+Attached: prices.csv and Préavis – notes.txt

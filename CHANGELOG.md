@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **File attachments: `attach_file/4`.** Embeds a file in the document, which a
+  reader lists, opens and saves.
+  - `:mime_type` and `:relationship` are required, and `:description` and
+    `:modified` optional. An unknown option raises `ArgumentError`.
+  - The file is reachable both from the catalog's name tree and as an
+    associated file, which PDF/A-3 requires.
+  - At PDF/A-2, `export/2` refuses an attachment (`:attached_file`, ISO 19005-2
+    clause 6.8): part 2 allows only files that are themselves PDF/A.
+  - A document that attaches nothing is written byte for byte as before.
+- **`attached_files.exs`**, the first example at PDF/A-3. CI validates it at 3b
+  and 3u, and reads the attached files back with pikepdf and PDFium.
+
 ## [0.5.0] — 2026-11-DD
 
 **Every stream is now Flate-compressed, except the XMP metadata.** Page

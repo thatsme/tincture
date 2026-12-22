@@ -17,10 +17,10 @@ defmodule Tincture.PDF.Serialize do
 
   Every stream is Flate-compressed, except the XMP metadata, which stays
   readable as plain text: page content, form XObjects and widget appearances,
-  font programs, ToUnicode maps and the ICC profile. Image data and the
-  CIDToGIDMap carry their own filters, as before. `compress: false` on
-  `Tincture.export/2` writes those streams uncompressed. There are no object or
-  cross-reference streams; see the roadmap.
+  font programs, ToUnicode maps, the ICC profile and attached files. Image
+  data and the CIDToGIDMap carry their own filters, as before.
+  `compress: false` on `Tincture.export/2` writes those streams uncompressed.
+  There are no object or cross-reference streams; see the roadmap.
   """
 
   require Logger
@@ -28,6 +28,7 @@ defmodule Tincture.PDF.Serialize do
   alias Tincture.Font
   alias Tincture.PDF
   alias Tincture.PDF.Appearance
+  alias Tincture.PDF.Attachment
   alias Tincture.PDF.Encrypt
   alias Tincture.PDF.FontEmbed
   alias Tincture.PDF.ICC
@@ -151,6 +152,15 @@ defmodule Tincture.PDF.Serialize do
     {dr_font_refs, dr_font_objects} =
       build_dr_font_objects(pdf.form_fields, embedded_font_refs, dr_fonts_start_id)
 
+    # After those, for the same reason: a document that attaches nothing keeps
+    # every number.
+    {attachment_refs, attachment_objects} =
+      Attachment.build(
+        pdf.attachments,
+        dr_fonts_start_id + length(dr_font_objects),
+        compress?
+      )
+
     {form_field_refs, widget_refs, form_field_objects} =
       build_form_field_objects(
         put_struct_parents(pdf.form_fields, tagged_annotations),
@@ -216,9 +226,12 @@ defmodule Tincture.PDF.Serialize do
         form_field_refs,
         pdf.form_fields,
         dr_font_refs,
-        struct_tree_ref,
-        metadata_ref,
-        output_intent_ref,
+        %{
+          struct_tree: struct_tree_ref,
+          metadata: metadata_ref,
+          output_intent: output_intent_ref,
+          attachments: attachment_refs
+        },
         pdf
       ),
       "<< /Type /Pages /Kids [#{kids}] /Count #{page_count} >>"
@@ -230,7 +243,8 @@ defmodule Tincture.PDF.Serialize do
           signature_objects ++
           form_field_objects ++
           annotation_objects ++
-          structure_objects ++ output_intent_objects ++ metadata_objects ++ dr_font_objects
+          structure_objects ++
+          output_intent_objects ++ metadata_objects ++ dr_font_objects ++ attachment_objects
     ]
 
     {object_bodies, info_ref} =
@@ -346,9 +360,7 @@ defmodule Tincture.PDF.Serialize do
          form_field_refs,
          form_fields,
          dr_font_refs,
-         struct_tree_ref,
-         metadata_ref,
-         output_intent_ref,
+         refs,
          pdf
        ) do
     outlines =
@@ -360,7 +372,7 @@ defmodule Tincture.PDF.Serialize do
     # /MarkInfo is what declares the document tagged; without it a reader is
     # entitled to ignore the structure tree entirely.
     structure =
-      case struct_tree_ref do
+      case refs.struct_tree do
         nil -> ""
         id -> " /StructTreeRoot #{id} 0 R /MarkInfo << /Marked true >>"
       end
@@ -372,7 +384,7 @@ defmodule Tincture.PDF.Serialize do
       end
 
     metadata =
-      case metadata_ref do
+      case refs.metadata do
         nil -> ""
         id -> " /Metadata #{id} 0 R"
       end
@@ -381,13 +393,13 @@ defmodule Tincture.PDF.Serialize do
     # failure for anyone navigating by title, so a tagged document says which
     # to prefer.
     viewer_preferences =
-      if struct_tree_ref, do: " /ViewerPreferences << /DisplayDocTitle true >>", else: ""
+      if refs.struct_tree, do: " /ViewerPreferences << /DisplayDocTitle true >>", else: ""
 
     # PDF/A forbids device colour with no stated meaning: without an output
     # intent, `1 0 0 rg` means "as red as this device gets", which is not
     # reproducible in a decade's time.
     output_intent =
-      case output_intent_ref do
+      case refs.output_intent do
         nil ->
           ""
 
@@ -403,7 +415,8 @@ defmodule Tincture.PDF.Serialize do
     "<< /Type /Catalog /Pages 2 0 R#{outlines}" <>
       "#{acro_form_entry(form_field_refs, form_fields, dr_font_refs, pdf.pdf_a)}" <>
       "#{structure}#{language}" <>
-      "#{metadata}#{viewer_preferences}#{output_intent} >>"
+      "#{metadata}#{viewer_preferences}#{output_intent}" <>
+      "#{Attachment.catalog_entries(refs.attachments)} >>"
   end
 
   defp build_output_intent_objects(%PDF{pdf_a: nil}, _start_id, _compress?), do: {nil, []}

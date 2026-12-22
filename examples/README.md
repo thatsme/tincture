@@ -139,8 +139,8 @@ on the file at `7688995`: passed.
 
 Of the other examples, `compliant.exs`, `archival.exs`, `archival_form.exs`,
 `tagged_form.exs`, `signed_archival.exs` and `remote_links.exs` are tagged and
-validated below. The
-rest are not tagged, claim no conformance, and are not validated.
+validated below. `attached_files.exs` is not tagged and is validated at
+PDF/A-3. The rest are not tagged, claim no conformance, and are not validated.
 
 ## [`compliant.exs`](compliant.exs) → [`output/compliant.pdf`](output/compliant.pdf)
 
@@ -468,3 +468,30 @@ where it is placed, except what it sets itself, so a stamp that set no colour
 would take the colour of the page around it.
 
 It makes no conformance claim: the document is untagged.
+
+## [`attached_files.exs`](attached_files.exs) → [`output/attached_files.pdf`](output/attached_files.pdf)
+
+A price list that carries its own data: the table a person reads, the same
+prices as a CSV file for a spreadsheet, and a text file of notes, both embedded
+with `attach_file/4`. A reader lists them in its attachments panel, to open or
+save. The second name has characters outside ASCII.
+
+- **What a file is to the document is always stated.** The CSV is `:data`, the
+  notes a `:supplement`. Neither the relationship nor the MIME type has a
+  default, since a default would describe a file Tincture has not looked at.
+- **The modification date is given, not read from the clock**, so building the
+  document twice writes the same bytes.
+- **The table and the CSV come from the same rows.** Tincture cannot see
+  whether an attachment agrees with the page.
+
+It claims **PDF/A-3u**. Part 3 allows an attachment of any kind; part 2 allows
+only files that are themselves PDF/A, and `export/2` refuses one there. The
+document is not tagged, so it claims neither 3a nor PDF/UA.
+
+**Validated.** Passes veraPDF 1.30.2 in CI on every commit: PDF/A-3b, 146 of 146
+rules, 1175 of 1175 checks; PDF/A-3u, 148 of 148 rules, 1305 of 1305 checks. CI also
+reads both files back with pikepdf and PDFium
+(`scripts/attachment_check.py`).
+
+    verapdf --flavour 3b examples/output/attached_files.pdf
+    verapdf --flavour 3u examples/output/attached_files.pdf

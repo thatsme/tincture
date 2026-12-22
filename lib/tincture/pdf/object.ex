@@ -179,6 +179,21 @@ defmodule Tincture.PDF.Object do
   def flate(data, true), do: {:zlib.compress(data), " /Filter /FlateDecode"}
   def flate(data, false), do: {data, ""}
 
+  @doc false
+  # A date as a PDF string, in UTC: (D:YYYYMMDDHHmmSSZ), ISO 32000-1 7.9.4.
+  @spec format_date(DateTime.t()) :: String.t()
+  def format_date(%DateTime{} = date_time) do
+    utc = date_time |> DateTime.to_unix() |> DateTime.from_unix!()
+
+    parts =
+      [utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second]
+      |> Enum.map_join("", fn part ->
+        part |> Integer.to_string() |> String.pad_leading(2, "0")
+      end)
+
+    "(D:#{parts}Z)"
+  end
+
   @doc """
   Reduce `name` to characters legal in a PDF name object.
 

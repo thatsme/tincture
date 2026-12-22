@@ -1,6 +1,6 @@
 # Electronic invoices: file attachments and Factur-X
 
-Status: **proposed**. Nothing described here is implemented. The values it
+Status: **approved**. Layer 1 is implemented; layer 2 is not. The values it
 gives were read from the Factur-X 1.10 specification and checked against the
 sample invoices published with it.
 
@@ -107,8 +107,8 @@ prove it by not changing.
 
 ## Checking it
 
-No existing document embeds a file, so no rule about embedded files has ever
-run. A new example, `facturx.pdf`, tagged and at PDF/A-3a, joins the
+Before layer 1 no document embedded a file, so no rule about embedded files
+had run. A new example, `facturx.pdf`, tagged and at PDF/A-3a, joins the
 committed ones, and CI checks it with:
 
 | Check | What it shows |
@@ -183,7 +183,9 @@ list:
 ## Stages
 
 1. ~~The values, from the specification.~~ Done, above.
-2. `attach_file/4`, with its tests and an example at PDF/A-3.
+2. ~~`attach_file/4`, with its tests and an example at PDF/A-3.~~ Done:
+   `examples/attached_files.exs`, at 3b and 3u. It is not tagged; the invoice
+   example will be the one at 3a and PDF/UA-1.
 3. `attach_facturx/2`, the invoice example, and Mustang in CI.
 4. Documentation, and the README's claims, from the CI results.
 

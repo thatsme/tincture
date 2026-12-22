@@ -81,6 +81,8 @@ gates, but a failure discovered after tagging costs a version number.
        verapdf --flavour 2u  examples/output/archival.pdf
        verapdf --flavour 2a  examples/output/archival.pdf
        verapdf --flavour ua1 examples/output/archival.pdf
+       verapdf --flavour 3b  examples/output/attached_files.pdf
+       verapdf --flavour 3u  examples/output/attached_files.pdf
        verapdf --flavour 2b  examples/output/archival_form.pdf
        verapdf --flavour 2u  examples/output/archival_form.pdf
        verapdf --flavour 2a  examples/output/archival_form.pdf

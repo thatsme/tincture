@@ -70,6 +70,9 @@ defmodule Tincture.ToUnicodeRangesTest do
 
   @archival "examples/output/archival.pdf"
 
+  # Documents 0.4.1 did not have, so there is nothing to compare them with.
+  @since_0_4_1 ["examples/output/attached_files.pdf"]
+
   # archival.pdf is not 0.4.1's document: 9351462 added a "Display check"
   # section, whose heading DISPLAY CHECK and body text add one character to
   # each font, K (U+004B) and k (U+006B). That is the only addition. Its
@@ -125,6 +128,7 @@ defmodule Tincture.ToUnicodeRangesTest do
   test "every code maps to what it mapped to in 0.4.1", %{documents: documents} do
     tables =
       for {name, pdf} <- documents,
+          name not in @since_0_4_1,
           {font, cmap} <- ToUnicodeMap.cmaps(pdf),
           do: {name, font, ToUnicodeMap.table(cmap)}
 

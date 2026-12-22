@@ -55,3 +55,5 @@ examples/README.md	1	signed_archival-2b	| PDF/A-2b | {rules} | {checks} |
 examples/README.md	1	signed_archival-2u	| PDF/A-2u | {rules} | {checks} |
 examples/README.md	1	signed_archival-2a	| PDF/A-2a | {rules} | {checks} |
 examples/README.md	1	signed_archival-ua1	| PDF/UA-1 | {rules} | {checks} |
+examples/README.md	1	attached_files-3b	PDF/A-3b, {rules} rules, {checks} checks
+examples/README.md	1	attached_files-3u	PDF/A-3u, {rules} rules, {checks} checks

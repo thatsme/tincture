@@ -58,7 +58,8 @@ defmodule Tincture.PDF.Archival do
         &unembedded_field_fonts/1,
         &encryption/1,
         &push_buttons/1,
-        &untagged_for_level/1
+        &untagged_for_level/1,
+        &attachments/1
       ],
       fn check -> check.(pdf) end
     )
@@ -195,4 +196,21 @@ defmodule Tincture.PDF.Archival do
   end
 
   defp untagged_for_level(%PDF{}), do: []
+
+  # ISO 19005-2 clause 6.8. Part 2 allows an embedded file only if it is itself
+  # PDF/A, which Tincture does not check. Part 3 allows any.
+  defp attachments(%PDF{pdf_a: {2, _level}, attachments: [_ | _] = attachments}) do
+    [
+      %{
+        rule: :attached_file,
+        clause: "6.8",
+        message:
+          "these files are attached: #{Enum.map_join(attachments, ", ", &inspect(&1.name))}. " <>
+            "PDF/A-2 allows only attachments that are themselves PDF/A, which Tincture does " <>
+            "not check. Declare :a3b, :a3u or :a3a, which allow any file."
+      }
+    ]
+  end
+
+  defp attachments(%PDF{}), do: []
 end

@@ -7,6 +7,7 @@ defmodule Tincture.PDF do
   alias Tincture.Font.EmbeddingPermission
   alias Tincture.Font.TTF
   alias Tincture.PDF.Accessibility
+  alias Tincture.PDF.Attachment
   alias Tincture.PDF.FigureBounds
   alias Tincture.PDF.Object
   alias Tincture.PDF.Ops
@@ -219,6 +220,15 @@ defmodule Tincture.PDF do
           | end_marked_content_op()
           | form_xobject_op()
 
+  @type attachment :: %{
+          name: String.t(),
+          data: binary(),
+          mime_type: String.t(),
+          relationship: :source | :data | :alternative | :supplement | :unspecified,
+          description: String.t() | nil,
+          modified: DateTime.t() | nil
+        }
+
   @type t :: %__MODULE__{
           page_size: page_size(),
           current_font: font(),
@@ -241,7 +251,8 @@ defmodule Tincture.PDF do
           metadata: %{optional(atom()) => String.t()},
           operations: [op()],
           form_xobjects: %{optional(xobject_name()) => form_xobject()},
-          current_stream: {:xobject, xobject_name()} | nil
+          current_stream: {:xobject, xobject_name()} | nil,
+          attachments: [attachment()]
         }
 
   defstruct page_size: :a4,
@@ -268,7 +279,9 @@ defmodule Tincture.PDF do
             # page as the drawing target only inside a form_xobject/5
             # callback; outside one it is nil.
             form_xobjects: %{},
-            current_stream: nil
+            current_stream: nil,
+            # Embedded files, in the order they were attached.
+            attachments: []
 
   @doc false
   @spec page_numbers(t()) :: [pos_integer()]
@@ -788,6 +801,20 @@ defmodule Tincture.PDF do
   def set_language(%__MODULE__{} = pdf, other) do
     refuse_in_form_xobject!(pdf, "Tincture.set_language/2")
     raise ArgumentError, "language must be a non-empty string, got: #{inspect(other)}"
+  end
+
+  @doc false
+  @spec attach_file(t(), String.t(), binary(), keyword(), String.t()) :: t()
+  def attach_file(%__MODULE__{} = pdf, name, data, opts, caller) do
+    refuse_in_form_xobject!(pdf, caller)
+    attachment = Attachment.new(name, data, opts, caller)
+
+    # The name is the key a reader finds the file by.
+    if Enum.any?(pdf.attachments, &(&1.name == name)) do
+      raise ArgumentError, "#{caller}: a file named #{inspect(name)} is already attached"
+    end
+
+    %__MODULE__{pdf | attachments: pdf.attachments ++ [attachment]}
   end
 
   @doc """

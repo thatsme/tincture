@@ -57,6 +57,9 @@ defmodule Tincture.PublicApiTest do
   # optional(:annotation_id) => pos_integer(), the id by which a widget's Form
   # element owns it, set when a structure element was open at the field call.
   #
+  # Since v0.4.2, file attachments, a widening: Tincture.PDF's t/0 gained
+  # attachments, the files attach_file/4 embeds.
+  #
   # To regenerate it for a release, run in a worktree of that release's tag,
   # with test/support/api_snapshot.ex present:
   #

@@ -65,7 +65,7 @@ defmodule Tincture.PDF.Sign do
       optional_text(" /Reason ", signature[:reason]) <>
       optional_text(" /Location ", signature[:location]) <>
       optional_text(" /ContactInfo ", signature[:contact]) <>
-      " /M #{pdf_date(signature.signing_time)} >>"
+      " /M #{Tincture.PDF.Object.format_date(signature.signing_time)} >>"
   end
 
   defp placeholder_digits, do: String.duplicate("*", @byte_range_width)
@@ -74,19 +74,6 @@ defmodule Tincture.PDF.Sign do
 
   defp optional_text(key, value) when is_binary(value) do
     key <> Tincture.PDF.Object.format_text(value)
-  end
-
-  # PDF's own date format: D:YYYYMMDDHHmmSSZ
-  defp pdf_date(%DateTime{} = date_time) do
-    utc = date_time |> DateTime.to_unix() |> DateTime.from_unix!()
-
-    parts =
-      [utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second]
-      |> Enum.map_join("", fn part ->
-        part |> Integer.to_string() |> String.pad_leading(2, "0")
-      end)
-
-    "(D:#{parts}Z)"
   end
 
   @doc """

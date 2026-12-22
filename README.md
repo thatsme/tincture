@@ -259,6 +259,7 @@ mix examples
 | [`signed_archival.exs`](https://github.com/thatsme/tincture/blob/main/examples/signed_archival.exs) | A signed document that is PDF/A-2a and PDF/UA-1 at once |
 | [`remote_links.exs`](https://github.com/thatsme/tincture/blob/main/examples/remote_links.exs) | A tagged report linking into an appendix in a separate file |
 | [`stamp.exs`](https://github.com/thatsme/tincture/blob/main/examples/stamp.exs) | An approval stamp drawn once as a form XObject and placed four times |
+| [`attached_files.exs`](https://github.com/thatsme/tincture/blob/main/examples/attached_files.exs) | A PDF/A-3 price list with its data attached as a CSV file |
 | [`telemetry.exs`](https://github.com/thatsme/tincture/blob/main/examples/telemetry.exs) | The telemetry spans, printed as a document is built |
 
 ## What it does not do

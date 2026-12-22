@@ -362,6 +362,8 @@ jobs:
           2u signed_archival
           ua1 signed_archival
           ua1 archival
+          3b attached_files
+          3u attached_files
           ua1 linked/Main-report
           ua1 linked/Attached documents/Appendix-A
           CLAIMS
@@ -468,6 +470,13 @@ jobs:
         run: |
           python -I scripts/text_check.py --self-test
           python -I scripts/text_check.py
+
+      # veraPDF checks that an attachment's entries are present, not that a
+      # reader gets the right bytes. Two engines read them back.
+      - name: Read the attached files back in pikepdf and PDFium
+        run: |
+          python -I scripts/attachment_check.py --self-test
+          python -I scripts/attachment_check.py
 
       # Accessibility defects PAC has found and veraPDF passes. The self-test
       # requires each rule to fail when it should, and the calibration holds
