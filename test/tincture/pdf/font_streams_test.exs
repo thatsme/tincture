@@ -30,12 +30,7 @@ defmodule Tincture.PDF.FontStreamsTest do
     test "a font used only in the XObject stream is discovered, with its characters" do
       assert FontEmbed.used_char_codes_by_font(@streams)["OnlyInXObject"] == [?Q]
       assert FontEmbed.scalar_codepoints_by_font(@streams)["OnlyInXObject"] == [?Q]
-      assert FontEmbed.used_cids_by_font(@streams)["OnlyInXObject"] == [?Q]
       assert FontEmbed.unicode_text_by_font(@streams)["OnlyInXObject"] == false
-
-      assert [{_glyph, _unicode}] =
-               FontEmbed.to_unicode_mappings_by_font(@streams)["OnlyInXObject"]
-
       assert FontEmbed.variation_sequences_by_font(@streams)["OnlyInXObject"] == []
     end
 
@@ -45,8 +40,6 @@ defmodule Tincture.PDF.FontStreamsTest do
       assert Map.keys(used) |> Enum.sort() == ["OnlyInXObject", "Shared"]
       assert used["Shared"] == [?a, ?b, ?c]
       assert FontEmbed.scalar_codepoints_by_font(@streams)["Shared"] == [?a, ?b, ?c]
-      assert FontEmbed.used_cids_by_font(@streams)["Shared"] == [?a, ?b, ?c]
-      assert length(FontEmbed.to_unicode_mappings_by_font(@streams)["Shared"]) == 3
     end
 
     test "dropping the XObject stream drops the font only it used" do

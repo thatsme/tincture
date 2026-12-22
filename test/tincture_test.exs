@@ -1756,7 +1756,7 @@ defmodule TinctureTest do
     File.rm(path)
   end
 
-  test "register_otf_font/4 used-text subset shrinks CFF charstrings for unused glyphs" do
+  test "register_otf_font/4 used-text subset cuts CFF charstrings of unused glyphs away" do
     path = write_test_otf_with_cmap_cff_charstrings!()
     original_length = byte_size(File.read!(path))
 
@@ -1766,14 +1766,13 @@ defmodule TinctureTest do
       |> read_only_field_in("DemoOTFCFFSubset")
       |> Tincture.export()
 
-    subset_font_data = font_file_data_from_pdf!(pdf_binary)
+    subset_font_data = cff_from_pdf!(pdf_binary)
     assert byte_size(subset_font_data) < original_length
 
-    charstring_lengths = cff_charstring_lengths_from_sfnt!(subset_font_data)
-    assert Enum.at(charstring_lengths, 0) >= 1
-    assert Enum.at(charstring_lengths, 1) > 1
-    assert Enum.at(charstring_lengths, 2) == 1
-    assert Enum.at(charstring_lengths, 3) == 1
+    charstring_lengths = cff_charstring_lengths!(subset_font_data)
+    assert [notdef, a] = charstring_lengths
+    assert notdef >= 1
+    assert a > 1
 
     File.rm(path)
   end
@@ -1788,14 +1787,13 @@ defmodule TinctureTest do
       |> read_only_field_in("DemoOTFCFFSubsetTail")
       |> Tincture.export()
 
-    subset_font_data = font_file_data_from_pdf!(pdf_binary)
+    subset_font_data = cff_from_pdf!(pdf_binary)
     assert byte_size(subset_font_data) < original_length
 
-    charstring_lengths = cff_charstring_lengths_from_sfnt!(subset_font_data)
-    assert Enum.at(charstring_lengths, 0) >= 1
-    assert Enum.at(charstring_lengths, 1) > 1
-    assert Enum.at(charstring_lengths, 2) == 1
-    assert Enum.at(charstring_lengths, 3) == 1
+    charstring_lengths = cff_charstring_lengths!(subset_font_data)
+    assert [notdef, a] = charstring_lengths
+    assert notdef >= 1
+    assert a > 1
 
     File.rm(path)
   end
@@ -1810,16 +1808,15 @@ defmodule TinctureTest do
       |> read_only_field_in("DemoOTFCFFSubsetRealTopDict")
       |> Tincture.export()
 
-    subset_font_data = font_file_data_from_pdf!(pdf_binary)
+    subset_font_data = cff_from_pdf!(pdf_binary)
     assert byte_size(subset_font_data) < original_length
 
     File.rm(path)
   end
 
-  test "register_otf_font/4 used-text subset updates referenced CFF Private offsets when CharStrings shrink" do
+  test "register_otf_font/4 used-text subset keeps the CFF Private DICT" do
     path = write_test_otf_with_cmap_cff_charstrings_private_tail!()
     original_font_data = File.read!(path)
-    original_private_offset = cff_private_offset_from_sfnt!(original_font_data)
     original_length = byte_size(original_font_data)
 
     pdf_binary =
@@ -1828,38 +1825,11 @@ defmodule TinctureTest do
       |> read_only_field_in("DemoOTFCFFSubsetPrivateTail")
       |> Tincture.export()
 
-    subset_font_data = font_file_data_from_pdf!(pdf_binary)
-    subset_private_offset = cff_private_offset_from_sfnt!(subset_font_data)
-    subset_private_marker = cff_private_marker_from_sfnt!(subset_font_data)
-
-    assert byte_size(subset_font_data) < original_length
-    assert subset_private_offset < original_private_offset
-    assert subset_private_marker == "PRIV"
-
-    File.rm(path)
-  end
-
-  test "register_otf_font/4 used-text subset updates FDArray Font DICT private offsets when CharStrings shrink" do
-    path = write_test_otf_with_cmap_cff_charstrings_fdarray_private_tail!()
-    original_font_data = File.read!(path)
-    original_private_offset = cff_fdarray_private_offset_from_sfnt!(original_font_data)
-    original_length = byte_size(original_font_data)
-
-    pdf_binary =
-      Tincture.new()
-      |> Tincture.register_otf_font("DemoOTFCFFSubsetFDArrayPrivateTail", path,
-        subset: :used_text
-      )
-      |> read_only_field_in("DemoOTFCFFSubsetFDArrayPrivateTail")
-      |> Tincture.export()
-
-    subset_font_data = font_file_data_from_pdf!(pdf_binary)
-    subset_private_offset = cff_fdarray_private_offset_from_sfnt!(subset_font_data)
+    subset_font_data = cff_from_pdf!(pdf_binary)
     subset_private_marker = cff_fdarray_private_marker_from_sfnt!(subset_font_data)
 
     assert byte_size(subset_font_data) < original_length
-    assert subset_private_offset < original_private_offset
-    assert subset_private_marker == "FDPV"
+    assert subset_private_marker == "PRIV"
 
     File.rm(path)
   end
@@ -4258,12 +4228,6 @@ defmodule TinctureTest do
     path
   end
 
-  defp write_test_otf_with_cmap_cff_charstrings_fdarray_private_tail! do
-    path = Path.join(System.tmp_dir!(), "tincture_test_#{System.unique_integer([:positive])}.otf")
-    :ok = File.write(path, test_otf_with_cmap_cff_charstrings_fdarray_private_tail_binary())
-    path
-  end
-
   defp write_test_otf_with_cmap_format4! do
     path = Path.join(System.tmp_dir!(), "tincture_test_#{System.unique_integer([:positive])}.otf")
     :ok = File.write(path, test_otf_with_cmap_format4_binary())
@@ -4469,25 +4433,6 @@ defmodule TinctureTest do
       {"cmap", cmap_format0([{65, 1}, {66, 2}])},
       {"CFF ",
        cff_table_with_charstrings_and_private_tail([
-         <<14>>,
-         :binary.copy(<<139>>, 64),
-         :binary.copy(<<140>>, 72),
-         :binary.copy(<<141>>, 80)
-       ])}
-    ])
-  end
-
-  defp test_otf_with_cmap_cff_charstrings_fdarray_private_tail_binary do
-    build_otf([
-      {"head", <<0::size(18)-unit(8), 1000::16-big, 0::size(34)-unit(8)>>},
-      {"hhea", <<0::32-big, 0::size(30)-unit(8), 4::16-big>>},
-      {"maxp", <<0x0001_0000::32-big, 4::16-big>>},
-      {"hmtx",
-       <<500::16-big, 0::16-signed-big, 700::16-big, 0::16-signed-big, 900::16-big,
-         0::16-signed-big, 1000::16-big, 0::16-signed-big>>},
-      {"cmap", cmap_format0([{65, 1}, {66, 2}])},
-      {"CFF ",
-       cff_table_with_charstrings_and_fdarray_private_tail([
          <<14>>,
          :binary.copy(<<139>>, 64),
          :binary.copy(<<140>>, 72),
@@ -8207,92 +8152,6 @@ defmodule TinctureTest do
     ])
   end
 
-  defp cff_table_with_charstrings_and_fdarray_private_tail(charstrings)
-       when is_list(charstrings) and charstrings != [] do
-    normalized_charstrings =
-      Enum.map(charstrings, fn charstring ->
-        case charstring do
-          data when is_binary(data) and byte_size(data) > 0 ->
-            data
-
-          _ ->
-            <<14>>
-        end
-      end)
-
-    header = <<1, 0, 4, 1>>
-    name_index = cff_index([<<"A">>])
-    string_index = cff_index([])
-    global_subr_index = cff_index([])
-    fd_private_marker = "FDPV"
-    fd_private_bytes = <<fd_private_marker::binary, 0::size(96)-unit(8)>>
-    fd_private_size = byte_size(fd_private_bytes)
-    fdarray_gap = 32
-    fd_private_gap = 24
-
-    placeholder_top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(0),
-        <<17>>,
-        cff_shortint(0),
-        <<12, 36>>
-      ])
-
-    placeholder_top_dict_index = cff_index([placeholder_top_dict])
-
-    charstrings_offset =
-      byte_size(header) +
-        byte_size(name_index) +
-        byte_size(placeholder_top_dict_index) +
-        byte_size(string_index) +
-        byte_size(global_subr_index)
-
-    charstrings_index = cff_index(normalized_charstrings)
-    fdarray_offset = charstrings_offset + byte_size(charstrings_index) + fdarray_gap
-
-    placeholder_font_dict =
-      IO.iodata_to_binary([
-        cff_shortint(fd_private_size),
-        cff_shortint(0),
-        <<18>>
-      ])
-
-    placeholder_fdarray_index = cff_index([placeholder_font_dict])
-    fd_private_offset = fdarray_offset + byte_size(placeholder_fdarray_index) + fd_private_gap
-
-    font_dict =
-      IO.iodata_to_binary([
-        cff_shortint(fd_private_size),
-        cff_shortint(fd_private_offset),
-        <<18>>
-      ])
-
-    fdarray_index = cff_index([font_dict])
-
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(charstrings_offset),
-        <<17>>,
-        cff_shortint(fdarray_offset),
-        <<12, 36>>
-      ])
-
-    top_dict_index = cff_index([top_dict])
-
-    IO.iodata_to_binary([
-      header,
-      name_index,
-      top_dict_index,
-      string_index,
-      global_subr_index,
-      charstrings_index,
-      :binary.copy(<<0>>, fdarray_gap),
-      fdarray_index,
-      :binary.copy(<<0>>, fd_private_gap),
-      fd_private_bytes
-    ])
-  end
-
   defp cff_index(entries) when is_list(entries) do
     count = length(entries)
 
@@ -8387,9 +8246,18 @@ defmodule TinctureTest do
   # The first embedded font program (the first stream carrying /Length1),
   # decoded and located by its /Length. /Length1 is the program's decoded
   # size (ISO 32000-1 Table 127), so it must equal the decoded data's.
-  # A form field's font is subset by other code than the page's.
   defp read_only_field_in(pdf, font),
     do: Tincture.text_field(pdf, 50, 700, 100, 20, "f", font: font, value: "A", read_only: true)
+
+  # The CFF font of an .otf, embedded without its OpenType tables.
+  defp cff_from_pdf!(pdf_binary) do
+    %{objects: objects} = PDFObjects.read(pdf_binary)
+
+    [number] =
+      for {number, %{value: %{"Subtype" => {:name, "CIDFontType0C"}}}} <- objects, do: number
+
+    PDFObjects.stream!(pdf_binary, objects, number, [])
+  end
 
   defp font_file_data_from_pdf!(pdf_binary) when is_binary(pdf_binary) do
     %{objects: objects} = PDFObjects.read(pdf_binary)
@@ -8526,9 +8394,7 @@ defmodule TinctureTest do
     end
   end
 
-  defp cff_charstring_lengths_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
-    cff_table = sfnt_table_data_by_tag!(sfnt_binary, "CFF ")
-
+  defp cff_charstring_lengths!(cff_table) when is_binary(cff_table) do
     case cff_table do
       <<_major::8, _minor::8, header_size::8, _off_size::8, _::binary>>
       when header_size >= 4 and byte_size(cff_table) >= header_size ->
@@ -8561,67 +8427,14 @@ defmodule TinctureTest do
     end
   end
 
-  defp cff_private_offset_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
-    {_private_size, private_offset, _private_marker} =
-      cff_private_dict_info_from_sfnt!(sfnt_binary)
-
-    private_offset
-  end
-
-  defp cff_private_marker_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
-    {_private_size, _private_offset, private_marker} =
-      cff_private_dict_info_from_sfnt!(sfnt_binary)
-
-    private_marker
-  end
-
-  defp cff_private_dict_info_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
-    cff_table = sfnt_table_data_by_tag!(sfnt_binary, "CFF ")
-
-    case cff_table do
-      <<_major::8, _minor::8, header_size::8, _off_size::8, _::binary>>
-      when header_size >= 4 and byte_size(cff_table) >= header_size ->
-        <<_header::binary-size(header_size), body::binary>> = cff_table
-
-        with {:ok, {_name_index, after_name, _name_size}} <- parse_cff_index_for_test(body),
-             {:ok, {top_dict_index, _after_top_dict, _top_dict_size}} <-
-               parse_cff_index_for_test(after_name),
-             [top_dict | _] <- top_dict_index,
-             {:ok, operands} <- cff_top_dict_operands_for_test(top_dict, 18),
-             [private_size, private_offset | _rest] <- operands,
-             true <- is_integer(private_size) and private_size > 0,
-             true <- is_integer(private_offset) and private_offset >= 0,
-             true <- private_offset + private_size <= byte_size(cff_table),
-             <<private_marker::binary-size(4), _::binary>> <-
-               binary_part(cff_table, private_offset, private_size) do
-          {private_size, private_offset, private_marker}
-        else
-          _ ->
-            flunk("expected parseable CFF Private dict info")
-        end
-
-      _ ->
-        flunk("expected valid CFF table")
-    end
-  end
-
-  defp cff_fdarray_private_offset_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
-    {_private_size, private_offset, _private_marker} =
-      cff_fdarray_private_dict_info_from_sfnt!(sfnt_binary)
-
-    private_offset
-  end
-
   defp cff_fdarray_private_marker_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
     {_private_size, _private_offset, private_marker} =
-      cff_fdarray_private_dict_info_from_sfnt!(sfnt_binary)
+      cff_fdarray_private_dict_info!(sfnt_binary)
 
     private_marker
   end
 
-  defp cff_fdarray_private_dict_info_from_sfnt!(sfnt_binary) when is_binary(sfnt_binary) do
-    cff_table = sfnt_table_data_by_tag!(sfnt_binary, "CFF ")
-
+  defp cff_fdarray_private_dict_info!(cff_table) when is_binary(cff_table) do
     case cff_table do
       <<_major::8, _minor::8, header_size::8, _off_size::8, _::binary>>
       when header_size >= 4 and byte_size(cff_table) >= header_size ->

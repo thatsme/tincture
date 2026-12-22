@@ -566,6 +566,13 @@ defmodule Tincture do
   happens even with an embedded font that has the characters. Tincture
   cannot prevent it from inside the file.
 
+  Adobe Acrobat Reader draws typed text in a font of its own, whatever
+  embedded font the field has. Measured in version 26.3.22210.0 with `Zé日`
+  typed into a field whose embedded TrueType font has all three characters:
+  `Zé` is drawn in Myriad Pro, and `日`, which that font lacks, as a crossed
+  box. The value Reader saves is right, and the box stays in the file's
+  appearance. The appearance Tincture itself writes uses the field's font.
+
   ## Characters a standard font can draw
 
   A standard-14 font is written with WinAnsi encoding, and the appearance
@@ -588,7 +595,11 @@ defmodule Tincture do
   pass `full_font: true`, or register the font with `subset: :none`.
   Otherwise the call raises `ArgumentError`. A whole font covers every
   character in it, and page text in the same font then carries the whole
-  program too. The font's licence must also allow editable embedding: an
+  program too. One font can hold 2,048 characters above U+FFFF, such as rare
+  Chinese and Japanese ones. In a font with more, those the document draws
+  come first and then the lowest-numbered; a viewer that types with the field's
+  font cannot draw the rest. Characters up to U+FFFF are all covered. The
+  font's licence must also allow editable embedding: an
   editable field raises `ArgumentError` if the font's OS/2 `fsType` allows
   only Restricted License, Preview & Print or bitmap embedding, whatever
   `enforce_embedding_permissions:` was given at registration. A read-only

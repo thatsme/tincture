@@ -287,8 +287,10 @@ def fill_pdfium(path, saved, values):
 
 
 def ascii_escaped(text):
-    """\\uXXXX for anything outside ASCII, so arguments survive every shell."""
-    return "".join(ch if ord(ch) < 128 else f"\\u{ord(ch):04x}" for ch in text)
+    """\\uXXXX for each UTF-16 unit outside ASCII, so arguments survive every shell."""
+    units = text.encode("utf-16-be")
+    codes = [units[i] << 8 | units[i + 1] for i in range(0, len(units), 2)]
+    return "".join(chr(code) if code < 128 else f"\\u{code:04x}" for code in codes)
 
 
 def fill_pdfjs(path, saved, values):

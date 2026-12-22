@@ -494,7 +494,7 @@ jobs:
           mix run scripts/glyph_documents.exs tmp/glyphs
           $CHECKS scripts/glyph_check.py tmp/glyphs --self-test
           $CHECKS scripts/glyph_check.py tmp/glyphs
-          rm tmp/glyphs/*-broken.pdf
+          rm tmp/glyphs/*-broken.pdf tmp/glyphs/*-saved.pdf
 
       - name: Validate the same documents with veraPDF
         run: |

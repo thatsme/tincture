@@ -4,7 +4,8 @@ defmodule Tincture.PDF.FontEmbed do
 
   This is everything between "the document uses these fonts" and "here are the
   PDF objects that carry them": choosing simple vs composite (Type0/CID) fonts,
-  subsetting the sfnt tables, rebuilding `glyf`/`loca` and `CFF `, computing
+  giving each character its code, subsetting a TrueType font, having the CFF of
+  an OpenType font rebuilt with those codes, computing
   descriptors and widths, and emitting the `ToUnicode` CMap.
 
   It was extracted from `Tincture.PDF.Serialize`, where 134 of that module's
@@ -12,15 +13,15 @@ defmodule Tincture.PDF.FontEmbed do
   the serializer — pages, content streams, images, the object table — never
   needed any of it, and could not be read without scrolling past it.
 
-  The public surface is deliberately narrow: `build_embedded_font_objects/3` is
-  the whole contract, and returns everything the page and content-stream code
-  needs to reference the fonts it produced.
+  The serializer calls `build_embedded_font_objects_for_streams/4`, which
+  returns everything the page and content-stream code needs to reference the
+  fonts it produced. `build_embedded_font_objects/3` is the older form of it,
+  kept for callers of released versions.
   """
 
   import Bitwise
   require Logger
 
-  alias Tincture.Font.CFF
   alias Tincture.Font.CFF.CIDKeyed
   alias Tincture.PDF
   alias Tincture.PDF.Object
@@ -49,16 +50,15 @@ defmodule Tincture.PDF.FontEmbed do
   #   * `:type0` - fonts written as Type0 / Identity-H whatever their text,
   #     because a field's /DA names them;
   #   * `:whole` - fonts embedded whole, without subsetting;
-  #   * `:whole_cmap` - fonts whose /W, CIDToGIDMap and ToUnicode cover every
-  #     character of their cmap, because someone may type any of them.
+  #   * `:whole_cmap` - fonts with a code for every character of their cmap,
+  #     as far as there are codes, because someone may type any of them.
   @doc false
   def build_embedded_font_objects_for_streams(pdf, stream_keys, start_object_id, opts \\ []) do
     whole_cmap = Keyword.get(opts, :whole_cmap, MapSet.new())
 
     streams =
       Enum.map(stream_keys, &{&1, PDF.stream_operations(pdf, &1)}) ++
-        Keyword.get(opts, :extra_streams, []) ++
-        whole_cmap_streams(pdf, whole_cmap)
+        Keyword.get(opts, :extra_streams, [])
 
     pdf = embed_whole(pdf, Keyword.get(opts, :whole, MapSet.new()))
 
@@ -67,10 +67,8 @@ defmodule Tincture.PDF.FontEmbed do
     compress? = Keyword.get(opts, :compress, false)
 
     used_char_codes_by_font = used_char_codes_by_font(streams)
-    used_cids_by_font = used_cids_by_font(streams)
     scalar_codepoints_by_font = scalar_codepoints_by_font(streams)
     variation_sequences_by_font = variation_sequences_by_font(streams)
-    to_unicode_mappings_by_font = to_unicode_mappings_by_font(streams)
 
     unicode_text_by_font =
       Enum.reduce(
@@ -92,13 +90,13 @@ defmodule Tincture.PDF.FontEmbed do
         fn font_name, {acc_refs, acc_objects, acc_modes, next_id} ->
           embedded_font = Map.fetch!(pdf.embedded_fonts, font_name)
           used_char_codes = Map.get(used_char_codes_by_font, font_name, [])
-          used_cids = Map.get(used_cids_by_font, font_name, [])
           scalar_codepoints = Map.get(scalar_codepoints_by_font, font_name, [])
           variation_sequences = Map.get(variation_sequences_by_font, font_name, [])
-          to_unicode_mappings = Map.get(to_unicode_mappings_by_font, font_name, [])
           unicode_text? = Map.get(unicode_text_by_font, font_name, false)
           use_type0? = use_type0_embedded_font?(embedded_font, unicode_text?)
-          field_font? = opts |> Keyword.get(:type0, MapSet.new()) |> MapSet.member?(font_name)
+
+          other_characters =
+            if font_name in whole_cmap, do: cmap_characters(embedded_font), else: []
 
           font_metadata = %{
             font_name: font_name,
@@ -111,25 +109,17 @@ defmodule Tincture.PDF.FontEmbed do
               embedded_font = Map.put(embedded_font, :compress?, compress?)
 
               result =
-                if not field_font? and (use_type0? or embedded_font.format == :otf) do
+                if use_type0? or embedded_font.format == :otf do
                   build_coded_font_objects(
                     embedded_font,
                     next_id,
                     used_char_codes,
                     scalar_codepoints,
+                    other_characters,
                     variation_sequences
                   )
                 else
-                  build_embedded_font_family_objects(
-                    embedded_font,
-                    next_id,
-                    used_char_codes,
-                    used_cids,
-                    scalar_codepoints,
-                    variation_sequences,
-                    to_unicode_mappings,
-                    use_type0?
-                  )
+                  build_simple_font_objects(embedded_font, next_id, used_char_codes)
                 end
 
               {_ref, objects, _next, _mode} = result
@@ -165,24 +155,11 @@ defmodule Tincture.PDF.FontEmbed do
   defp stream_iodata({:stream, head, data}), do: [head, data, "\nendstream"]
   defp stream_iodata(body), do: body
 
-  # One text operation per character of the font's cmap, so every collector
-  # below counts it exactly as it counts drawn text. One per character, not
-  # one string: adjacent characters in a string would read as variation
-  # sequences.
-  defp whole_cmap_streams(pdf, font_names) do
-    for font_name <- Enum.sort(font_names),
-        %{ttf_metrics: %{cmap_by_code: cmap}} <- [Map.get(pdf.embedded_fonts, font_name)],
-        is_map(cmap) do
-      operations =
-        cmap
-        |> Map.keys()
-        |> Enum.filter(&scalar_value?/1)
-        |> Enum.sort()
-        |> Enum.map(&{:text_at, 0, 0, <<&1::utf8>>, {font_name, 0}})
+  # Every character of the font that can be typed.
+  defp cmap_characters(%{ttf_metrics: %{cmap_by_code: cmap}}) when is_map(cmap),
+    do: cmap |> Map.keys() |> Enum.filter(&scalar_value?/1)
 
-      {{:whole_cmap, font_name}, operations}
-    end
-  end
+  defp cmap_characters(_embedded_font), do: []
 
   defp scalar_value?(code),
     do: is_integer(code) and code >= 32 and code <= 0x10FFFF and code not in 0xD800..0xDFFF
@@ -293,31 +270,6 @@ defmodule Tincture.PDF.FontEmbed do
   end
 
   @doc false
-  def used_cids_by_font(streams) do
-    streams
-    |> Enum.flat_map(fn {_key, operations} -> operations end)
-    |> Enum.reduce(%{}, fn
-      {:text_at, _x, _y, text, {font_name, _size}}, acc ->
-        merge_used_cids(acc, font_name, text)
-
-      {:text_at_rotated, _x, _y, _angle_degrees, text, {font_name, _size}}, acc ->
-        merge_used_cids(acc, font_name, text)
-
-      _op, acc ->
-        acc
-    end)
-    |> Enum.into(%{}, fn {font_name, set} -> {font_name, set |> Enum.sort()} end)
-  end
-
-  defp merge_used_cids(acc, font_name, text) do
-    cids = utf16_code_units(text)
-
-    Map.update(acc, font_name, MapSet.new(cids), fn existing ->
-      Enum.reduce(cids, existing, &MapSet.put(&2, &1))
-    end)
-  end
-
-  @doc false
   def scalar_codepoints_by_font(streams) do
     streams
     |> Enum.flat_map(fn {_key, operations} -> operations end)
@@ -385,36 +337,11 @@ defmodule Tincture.PDF.FontEmbed do
     end)
   end
 
-  @doc false
-  def to_unicode_mappings_by_font(streams) do
-    streams
-    |> Enum.flat_map(fn {_key, operations} -> operations end)
-    |> Enum.reduce(%{}, fn
-      {:text_at, _x, _y, text, {font_name, _size}}, acc ->
-        merge_to_unicode_mappings(acc, font_name, text)
-
-      {:text_at_rotated, _x, _y, _angle_degrees, text, {font_name, _size}}, acc ->
-        merge_to_unicode_mappings(acc, font_name, text)
-
-      _op, acc ->
-        acc
-    end)
-    |> Enum.into(%{}, fn {font_name, set} -> {font_name, set |> Enum.sort()} end)
-  end
-
-  defp merge_to_unicode_mappings(acc, font_name, text) do
-    mappings = scalar_to_utf16_hex_mappings(text)
-
-    Map.update(acc, font_name, MapSet.new(mappings), fn existing ->
-      Enum.reduce(mappings, existing, &MapSet.put(&2, &1))
-    end)
-  end
-
   # The font program as it will be embedded - a subset, or the whole font
   # when subsetting is off or fell back - and the font marked accordingly, so
   # that its name carries a subset tag only when the program is a subset.
   defp with_font_program(embedded_font, used_char_codes, scalar_codepoints) do
-    data = embedded_font_file_data(embedded_font, used_char_codes, scalar_codepoints)
+    data = maybe_subset_ttf_font_data(embedded_font, used_char_codes, scalar_codepoints)
     {Map.put(embedded_font, :subset_program?, data != Map.fetch!(embedded_font, :data)), data}
   end
 
@@ -426,25 +353,7 @@ defmodule Tincture.PDF.FontEmbed do
     {data, filter} = Object.flate(program, Map.fetch!(embedded_font, :compress?))
     length = IO.iodata_length(data)
 
-    case Map.fetch!(embedded_font, :format) do
-      :ttf ->
-        {:stream, "<< /Length #{length} /Length1 #{length1}#{filter} >>\nstream\n", data}
-
-      :otf ->
-        {:stream,
-         "<< /Length #{length} /Length1 #{length1} /Subtype /OpenType#{filter} >>\nstream\n",
-         data}
-    end
-  end
-
-  defp embedded_font_file_data(embedded_font, used_char_codes, scalar_codepoints) do
-    case Map.fetch!(embedded_font, :format) do
-      :ttf ->
-        maybe_subset_ttf_font_data(embedded_font, used_char_codes, scalar_codepoints)
-
-      :otf ->
-        maybe_subset_otf_font_data(embedded_font, used_char_codes, scalar_codepoints)
-    end
+    {:stream, "<< /Length #{length} /Length1 #{length1}#{filter} >>\nstream\n", data}
   end
 
   defp maybe_subset_ttf_font_data(embedded_font, used_char_codes, scalar_codepoints) do
@@ -516,41 +425,6 @@ defmodule Tincture.PDF.FontEmbed do
 
   defp subset_mode_codepoints(_mode, _used_char_codes, _scalar_codepoints), do: []
 
-  defp maybe_subset_otf_font_data(embedded_font, used_char_codes, scalar_codepoints) do
-    data = Map.fetch!(embedded_font, :data)
-    subset_mode = Map.get(embedded_font, :subset, :none)
-    ttf_metrics = Map.get(embedded_font, :ttf_metrics, %{})
-
-    case subset_mode do
-      :none ->
-        data
-
-      mode when mode in [:ascii_basic, :used_text] ->
-        case ttf_metrics do
-          %{cmap_by_code: cmap_by_code, num_glyphs: num_glyphs}
-          when is_map(cmap_by_code) and is_integer(num_glyphs) and num_glyphs > 0 ->
-            codepoints =
-              subset_mode_codepoints(mode, used_char_codes, scalar_codepoints)
-
-            used_glyph_ids = subset_glyph_ids(codepoints, cmap_by_code, num_glyphs)
-
-            case subset_otf_font_data(data, used_glyph_ids) do
-              {:ok, subset_data} when byte_size(subset_data) < byte_size(data) ->
-                subset_data
-
-              _ ->
-                data
-            end
-
-          _ ->
-            data
-        end
-
-      _ ->
-        data
-    end
-  end
-
   defp subset_glyph_ids(codepoints, cmap_by_code, num_glyphs)
        when is_list(codepoints) and is_map(cmap_by_code) and is_integer(num_glyphs) and
               num_glyphs > 0 do
@@ -594,696 +468,6 @@ defmodule Tincture.PDF.FontEmbed do
   end
 
   defp subset_ttf_font_data(_data, _ttf_metrics, _used_glyph_ids), do: :error
-
-  defp subset_otf_font_data(data, used_glyph_ids)
-       when is_binary(data) and is_map(used_glyph_ids) do
-    with {:ok, sfnt_version, table_order, tables} <- parse_sfnt_tables(data),
-         {:ok, cff_table} <- Map.fetch(tables, "CFF "),
-         {:ok, subset_cff_table} <- subset_otf_cff_table(cff_table, used_glyph_ids) do
-      updated_tables = Map.put(tables, "CFF ", subset_cff_table)
-      {:ok, build_sfnt(sfnt_version, table_order, updated_tables)}
-    else
-      _ ->
-        :error
-    end
-  end
-
-  defp subset_otf_font_data(_data, _used_glyph_ids), do: :error
-
-  defp subset_otf_cff_table(cff_table, used_glyph_ids)
-       when is_binary(cff_table) and is_map(used_glyph_ids) do
-    with {:ok,
-          %{
-            charstrings_offset: charstrings_offset,
-            charstrings_size: charstrings_size,
-            charstrings: charstrings,
-            top_dict: top_dict,
-            top_dict_offset: top_dict_offset,
-            top_dict_length: top_dict_length
-          }} <- parse_cff_charstrings(cff_table),
-         subset_charstrings <- subset_cff_charstrings(charstrings, used_glyph_ids),
-         subset_charstrings_index <- encode_cff_index(subset_charstrings) do
-      charstrings_end = charstrings_offset + charstrings_size
-
-      cond do
-        byte_size(subset_charstrings_index) > charstrings_size ->
-          :error
-
-        cff_charstrings_tail_droppable?(top_dict, charstrings_end, byte_size(cff_table)) ->
-          prefix_size = charstrings_offset
-          <<prefix::binary-size(prefix_size), _charstrings_and_tail::binary>> = cff_table
-          {:ok, IO.iodata_to_binary([prefix, subset_charstrings_index])}
-
-        true ->
-          shrink = charstrings_size - byte_size(subset_charstrings_index)
-
-          if shrink > 0 do
-            with {:ok, patched_cff_table} <-
-                   patch_cff_top_dict_offsets_for_tail_shift(
-                     cff_table,
-                     top_dict_offset,
-                     top_dict_length,
-                     charstrings_end,
-                     byte_size(cff_table),
-                     -shrink
-                   ) do
-              prefix_size = charstrings_offset
-              suffix_offset = charstrings_end
-              suffix_size = byte_size(patched_cff_table) - suffix_offset
-
-              <<prefix::binary-size(prefix_size), _old_charstrings::binary-size(charstrings_size),
-                suffix::binary-size(suffix_size)>> = patched_cff_table
-
-              {:ok, IO.iodata_to_binary([prefix, subset_charstrings_index, suffix])}
-            else
-              _ ->
-                :error
-            end
-          else
-            :error
-          end
-      end
-    else
-      _ ->
-        :error
-    end
-  end
-
-  defp subset_otf_cff_table(_cff_table, _used_glyph_ids), do: :error
-
-  defp patch_cff_top_dict_offsets_for_tail_shift(
-         cff_table,
-         top_dict_offset,
-         top_dict_length,
-         tail_start,
-         cff_size,
-         delta
-       )
-       when is_binary(cff_table) and is_integer(top_dict_offset) and is_integer(top_dict_length) and
-              is_integer(tail_start) and is_integer(cff_size) and is_integer(delta) do
-    if top_dict_offset >= 0 and top_dict_length > 0 and
-         top_dict_offset + top_dict_length <= cff_size and
-         cff_size <= byte_size(cff_table) and delta < 0 do
-      top_dict = binary_part(cff_table, top_dict_offset, top_dict_length)
-
-      with {:ok, top_dict_patches} <-
-             collect_cff_top_dict_offset_patches(top_dict, tail_start, cff_size, delta),
-           {:ok, fdarray_patches} <-
-             collect_cff_fdarray_font_dict_offset_patches(
-               cff_table,
-               top_dict,
-               tail_start,
-               cff_size,
-               delta
-             ) do
-        absolute_top_dict_patches =
-          Enum.map(top_dict_patches, fn {start, length, replacement} ->
-            {top_dict_offset + start, length, replacement}
-          end)
-
-        all_patches = absolute_top_dict_patches ++ fdarray_patches
-
-        if all_patches != [] do
-          apply_binary_patches_same_length(cff_table, all_patches)
-        else
-          :error
-        end
-      else
-        _ ->
-          :error
-      end
-    else
-      :error
-    end
-  end
-
-  defp patch_cff_top_dict_offsets_for_tail_shift(
-         _cff_table,
-         _top_dict_offset,
-         _top_dict_length,
-         _tail_start,
-         _cff_size,
-         _delta
-       ),
-       do: :error
-
-  defp collect_cff_fdarray_font_dict_offset_patches(
-         cff_table,
-         top_dict,
-         tail_start,
-         cff_size,
-         delta
-       )
-       when is_binary(cff_table) and is_binary(top_dict) and is_integer(tail_start) and
-              is_integer(cff_size) and is_integer(delta) do
-    case cff_dict_escaped_operator_operand(top_dict, 36) do
-      {:ok, fdarray_offset}
-      when is_integer(fdarray_offset) and fdarray_offset >= 0 and
-             fdarray_offset < cff_size ->
-        fdarray_data = binary_part(cff_table, fdarray_offset, cff_size - fdarray_offset)
-
-        with {:ok, fdarray_index} <- parse_cff_index_with_offsets(fdarray_data),
-             font_dicts <- Map.fetch!(fdarray_index, :objects),
-             offsets <- Map.fetch!(fdarray_index, :offsets),
-             objects_data_offset <- Map.fetch!(fdarray_index, :objects_data_offset),
-             true <- length(offsets) == length(font_dicts) + 1 do
-          font_dict_patches =
-            offsets
-            |> Enum.chunk_every(2, 1, :discard)
-            |> Enum.zip(font_dicts)
-            |> Enum.reduce_while({:ok, []}, fn {[start_offset, _end_offset], font_dict},
-                                               {:ok, patch_acc} ->
-              font_dict_offset = fdarray_offset + objects_data_offset + start_offset - 1
-
-              case collect_cff_top_dict_offset_patches(font_dict, tail_start, cff_size, delta) do
-                {:ok, patches} ->
-                  absolute_patches =
-                    Enum.map(patches, fn {start, length, replacement} ->
-                      {font_dict_offset + start, length, replacement}
-                    end)
-
-                  {:cont, {:ok, absolute_patches ++ patch_acc}}
-
-                _ ->
-                  {:halt, :error}
-              end
-            end)
-
-          case font_dict_patches do
-            {:ok, patches} -> {:ok, patches}
-            :error -> :error
-          end
-        else
-          _ ->
-            :error
-        end
-
-      {:ok, _fdarray_offset} ->
-        :error
-
-      :error ->
-        {:ok, []}
-    end
-  end
-
-  defp collect_cff_fdarray_font_dict_offset_patches(
-         _cff_table,
-         _top_dict,
-         _tail_start,
-         _cff_size,
-         _delta
-       ),
-       do: :error
-
-  defp collect_cff_top_dict_offset_patches(top_dict, tail_start, cff_size, delta)
-       when is_binary(top_dict) and is_integer(tail_start) and is_integer(cff_size) and
-              is_integer(delta) do
-    scan_cff_top_dict_for_offset_patches(top_dict, 0, [], tail_start, cff_size, delta, [])
-  end
-
-  defp collect_cff_top_dict_offset_patches(_top_dict, _tail_start, _cff_size, _delta), do: :error
-
-  defp scan_cff_top_dict_for_offset_patches(
-         <<>>,
-         _cursor,
-         _operands,
-         _tail_start,
-         _cff_size,
-         _delta,
-         patches
-       ),
-       do: {:ok, Enum.reverse(patches)}
-
-  defp scan_cff_top_dict_for_offset_patches(
-         <<12, escaped_op::8, rest::binary>>,
-         cursor,
-         operands,
-         tail_start,
-         cff_size,
-         delta,
-         patches
-       ) do
-    with {:ok, next_patches} <-
-           add_cff_operator_offset_patches(
-             {:escaped, escaped_op},
-             operands,
-             tail_start,
-             cff_size,
-             delta,
-             patches
-           ) do
-      scan_cff_top_dict_for_offset_patches(
-        rest,
-        cursor + 2,
-        [],
-        tail_start,
-        cff_size,
-        delta,
-        next_patches
-      )
-    else
-      _ ->
-        :error
-    end
-  end
-
-  defp scan_cff_top_dict_for_offset_patches(
-         <<op::8, rest::binary>>,
-         cursor,
-         operands,
-         tail_start,
-         cff_size,
-         delta,
-         patches
-       )
-       when op <= 21 do
-    with {:ok, next_patches} <-
-           add_cff_operator_offset_patches(
-             {:op, op},
-             operands,
-             tail_start,
-             cff_size,
-             delta,
-             patches
-           ) do
-      scan_cff_top_dict_for_offset_patches(
-        rest,
-        cursor + 1,
-        [],
-        tail_start,
-        cff_size,
-        delta,
-        next_patches
-      )
-    else
-      _ ->
-        :error
-    end
-  end
-
-  defp scan_cff_top_dict_for_offset_patches(
-         dict_data,
-         cursor,
-         operands,
-         tail_start,
-         cff_size,
-         delta,
-         patches
-       ) do
-    case parse_cff_dict_number_meta(dict_data, cursor) do
-      {:ok, operand, rest} ->
-        scan_cff_top_dict_for_offset_patches(
-          rest,
-          cursor + operand.length,
-          [operand | operands],
-          tail_start,
-          cff_size,
-          delta,
-          patches
-        )
-
-      :error ->
-        :error
-    end
-  end
-
-  defp add_cff_operator_offset_patches(
-         operator_id,
-         reverse_operands,
-         tail_start,
-         cff_size,
-         delta,
-         patches
-       ) do
-    operands = Enum.reverse(reverse_operands)
-
-    target_operands =
-      case operator_id do
-        {:op, 15} -> [List.last(operands)]
-        {:op, 16} -> [List.last(operands)]
-        {:op, 17} -> [List.last(operands)]
-        {:op, 18} -> [Enum.at(operands, 1)]
-        {:escaped, 36} -> [List.last(operands)]
-        {:escaped, 37} -> [List.last(operands)]
-        _ -> []
-      end
-      |> Enum.reject(&is_nil/1)
-
-    Enum.reduce_while(target_operands, {:ok, patches}, fn operand, {:ok, patches_acc} ->
-      case cff_offset_patch_for_operand(operand, tail_start, cff_size, delta) do
-        {:ok, nil} ->
-          {:cont, {:ok, patches_acc}}
-
-        {:ok, patch} ->
-          {:cont, {:ok, [patch | patches_acc]}}
-
-        :error ->
-          {:halt, :error}
-      end
-    end)
-  end
-
-  defp cff_offset_patch_for_operand(
-         %{value: value, start: start, length: length, kind: kind},
-         tail_start,
-         cff_size,
-         delta
-       )
-       when is_integer(value) and is_integer(start) and is_integer(length) and
-              is_integer(tail_start) and
-              is_integer(cff_size) and is_integer(delta) do
-    if value >= tail_start and value < cff_size do
-      new_value = value + delta
-
-      with true <- new_value >= 0,
-           {:ok, replacement} <- encode_cff_number_same_kind(kind, new_value),
-           true <- byte_size(replacement) == length do
-        {:ok, {start, length, replacement}}
-      else
-        _ ->
-          :error
-      end
-    else
-      {:ok, nil}
-    end
-  end
-
-  defp cff_offset_patch_for_operand(_operand, _tail_start, _cff_size, _delta), do: :error
-
-  defp encode_cff_number_same_kind(:one_byte, value)
-       when is_integer(value) and value >= -107 and value <= 107,
-       do: {:ok, <<value + 139>>}
-
-  defp encode_cff_number_same_kind(:two_byte_positive, value)
-       when is_integer(value) and value >= 108 and value <= 1131 do
-    adjusted = value - 108
-    {:ok, <<247 + div(adjusted, 256), rem(adjusted, 256)>>}
-  end
-
-  defp encode_cff_number_same_kind(:two_byte_negative, value)
-       when is_integer(value) and value >= -1131 and value <= -108 do
-    adjusted = -value - 108
-    {:ok, <<251 + div(adjusted, 256), rem(adjusted, 256)>>}
-  end
-
-  defp encode_cff_number_same_kind(:shortint, value)
-       when is_integer(value) and value >= -32_768 and value <= 32_767,
-       do: {:ok, <<28, value::16-signed-big>>}
-
-  defp encode_cff_number_same_kind(:longint, value)
-       when is_integer(value) and value >= -2_147_483_648 and value <= 2_147_483_647,
-       do: {:ok, <<29, value::32-signed-big>>}
-
-  defp encode_cff_number_same_kind(:fixed_16_16, value)
-       when is_integer(value) and value >= -32_768 and value <= 32_767,
-       do: {:ok, <<255, value * 65_536::32-signed-big>>}
-
-  defp encode_cff_number_same_kind(_kind, _value), do: :error
-
-  defp parse_cff_dict_number_meta(<<30, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0 do
-    case CFF.parse_real_number(rest) do
-      {:ok, value, next_rest, consumed_bytes} ->
-        {:ok, %{value: value, start: cursor, length: 1 + consumed_bytes, kind: :real}, next_rest}
-
-      :error ->
-        :error
-    end
-  end
-
-  defp parse_cff_dict_number_meta(<<28, value::16-signed-big, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0,
-       do: {:ok, %{value: value, start: cursor, length: 3, kind: :shortint}, rest}
-
-  defp parse_cff_dict_number_meta(<<255, raw_value::32-signed-big, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0,
-       do:
-         {:ok,
-          %{
-            value: CFF.fixed_16_16_to_number(raw_value),
-            start: cursor,
-            length: 5,
-            kind: :fixed_16_16
-          }, rest}
-
-  defp parse_cff_dict_number_meta(<<29, value::32-signed-big, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0,
-       do: {:ok, %{value: value, start: cursor, length: 5, kind: :longint}, rest}
-
-  defp parse_cff_dict_number_meta(<<first::8, second::8, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0 and first >= 247 and first <= 250 do
-    value = (first - 247) * 256 + second + 108
-    {:ok, %{value: value, start: cursor, length: 2, kind: :two_byte_positive}, rest}
-  end
-
-  defp parse_cff_dict_number_meta(<<first::8, second::8, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0 and first >= 251 and first <= 254 do
-    value = -((first - 251) * 256 + second + 108)
-    {:ok, %{value: value, start: cursor, length: 2, kind: :two_byte_negative}, rest}
-  end
-
-  defp parse_cff_dict_number_meta(<<value::8, rest::binary>>, cursor)
-       when is_integer(cursor) and cursor >= 0 and value >= 32 and value <= 246 do
-    {:ok, %{value: value - 139, start: cursor, length: 1, kind: :one_byte}, rest}
-  end
-
-  defp parse_cff_dict_number_meta(_dict_data, _cursor), do: :error
-
-  defp apply_binary_patches_same_length(binary, patches)
-       when is_binary(binary) and is_list(patches) do
-    sorted_patches =
-      Enum.sort_by(patches, fn
-        {start, _length, _replacement} -> start
-        _ -> -1
-      end)
-
-    reduce_result =
-      Enum.reduce_while(sorted_patches, {0, []}, fn
-        {start, length, replacement}, {cursor_acc, parts_acc}
-        when is_integer(start) and is_integer(length) and is_binary(replacement) and
-               start >= cursor_acc and length >= 0 and start + length <= byte_size(binary) and
-               byte_size(replacement) == length ->
-          prefix_size = start - cursor_acc
-          prefix = binary_part(binary, cursor_acc, prefix_size)
-          {:cont, {start + length, [replacement, prefix | parts_acc]}}
-
-        _, _acc ->
-          {:halt, :error}
-      end)
-
-    case reduce_result do
-      :error ->
-        :error
-
-      {final_cursor, parts} when is_integer(final_cursor) and is_list(parts) ->
-        suffix = binary_part(binary, final_cursor, byte_size(binary) - final_cursor)
-        {:ok, IO.iodata_to_binary(Enum.reverse([suffix | parts]))}
-    end
-  end
-
-  defp apply_binary_patches_same_length(_binary, _patches), do: :error
-
-  defp parse_cff_charstrings(cff_table)
-       when is_binary(cff_table) and byte_size(cff_table) >= 4 do
-    case cff_table do
-      <<_major::8, _minor::8, header_size::8, _off_size::8, _::binary>>
-      when header_size >= 4 and byte_size(cff_table) >= header_size ->
-        <<_header::binary-size(header_size), body::binary>> = cff_table
-
-        with {:ok, name_index} <- parse_cff_index_with_offsets(body),
-             after_name <- Map.fetch!(name_index, :rest),
-             name_size <- Map.fetch!(name_index, :size),
-             top_dict_index_start = header_size + name_size,
-             {:ok, top_dict_index} <- parse_cff_index_with_offsets(after_name),
-             after_top_dict <- Map.fetch!(top_dict_index, :rest),
-             top_dict_offsets <- Map.fetch!(top_dict_index, :offsets),
-             top_dict_data_start =
-               top_dict_index_start + Map.fetch!(top_dict_index, :objects_data_offset),
-             [top_dict | _] <- Map.fetch!(top_dict_index, :objects),
-             [top_dict_start_offset, top_dict_end_offset | _] <- top_dict_offsets,
-             top_dict_offset = top_dict_data_start + top_dict_start_offset - 1,
-             top_dict_length = top_dict_end_offset - top_dict_start_offset,
-             {:ok, {_string_index, after_string, _string_size}} <-
-               parse_cff_index(after_top_dict),
-             {:ok, {_global_subr_index, _after_global, _global_size}} <-
-               parse_cff_index(after_string),
-             {:ok, charstrings_offset} <- cff_dict_operator_operand(top_dict, 17),
-             true <- charstrings_offset >= 0 and charstrings_offset < byte_size(cff_table),
-             charstrings_data <-
-               binary_part(
-                 cff_table,
-                 charstrings_offset,
-                 byte_size(cff_table) - charstrings_offset
-               ),
-             {:ok, {charstrings, _charstrings_rest, charstrings_size}} <-
-               parse_cff_index(charstrings_data) do
-          {:ok,
-           %{
-             charstrings_offset: charstrings_offset,
-             charstrings_size: charstrings_size,
-             charstrings: charstrings,
-             top_dict: top_dict,
-             top_dict_offset: top_dict_offset,
-             top_dict_length: top_dict_length
-           }}
-        else
-          _ ->
-            :error
-        end
-
-      _ ->
-        :error
-    end
-  end
-
-  defp parse_cff_charstrings(_cff_table), do: :error
-
-  defp subset_cff_charstrings(charstrings, used_glyph_ids)
-       when is_list(charstrings) and is_map(used_glyph_ids) do
-    charstrings
-    |> Enum.with_index()
-    |> Enum.map(fn {charstring, glyph_id} ->
-      keep_original? =
-        is_binary(charstring) and byte_size(charstring) > 0 and
-          (glyph_id == 0 or MapSet.member?(used_glyph_ids, glyph_id))
-
-      if keep_original? do
-        charstring
-      else
-        <<14>>
-      end
-    end)
-  end
-
-  defp subset_cff_charstrings(_charstrings, _used_glyph_ids), do: []
-  defp parse_cff_index_with_offsets(data), do: CFF.parse_index(data)
-
-  defp cff_dict_operator_operand(top_dict, operator)
-       when is_binary(top_dict) and is_integer(operator) and operator >= 0 and operator <= 21 do
-    scan_cff_dict_operator_operand(top_dict, operator, [])
-  end
-
-  defp cff_dict_operator_operand(_top_dict, _operator), do: :error
-  defp scan_cff_dict_operator_operand(<<>>, _operator, _operands), do: :error
-
-  defp scan_cff_dict_operator_operand(<<12, _escaped_op::8, rest::binary>>, operator, _operands) do
-    scan_cff_dict_operator_operand(rest, operator, [])
-  end
-
-  defp scan_cff_dict_operator_operand(<<op::8, rest::binary>>, operator, operands)
-       when op <= 21 do
-    if op == operator do
-      case Enum.reverse(operands) do
-        [value | _] when is_integer(value) and value >= 0 -> {:ok, value}
-        _ -> :error
-      end
-    else
-      scan_cff_dict_operator_operand(rest, operator, [])
-    end
-  end
-
-  defp scan_cff_dict_operator_operand(dict_data, operator, operands) do
-    case parse_cff_dict_number(dict_data) do
-      {:ok, number, rest} ->
-        scan_cff_dict_operator_operand(rest, operator, [number | operands])
-
-      :error ->
-        :error
-    end
-  end
-
-  defp cff_dict_escaped_operator_operand(top_dict, escaped_operator)
-       when is_binary(top_dict) and is_integer(escaped_operator) and escaped_operator >= 0 and
-              escaped_operator <= 255 do
-    scan_cff_dict_escaped_operator_operand(top_dict, escaped_operator, [])
-  end
-
-  defp cff_dict_escaped_operator_operand(_top_dict, _escaped_operator), do: :error
-  defp scan_cff_dict_escaped_operator_operand(<<>>, _escaped_operator, _operands), do: :error
-
-  defp scan_cff_dict_escaped_operator_operand(
-         <<12, escaped_op::8, rest::binary>>,
-         escaped_operator,
-         operands
-       ) do
-    if escaped_op == escaped_operator do
-      case Enum.reverse(operands) do
-        [value | _] when is_integer(value) and value >= 0 -> {:ok, value}
-        _ -> :error
-      end
-    else
-      scan_cff_dict_escaped_operator_operand(rest, escaped_operator, [])
-    end
-  end
-
-  defp scan_cff_dict_escaped_operator_operand(
-         <<op::8, rest::binary>>,
-         escaped_operator,
-         _operands
-       )
-       when op <= 21 do
-    scan_cff_dict_escaped_operator_operand(rest, escaped_operator, [])
-  end
-
-  defp scan_cff_dict_escaped_operator_operand(dict_data, escaped_operator, operands) do
-    case parse_cff_dict_number(dict_data) do
-      {:ok, number, rest} ->
-        scan_cff_dict_escaped_operator_operand(rest, escaped_operator, [number | operands])
-
-      :error ->
-        :error
-    end
-  end
-
-  defp encode_cff_index(entries) when is_list(entries) do
-    count = length(entries)
-
-    if count == 0 do
-      <<0::16-big>>
-    else
-      normalized_entries =
-        Enum.map(entries, fn
-          entry when is_binary(entry) and byte_size(entry) > 0 -> entry
-          _ -> <<14>>
-        end)
-
-      entry_data = IO.iodata_to_binary(normalized_entries)
-
-      offsets =
-        normalized_entries
-        |> Enum.reduce({[1], 1}, fn entry, {acc, cursor} ->
-          next_cursor = cursor + byte_size(entry)
-          {[next_cursor | acc], next_cursor}
-        end)
-        |> elem(0)
-        |> Enum.reverse()
-
-      max_offset = List.last(offsets)
-
-      off_size =
-        cond do
-          max_offset <= 0xFF -> 1
-          max_offset <= 0xFFFF -> 2
-          max_offset <= 0xFF_FFFF -> 3
-          true -> 4
-        end
-
-      encoded_offsets =
-        offsets
-        |> Enum.map(&encode_cff_index_offset(&1, off_size))
-        |> IO.iodata_to_binary()
-
-      <<count::16-big, off_size::8, encoded_offsets::binary, entry_data::binary>>
-    end
-  end
-
-  defp encode_cff_index_offset(offset, off_size)
-       when is_integer(offset) and offset >= 0 and is_integer(off_size) and off_size >= 1 and
-              off_size <= 4 do
-    encoded = :binary.encode_unsigned(offset)
-    padding_bytes = max(off_size - byte_size(encoded), 0)
-    <<0::size(padding_bytes)-unit(8), encoded::binary>>
-  end
 
   defp subset_ttf_glyf_and_loca(glyf_table, ttf_metrics, used_glyph_ids)
        when is_binary(glyf_table) and is_map(ttf_metrics) and is_map(used_glyph_ids) do
@@ -1822,91 +1006,8 @@ defmodule Tincture.PDF.FontEmbed do
     end
   end
 
-  defp build_embedded_font_family_objects(
-         embedded_font,
-         next_id,
-         used_char_codes,
-         used_cids,
-         scalar_codepoints,
-         variation_sequences,
-         to_unicode_mappings,
-         true
-       ) do
-    {embedded_font, program} =
-      with_font_program(embedded_font, used_char_codes, scalar_codepoints)
-
-    font_file_id = next_id
-    descriptor_id = next_id + 1
-    cid_to_gid_map_id = next_id + 2
-
-    {cid_to_gid_map_ref, cid_to_gid_map_object, cid_font_id} =
-      embedded_cid_to_gid_map_object(
-        embedded_font,
-        used_cids,
-        scalar_codepoints,
-        variation_sequences,
-        cid_to_gid_map_id
-      )
-
-    to_unicode_id = cid_font_id + 1
-
-    if Map.get(embedded_font, :subset, :none) != :none do
-      type0_font_id = to_unicode_id + 1
-
-      objects =
-        [
-          embedded_font_file_object(embedded_font, program),
-          embedded_font_descriptor_object(embedded_font, font_file_id),
-          cid_to_gid_map_object,
-          embedded_cid_font_object(
-            embedded_font,
-            descriptor_id,
-            used_cids,
-            scalar_codepoints,
-            variation_sequences,
-            cid_to_gid_map_ref
-          ),
-          to_unicode_cmap_object(to_unicode_mappings, Map.fetch!(embedded_font, :compress?)),
-          embedded_type0_font_object(embedded_font, cid_font_id, to_unicode_id)
-        ]
-        |> Enum.reject(&is_nil/1)
-
-      {type0_font_id, objects, type0_font_id + 1, :identity_h}
-    else
-      type0_font_id = to_unicode_id + 1
-
-      objects =
-        [
-          embedded_font_file_object(embedded_font, program),
-          embedded_font_descriptor_object(embedded_font, font_file_id),
-          cid_to_gid_map_object,
-          embedded_cid_font_object(
-            embedded_font,
-            descriptor_id,
-            used_cids,
-            scalar_codepoints,
-            variation_sequences,
-            cid_to_gid_map_ref
-          ),
-          to_unicode_cmap_object(to_unicode_mappings, Map.fetch!(embedded_font, :compress?)),
-          embedded_type0_font_object(embedded_font, cid_font_id, to_unicode_id)
-        ]
-        |> Enum.reject(&is_nil/1)
-
-      {type0_font_id, objects, type0_font_id + 1, :identity_h}
-    end
-  end
-
-  defp build_embedded_font_family_objects(
-         embedded_font,
-         next_id,
-         used_char_codes,
-         _used_cids,
-         _scalar_codepoints,
-         _variation_sequences,
-         _to_unicode_mappings,
-         false
-       ) do
+  # A TrueType font whose text is all ASCII: one byte per character.
+  defp build_simple_font_objects(embedded_font, next_id, used_char_codes) do
     {embedded_font, program} = with_font_program(embedded_font, used_char_codes, [])
 
     font_file_id = next_id
@@ -1932,9 +1033,10 @@ defmodule Tincture.PDF.FontEmbed do
          next_id,
          used_char_codes,
          characters,
+         other_characters,
          variation_sequences
        ) do
-    codes = character_codes!(embedded_font, characters)
+    codes = character_codes!(embedded_font, characters, other_characters)
     drawn = drawn_glyphs(embedded_font, codes, variation_sequences)
 
     {embedded_font, font_file, map_object} =
@@ -1977,8 +1079,12 @@ defmodule Tincture.PDF.FontEmbed do
 
   @codes_above_ffff 0xE000 - 0xD800
 
-  defp character_codes!(embedded_font, characters) do
+  # The characters the document draws get their codes first. `others`, which
+  # someone may type into a field, take what is left above U+FFFF; past that a
+  # character has no code, and is not in the map, the widths or /ToUnicode.
+  defp character_codes!(embedded_font, characters, others) do
     {below, above} = Enum.split_with(characters, &(&1 <= 0xFFFF))
+    {others_below, others_above} = Enum.split_with(others, &(&1 <= 0xFFFF))
 
     if length(above) > @codes_above_ffff do
       raise ArgumentError,
@@ -1987,8 +1093,14 @@ defmodule Tincture.PDF.FontEmbed do
               "font under a second name, and draw part of the text with that."
     end
 
-    Map.new(below, &{&1, &1})
-    |> Map.merge(above |> Enum.sort() |> Enum.with_index(0xD800) |> Map.new())
+    drawn = MapSet.new(above)
+    others_above = others_above |> Enum.reject(&(&1 in drawn)) |> Enum.sort()
+
+    (Enum.sort(above) ++ others_above)
+    |> Enum.take(@codes_above_ffff)
+    |> Enum.with_index(0xD800)
+    |> Map.new()
+    |> Map.merge(Map.new(below ++ others_below, &{&1, &1}))
   end
 
   # [{code, {glyph, width}}], in code order. `:empty` is a glyph that draws
@@ -2147,25 +1259,6 @@ defmodule Tincture.PDF.FontEmbed do
 
   defp hex4(character), do: character |> Integer.to_string(16) |> String.pad_leading(4, "0")
 
-  defp embedded_cid_font_object(
-         embedded_font,
-         descriptor_id,
-         used_cids,
-         scalar_codepoints,
-         variation_sequences,
-         cid_to_gid_map_ref
-       ) do
-    width_entries =
-      embedded_cid_width_entries(
-        embedded_font,
-        used_cids,
-        scalar_codepoints,
-        variation_sequences
-      )
-
-    cid_font_dictionary(embedded_font, descriptor_id, cid_to_gid_map_ref, width_entries)
-  end
-
   defp cid_font_dictionary(embedded_font, descriptor_id, cid_to_gid_map_ref, width_entries) do
     font_name = embedded_pdf_font_name(embedded_font)
     default_width = embedded_cid_default_width(embedded_font)
@@ -2179,77 +1272,6 @@ defmodule Tincture.PDF.FontEmbed do
     case Map.fetch!(embedded_font, :format) do
       :ttf -> "CIDFontType2"
       :otf -> "CIDFontType0"
-    end
-  end
-
-  defp embedded_cid_to_gid_map_object(
-         embedded_font,
-         used_cids,
-         scalar_codepoints,
-         variation_sequences,
-         object_id
-       )
-       when is_integer(object_id) and object_id > 0 do
-    case Map.fetch!(embedded_font, :format) do
-      :otf ->
-        {"", nil, object_id}
-
-      :ttf ->
-        case embedded_cid_to_gid_map_binary(
-               embedded_font,
-               used_cids,
-               scalar_codepoints,
-               variation_sequences
-             ) do
-          data when is_binary(data) ->
-            {" /CIDToGIDMap #{object_id} 0 R", cid_to_gid_map_object(data), object_id + 1}
-
-          :ambiguous ->
-            Logger.warning(
-              "embedded TTF Type0 CIDToGIDMap fallback to /Identity for font #{Map.get(embedded_font, :name, "unknown")} due to ambiguous non-BMP surrogate mappings"
-            )
-
-            {" /CIDToGIDMap /Identity", nil, object_id}
-        end
-    end
-  end
-
-  defp embedded_cid_to_gid_map_binary(
-         embedded_font,
-         used_cids,
-         scalar_codepoints,
-         variation_sequences
-       ) do
-    %{cmap_by_code: cmap_by_code} = Map.fetch!(embedded_font, :ttf_metrics)
-
-    with {:ok, surrogate_overrides} <-
-           non_bmp_cid_to_gid_overrides(cmap_by_code, scalar_codepoints),
-         {:ok, variation_overrides} <-
-           variation_cid_to_gid_overrides(embedded_font, variation_sequences),
-         {:ok, cid_overrides} <- merge_override_maps(surrogate_overrides, variation_overrides) do
-      max_cid =
-        case normalize_used_cids(used_cids) do
-          [] -> 0
-          cids -> List.last(cids)
-        end
-
-      0..max_cid
-      |> Enum.map(fn cid ->
-        glyph_id =
-          case Map.get(cid_overrides, cid) do
-            override when is_integer(override) and override >= 0 ->
-              override
-
-            _ ->
-              mapped_cmap_glyph_id(cmap_by_code, cid)
-          end
-
-        <<normalize_cid_to_gid_value(glyph_id)::16-big>>
-      end)
-      |> IO.iodata_to_binary()
-    else
-      :ambiguous ->
-        :ambiguous
     end
   end
 
@@ -2281,39 +1303,6 @@ defmodule Tincture.PDF.FontEmbed do
   end
 
   defp mapped_cmap_glyph_id_or_nil(_cmap_by_code, _codepoint), do: nil
-
-  defp non_bmp_cid_to_gid_overrides(cmap_by_code, scalar_codepoints)
-       when is_map(cmap_by_code) do
-    scalar_codepoints
-    |> List.wrap()
-    |> Enum.filter(&(is_integer(&1) and &1 > 0xFFFF and &1 <= 0x10FFFF))
-    |> Enum.reduce_while({:ok, %{}}, fn codepoint, {:ok, acc} ->
-      case Map.get(cmap_by_code, codepoint) do
-        glyph_id when is_integer(glyph_id) and glyph_id >= 0 ->
-          case utf16_code_units(<<codepoint::utf8>>) do
-            [hi, lo] ->
-              case Map.get(acc, hi) do
-                nil ->
-                  {:cont, {:ok, acc |> Map.put(hi, glyph_id) |> Map.put(lo, 0)}}
-
-                existing when existing == glyph_id ->
-                  {:cont, {:ok, Map.put(acc, lo, 0)}}
-
-                _different_existing ->
-                  {:halt, :ambiguous}
-              end
-
-            _ ->
-              {:cont, {:ok, acc}}
-          end
-
-        _ ->
-          {:cont, {:ok, acc}}
-      end
-    end)
-  end
-
-  defp non_bmp_cid_to_gid_overrides(_cmap_by_code, _scalar_codepoints), do: {:ok, %{}}
 
   defp cid_to_gid_map_object(data) when is_binary(data) do
     compressed = :zlib.compress(data)
@@ -2424,255 +1413,6 @@ defmodule Tincture.PDF.FontEmbed do
     end)
   end
 
-  defp embedded_cid_width_entries(
-         embedded_font,
-         used_cids,
-         scalar_codepoints,
-         variation_sequences
-       ) do
-    cids = normalize_used_cids(used_cids)
-
-    scalar_overrides =
-      with {:ok, non_bmp_overrides} <-
-             non_bmp_cid_width_overrides(embedded_font, scalar_codepoints),
-           {:ok, variation_overrides} <-
-             variation_cid_width_overrides(embedded_font, variation_sequences),
-           {:ok, merged} <- merge_override_maps(non_bmp_overrides, variation_overrides) do
-        merged
-      else
-        :ambiguous ->
-          Logger.warning(
-            "embedded TTF Type0 width override fallback for font #{Map.get(embedded_font, :name, "unknown")} due to ambiguous non-BMP surrogate widths"
-          )
-
-          %{}
-      end
-
-    cid_width_pairs =
-      case Map.get(embedded_font, :ttf_metrics) do
-        %{advance_widths: advance_widths, units_per_em: units_per_em} = ttf_metrics
-        when is_list(advance_widths) and is_integer(units_per_em) and units_per_em > 0 ->
-          cmap_by_code = Map.get(ttf_metrics, :cmap_by_code, %{})
-
-          cids
-          |> Enum.map(fn cid ->
-            width =
-              case Map.get(scalar_overrides, cid) do
-                nil ->
-                  case mapped_cmap_glyph_id_or_nil(cmap_by_code, cid) do
-                    glyph_id when is_integer(glyph_id) and glyph_id >= 0 ->
-                      width_for_glyph_id(advance_widths, glyph_id, units_per_em)
-
-                    nil ->
-                      if Unicode.zero_advance_codepoint?(cid) do
-                        0
-                      else
-                        glyph_id = glyph_id_for_char_code(cid, cmap_by_code)
-                        width_for_glyph_id(advance_widths, glyph_id, units_per_em)
-                      end
-                  end
-
-                override_width ->
-                  override_width
-              end
-
-            {cid, width}
-          end)
-
-        _ ->
-          Enum.map(cids, fn cid ->
-            width =
-              case Map.get(scalar_overrides, cid) do
-                nil -> if(Unicode.zero_advance_codepoint?(cid), do: 0, else: 600)
-                override_width -> override_width
-              end
-
-            {cid, width}
-          end)
-      end
-
-    cid_width_pairs
-    |> compact_cid_width_pairs()
-    |> Enum.join(" ")
-  end
-
-  defp non_bmp_cid_width_overrides(embedded_font, scalar_codepoints) do
-    case Map.get(embedded_font, :ttf_metrics) do
-      %{advance_widths: advance_widths, units_per_em: units_per_em} = ttf_metrics
-      when is_list(advance_widths) and is_integer(units_per_em) and units_per_em > 0 ->
-        cmap_by_code = Map.get(ttf_metrics, :cmap_by_code, %{})
-
-        scalar_codepoints
-        |> List.wrap()
-        |> Enum.filter(&(is_integer(&1) and &1 > 0xFFFF and &1 <= 0x10FFFF))
-        |> Enum.reduce_while({:ok, %{}}, fn codepoint, {:ok, acc} ->
-          case Map.get(cmap_by_code, codepoint) do
-            glyph_id when is_integer(glyph_id) and glyph_id >= 0 ->
-              width = width_for_glyph_id(advance_widths, glyph_id, units_per_em)
-
-              case utf16_code_units(<<codepoint::utf8>>) do
-                [hi, lo] ->
-                  case Map.get(acc, hi) do
-                    nil ->
-                      {:cont, {:ok, acc |> Map.put(hi, width) |> Map.put(lo, 0)}}
-
-                    existing when existing == width ->
-                      {:cont, {:ok, Map.put(acc, lo, 0)}}
-
-                    _different_existing ->
-                      {:halt, :ambiguous}
-                  end
-
-                _ ->
-                  {:cont, {:ok, acc}}
-              end
-
-            _ ->
-              {:cont, {:ok, acc}}
-          end
-        end)
-
-      _ ->
-        {:ok, %{}}
-    end
-  end
-
-  defp variation_cid_width_overrides(embedded_font, variation_sequences) do
-    case Map.get(embedded_font, :ttf_metrics) do
-      %{
-        advance_widths: advance_widths,
-        units_per_em: units_per_em,
-        cmap_non_default_uvs: cmap_non_default_uvs
-      }
-      when is_list(advance_widths) and is_integer(units_per_em) and units_per_em > 0 and
-             is_map(cmap_non_default_uvs) ->
-        variation_sequences
-        |> List.wrap()
-        |> Enum.reduce_while({:ok, %{}}, fn
-          {base_codepoint, selector_codepoint}, {:ok, acc}
-          when is_integer(base_codepoint) and is_integer(selector_codepoint) ->
-            case Map.get(cmap_non_default_uvs, {base_codepoint, selector_codepoint}) do
-              glyph_id when is_integer(glyph_id) and glyph_id >= 0 ->
-                width = width_for_glyph_id(advance_widths, glyph_id, units_per_em)
-
-                with {:ok, next_acc} <- put_base_codepoint_override(acc, base_codepoint, width),
-                     {:ok, selector_units} <- utf16_units_for_codepoint(selector_codepoint),
-                     {:ok, final_acc} <- put_units_override(next_acc, selector_units, 0) do
-                  {:cont, {:ok, final_acc}}
-                else
-                  _ -> {:halt, :ambiguous}
-                end
-
-              _ ->
-                {:cont, {:ok, acc}}
-            end
-
-          _other, {:ok, acc} ->
-            {:cont, {:ok, acc}}
-        end)
-
-      _ ->
-        {:ok, %{}}
-    end
-  end
-
-  defp variation_cid_to_gid_overrides(embedded_font, variation_sequences) do
-    case Map.get(embedded_font, :ttf_metrics) do
-      %{cmap_non_default_uvs: cmap_non_default_uvs}
-      when is_map(cmap_non_default_uvs) ->
-        variation_sequences
-        |> List.wrap()
-        |> Enum.reduce_while({:ok, %{}}, fn
-          {base_codepoint, selector_codepoint}, {:ok, acc}
-          when is_integer(base_codepoint) and is_integer(selector_codepoint) ->
-            case Map.get(cmap_non_default_uvs, {base_codepoint, selector_codepoint}) do
-              glyph_id when is_integer(glyph_id) and glyph_id >= 0 ->
-                with {:ok, next_acc} <-
-                       put_base_codepoint_override(acc, base_codepoint, glyph_id),
-                     {:ok, selector_units} <- utf16_units_for_codepoint(selector_codepoint),
-                     {:ok, final_acc} <- put_units_override(next_acc, selector_units, 0) do
-                  {:cont, {:ok, final_acc}}
-                else
-                  _ -> {:halt, :ambiguous}
-                end
-
-              _ ->
-                {:cont, {:ok, acc}}
-            end
-
-          _other, {:ok, acc} ->
-            {:cont, {:ok, acc}}
-        end)
-
-      _ ->
-        {:ok, %{}}
-    end
-  end
-
-  defp put_base_codepoint_override(acc, codepoint, value)
-       when is_integer(codepoint) and codepoint >= 0 and codepoint <= 0x10FFFF and
-              is_integer(value) and value >= 0 do
-    with {:ok, units} <- utf16_units_for_codepoint(codepoint) do
-      case units do
-        [single] ->
-          put_override(acc, single, value)
-
-        [hi, lo] ->
-          with {:ok, hi_acc} <- put_override(acc, hi, value) do
-            put_override(hi_acc, lo, 0)
-          end
-
-        _ ->
-          :ambiguous
-      end
-    end
-  end
-
-  defp put_base_codepoint_override(_acc, _codepoint, _value), do: :ambiguous
-
-  defp put_units_override(acc, units, value)
-       when is_list(units) and is_integer(value) and value >= 0 do
-    Enum.reduce_while(units, {:ok, acc}, fn unit, {:ok, map_acc} ->
-      case put_override(map_acc, unit, value) do
-        {:ok, next} -> {:cont, {:ok, next}}
-        :ambiguous -> {:halt, :ambiguous}
-      end
-    end)
-  end
-
-  defp put_units_override(_acc, _units, _value), do: :ambiguous
-
-  defp put_override(acc, key, value)
-       when is_map(acc) and is_integer(key) and key >= 0 and key <= 0xFFFF and
-              is_integer(value) and value >= 0 do
-    case Map.get(acc, key) do
-      nil -> {:ok, Map.put(acc, key, value)}
-      ^value -> {:ok, acc}
-      _different -> :ambiguous
-    end
-  end
-
-  defp put_override(_acc, _key, _value), do: :ambiguous
-
-  defp merge_override_maps(left, right) when is_map(left) and is_map(right) do
-    Enum.reduce_while(right, {:ok, left}, fn {key, value}, {:ok, acc} ->
-      case put_override(acc, key, value) do
-        {:ok, merged} -> {:cont, {:ok, merged}}
-        :ambiguous -> {:halt, :ambiguous}
-      end
-    end)
-  end
-
-  defp merge_override_maps(_left, _right), do: :ambiguous
-
-  defp normalize_used_cids(used_cids) do
-    used_cids
-    |> List.wrap()
-    |> Enum.filter(&(is_integer(&1) and &1 >= 0 and &1 <= 0xFFFF))
-    |> Enum.uniq()
-    |> Enum.sort()
-  end
-
   defp compact_to_unicode_mappings(mappings) do
     parsed =
       mappings
@@ -2760,42 +1500,11 @@ defmodule Tincture.PDF.FontEmbed do
     end
   end
 
-  defp utf16_code_units(text) when is_binary(text) do
-    text
-    |> :unicode.characters_to_binary(:utf8, {:utf16, :big})
-    |> decode_u16_words([])
-    |> Enum.reverse()
-  end
-
-  defp utf16_units_for_codepoint(codepoint)
-       when is_integer(codepoint) and codepoint >= 0 and codepoint <= 0x10FFFF do
-    {:ok, utf16_code_units(<<codepoint::utf8>>)}
-  rescue
-    _ -> :error
-  end
-
-  defp utf16_units_for_codepoint(_codepoint), do: :error
-
-  defp scalar_to_utf16_hex_mappings(text) when is_binary(text) do
-    text
-    |> String.to_charlist()
-    |> Enum.filter(&(&1 >= 0 and &1 <= 0x10FFFF))
-    |> Enum.map(fn codepoint ->
-      utf16_hex = codepoint_to_utf16_hex(codepoint)
-      {utf16_hex, utf16_hex}
-    end)
-  end
-
   defp codepoint_to_utf16_hex(codepoint) when codepoint >= 0 and codepoint <= 0x10FFFF do
     <<codepoint::utf8>>
     |> :unicode.characters_to_binary(:utf8, {:utf16, :big})
     |> Base.encode16(case: :upper)
   end
-
-  defp decode_u16_words(<<>>, acc), do: acc
-
-  defp decode_u16_words(<<word::16-big, rest::binary>>, acc),
-    do: decode_u16_words(rest, [word | acc])
 
   defp embedded_font_object(embedded_font, descriptor_id, used_char_codes) do
     font_name = embedded_pdf_font_name(embedded_font)
@@ -2808,7 +1517,7 @@ defmodule Tincture.PDF.FontEmbed do
   # ISO 32000-1 9.6.4: the six-letter tag marks a font subset. So it follows
   # the program embedded, not the :subset option asked for: when subsetting
   # falls back to the whole font - a composite glyph that cannot be followed,
-  # a font with no glyf or CFF table to cut, a subset no smaller than the
+  # a font with no glyf table to cut, a subset no smaller than the
   # font - the name carries no tag.
   defp embedded_pdf_font_name(embedded_font) do
     base_name = embedded_font |> Map.fetch!(:name) |> Object.sanitize_name()
@@ -3178,116 +1887,7 @@ defmodule Tincture.PDF.FontEmbed do
     round(value * 1000 / units_per_em)
   end
 
-  defp cff_charstrings_tail_droppable?(top_dict, charstrings_end, cff_size)
-       when is_binary(top_dict) and is_integer(charstrings_end) and is_integer(cff_size) and
-              charstrings_end >= 0 and cff_size >= 0 do
-    if charstrings_end >= cff_size do
-      true
-    else
-      case cff_has_offset_ref_at_or_after?(top_dict, charstrings_end, cff_size) do
-        {:ok, true} -> false
-        {:ok, false} -> true
-        :error -> false
-      end
-    end
-  end
-
-  defp cff_charstrings_tail_droppable?(_top_dict, _charstrings_end, _cff_size), do: false
-
-  defp parse_cff_index(index_data) when is_binary(index_data) do
-    case parse_cff_index_with_offsets(index_data) do
-      {:ok, %{objects: objects, rest: rest, size: size}} -> {:ok, {objects, rest, size}}
-      _ -> :error
-    end
-  end
-
-  defp parse_cff_index(_invalid), do: :error
-
-  # Delegates to Tincture.Font.CFF, which owns the INDEX container format and
-  # is shared with the metadata reader in Tincture.Font.TTF. The offsets and
-  # byte sizes CFF returns are what the top-DICT patching below needs.
-  defp parse_cff_dict_number(data), do: CFF.parse_dict_number(data)
-
   defp use_type0_embedded_font?(embedded_font, unicode_text?) do
     Map.fetch!(embedded_font, :format) in [:ttf, :otf] and unicode_text?
   end
-
-  defp cff_has_offset_ref_at_or_after?(top_dict, tail_start, cff_size)
-       when is_binary(top_dict) and is_integer(tail_start) and is_integer(cff_size) do
-    scan_cff_offset_refs(top_dict, [], tail_start, cff_size, false)
-  end
-
-  defp cff_has_offset_ref_at_or_after?(_top_dict, _tail_start, _cff_size), do: :error
-
-  defp scan_cff_offset_refs(<<>>, _operands, _tail_start, _cff_size, referenced?),
-    do: {:ok, referenced?}
-
-  defp scan_cff_offset_refs(
-         <<12, escaped_op::8, rest::binary>>,
-         operands,
-         tail_start,
-         cff_size,
-         referenced?
-       ) do
-    ordered = Enum.reverse(operands)
-
-    escaped_referenced? =
-      case escaped_op do
-        36 -> single_offset_operand_references_tail?(ordered, tail_start, cff_size)
-        37 -> single_offset_operand_references_tail?(ordered, tail_start, cff_size)
-        _ -> false
-      end
-
-    scan_cff_offset_refs(rest, [], tail_start, cff_size, referenced? or escaped_referenced?)
-  end
-
-  defp scan_cff_offset_refs(
-         <<op::8, rest::binary>>,
-         operands,
-         tail_start,
-         cff_size,
-         referenced?
-       )
-       when op <= 21 do
-    ordered = Enum.reverse(operands)
-
-    op_referenced? =
-      case op do
-        15 -> single_offset_operand_references_tail?(ordered, tail_start, cff_size)
-        16 -> single_offset_operand_references_tail?(ordered, tail_start, cff_size)
-        17 -> single_offset_operand_references_tail?(ordered, tail_start, cff_size)
-        18 -> private_offset_operand_references_tail?(ordered, tail_start, cff_size)
-        _ -> false
-      end
-
-    scan_cff_offset_refs(rest, [], tail_start, cff_size, referenced? or op_referenced?)
-  end
-
-  defp scan_cff_offset_refs(dict_data, operands, tail_start, cff_size, referenced?) do
-    case parse_cff_dict_number(dict_data) do
-      {:ok, number, rest} ->
-        scan_cff_offset_refs(rest, [number | operands], tail_start, cff_size, referenced?)
-
-      :error ->
-        :error
-    end
-  end
-
-  defp single_offset_operand_references_tail?([offset | _rest], tail_start, cff_size)
-       when is_integer(offset) and is_integer(tail_start) and is_integer(cff_size) do
-    offset >= tail_start and offset < cff_size
-  end
-
-  defp single_offset_operand_references_tail?(_operands, _tail_start, _cff_size), do: false
-
-  defp private_offset_operand_references_tail?(
-         [_private_size, private_offset | _rest],
-         tail_start,
-         cff_size
-       )
-       when is_integer(private_offset) and is_integer(tail_start) and is_integer(cff_size) do
-    private_offset >= tail_start and private_offset < cff_size
-  end
-
-  defp private_offset_operand_references_tail?(_operands, _tail_start, _cff_size), do: false
 end

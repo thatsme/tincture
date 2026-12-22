@@ -16,12 +16,16 @@ document per line of scripts/glyph_cases.tsv.
    with Tincture. It must have the same shape at the same place, and nothing
    may be drawn anywhere else on the page.
 2. The copied text. Each engine must give back exactly the characters written.
+   For text in a form field, the field's saved value must be that text.
+3. Text typed into a field. Each engine types it, saves the file, and the
+   saved file is compared as above. PDFium puts characters outside WinAnsi in
+   a font of its own, whatever the field's font, so it types Latin text only.
 
 A file can be right in every structure and still show the wrong glyphs:
 through 0.5.0, text in an OpenType font did.
 
---self-test changes the last code of each document's text, and each document
-must then fail in each engine. The renders are left in OUT_DIR.
+--self-test changes the last code of each document's text, on the page or in
+the field's appearance, and each document must then fail in each engine. The renders are left in OUT_DIR.
 """
 import json
 import re
@@ -34,6 +38,10 @@ import pikepdf
 import pypdfium2 as pdfium
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 from pypdfium2.version import PDFIUM_INFO, PYPDFIUM_INFO
+
+sys.path.insert(0, "scripts")
+
+from viewer_check import fill_pdfium, fill_pdfjs  # noqa: E402
 
 CASES = Path("scripts/glyph_cases.tsv")
 FONTS = Path("test/fixtures/fonts")
@@ -51,8 +59,8 @@ SAME = 0.70
 def cases():
     for line in CASES.read_text(encoding="utf-8").splitlines():
         if not line.startswith("#"):
-            name, font, _subset, text = line.split("\t")
-            yield name, font, re.sub(r"\\u\{([0-9A-F]+)\}", lambda m: chr(int(m[1], 16)), text)
+            name, font, _subset, where, text = line.split("\t")
+            yield name, font, where, re.sub(r"\\u\{([0-9A-F]+)\}", lambda m: chr(int(m[1], 16)), text)
 
 
 def node(*args):
@@ -94,11 +102,23 @@ def overlap(a, b):
     return best
 
 
-def compare(render, expected):
+def corner(image):
+    return (image.getbbox() or (0, 0))[:2]
+
+
+def compare(render, expected, where):
     """(lowest overlap of a character, what is wrong)."""
     page = ink(Image.open(render))
     if page.size != PAGE:
         return 0.0, [f"the page is {page.size}, not {PAGE}"]
+    if where in ("field", "typed"):
+        # Each engine places a field's text by its own rule, so it is compared
+        # from where its ink starts.
+        together = Image.new("L", PAGE, 0)
+        for _character, glyph in expected:
+            together = ImageChops.lighter(together, glyph)
+        (x, y), (from_x, from_y) = corner(page), corner(together)
+        expected = [(c, ImageChops.offset(g, x - from_x, y - from_y)) for c, g in expected]
     wrong, lowest, anywhere = [], 1.0, Image.new("L", PAGE, 0)
     for character, glyph in expected:
         anywhere = ImageChops.lighter(anywhere, glyph)
@@ -126,53 +146,70 @@ def compare(render, expected):
 
 def render_pdfium(source, png):
     doc = pdfium.PdfDocument(source)
-    doc[0].render(scale=SCALE).to_pil().save(png)
+    doc.init_forms()
+    doc[0].render(scale=SCALE, may_draw_forms=True).to_pil().save(png)
     text = doc[0].get_textpage().get_text_range()
     doc.close()
     return text
 
 
-def change_last_code(source, target):
+def change_last_code(source, target, where):
     """The document with its last character drawn from the code after it."""
     with pikepdf.open(source) as pdf:
-        contents = pdf.pages[0].Contents
-        data = contents.read_bytes()
-
-        def hex_string(match):
-            return b"%s%04X> Tj" % (match[1], int(match[2], 16) + 1)
-
-        def literal(match):
-            return b"%s%c) Tj" % (match[1], match[2][0] + 1)
-
-        changed, count = re.subn(rb"(<[0-9A-F]*)([0-9A-F]{4})> Tj", hex_string, data)
-        if count == 0:
-            changed, count = re.subn(rb"(\([^)]*)([^)])\) Tj", literal, data)
-        if count != 1:
-            raise RuntimeError(f"{source}: found {count} strings of text, expected 1")
-        contents.write(changed)
+        page = pdf.pages[0]
+        drawing = page.Contents if where in ("page", "beside") else page.Annots[0].AP.N
+        fonts = (page if where in ("page", "beside") else drawing).Resources.Font
+        operations = [list(each) for each in pikepdf.parse_content_stream(drawing)]
+        shown = [each for each in operations if str(each[1]) == "Tj"]
+        if len(shown) != 1:
+            raise RuntimeError(f"{source}: found {len(shown)} strings of text, expected 1")
+        # One byte per code in a simple font, two in a Type0 font: a last byte
+        # of FF would carry, and no case has one.
+        assert all(font.Subtype in ("/Type0", "/TrueType", "/Type1") for font in fonts.values())
+        codes = bytearray(bytes(shown[0][0][0]))
+        codes[-1] += 1
+        shown[0][0] = [pikepdf.String(bytes(codes))]
+        drawing.write(pikepdf.unparse_content_stream([(o, op) for o, op in operations]))
         pdf.save(target)
 
 
-def check(out, case, self_test):
-    name, font, text = case
+def field_value(source):
+    with pikepdf.open(source) as pdf:
+        return str(pdf.Root.AcroForm.Fields[0].V)
+
+
+def check_engine(out, case, engine, self_test):
+    name, font, where, text = case
     source = out / f"{name}.pdf"
+    if where == "typed":
+        source = out / f"{name}-{engine}-saved.pdf"
+        fill = {"PDFium": fill_pdfium, "pdf.js": fill_pdfjs}[engine]
+        fill(str(out / f"{name}.pdf"), str(source), {"text": text})
     if self_test:
-        broken = out / f"{name}-broken.pdf"
-        change_last_code(source, broken)
+        broken = out / f"{name}-{engine}-broken.pdf"
+        change_last_code(source, broken, where)
         source = broken
-    expected, results = reference(font, text), []
-    pictures = {engine: source.with_name(f"{source.stem}-{engine}.png") for engine in ("PDFium", "pdf.js")}
-    node("render", str(source), str(pictures["pdf.js"]))
-    with PDFIUM_LOCK:
-        copied = {"PDFium": render_pdfium(source, pictures["PDFium"])}
-    copied["pdf.js"] = json.loads(node("text", str(source)))[str(source)][0]
-    for engine, picture in pictures.items():
-        lowest, wrong = compare(picture, expected)
-        drawn_wrong = bool(wrong)
-        got = "".join(copied[engine].split())
-        if got != "".join(text.split()):
-            wrong.append(f"copied text is {got!r}")
-        results.append((name, engine, lowest, drawn_wrong, wrong))
+    picture = source.with_name(f"{source.stem}-{engine}.png")
+    if engine == "PDFium":
+        copied = render_pdfium(source, picture)
+    else:
+        node("render", str(source), str(picture))
+        copied = json.loads(node("text", str(source)))[str(source)][0]
+    if where in ("field", "typed"):
+        copied = field_value(source)
+    lowest, wrong = compare(picture, reference(font, text), where)
+    drawn_wrong = bool(wrong)
+    if "".join(copied.split()) != "".join(text.split()):
+        wrong.append(f"the text is {copied!r}")
+    return name, engine, lowest, drawn_wrong, wrong
+
+
+def check(out, case, self_test):
+    _name, _font, where, text = case
+    results = [check_engine(out, case, "pdf.js", self_test)]
+    if where != "typed" or all(ord(character) < 256 for character in text):
+        with PDFIUM_LOCK:
+            results.insert(0, check_engine(out, case, "PDFium", self_test))
     return results
 
 
@@ -197,7 +234,7 @@ def main():
         note = "; ".join(wrong) or "right"
         print(f"{'PASS' if ok else 'FAIL'}  {name}, {engine}: lowest overlap {lowest:.2f}, {note}")
 
-    what = "broken documents caught" if self_test else "documents right"
+    what = "broken texts caught" if self_test else "texts right"
     print(f"{len(results) - failed} of {len(results)} {what}")
     sys.exit(1 if failed or not results else 0)
 

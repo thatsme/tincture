@@ -107,15 +107,90 @@ defmodule Tincture.GlyphCodesTest do
     end
   end
 
-  test "an editable field's font is written as before" do
-    pdf =
-      "name_keyed.otf"
-      |> document("a", subset: :none)
-      |> Tincture.text_field(50, 600, 100, 20, "f", font: "Probe", value: "a")
+  describe "the font of an editable field" do
+    defp with_field(pdf, value \\ "") do
+      pdf
+      |> Tincture.text_field(50, 600, 100, 20, "f", font: "Probe", value: value, full_font: true)
       |> Tincture.export()
-      |> decoded()
+    end
 
-    assert pdf =~ "/Subtype /OpenType"
+    # Every character the font maps, with the glyphs of those above U+FFFF
+    # replaced by `count` characters from U+20000 on.
+    defp mapping_above_ffff(pdf, count) do
+      update_in(pdf.embedded_fonts["Probe"].ttf_metrics.cmap_by_code, fn cmap ->
+        cmap
+        |> Map.reject(fn {character, _glyph} -> character > 0xFFFF end)
+        |> Map.merge(Map.new(0..(count - 1), &{0x20000 + &1, 1 + rem(&1, 5)}))
+      end)
+    end
+
+    test "is written as page text is, for page text and field alike" do
+      pdf = "cid_keyed.otf" |> document("a") |> with_field("\u{20BB7}") |> decoded()
+      assert length(Regex.scan(~r|/Subtype /CIDFontType0C|, pdf)) == 1
+      refute pdf =~ "/Subtype /OpenType"
+      assert pdf =~ "<0061> Tj"
+      assert pdf =~ "<D800> Tj"
+    end
+
+    test "has no /Identity map, and one code for each character above U+FFFF" do
+      pdf = "truetype.ttf" |> document("a\u{20BB7}\u{91CE}") |> with_field() |> decoded()
+      refute pdf =~ "/CIDToGIDMap /Identity"
+      # What is drawn comes first: U+20B9F, which is lower, is only mapped.
+      assert pdf =~ "<0061D80091CE> Tj"
+      assert pdf =~ "<D800> <D842DFB7>"
+      assert pdf =~ "<D801> <D842DF9F>"
+    end
+
+    test "maps characters above U+FFFF while there are codes, those drawn first" do
+      for font <- ["cid_keyed.otf", "truetype.ttf"] do
+        last = 0x20000 + 2589
+
+        pdf =
+          font
+          |> document("b")
+          |> mapping_above_ffff(2590)
+          |> Tincture.text_at(50, 650, <<last::utf8, "a">>)
+          |> with_field()
+          |> decoded()
+
+        assert pdf =~ "<D8000061> Tj"
+        assert pdf =~ "<D800> <D842DE1D>"
+        # 2,048 codes: the one drawn, and U+20000 to U+207FE.
+        assert pdf =~ "<DF01> <DFFF> <D841DF00>"
+        # Characters up to U+FFFF keep their numbers.
+        assert pdf =~ ~r|<00[0-6][0-9A-F]> <007E> <00|
+      end
+    end
+
+    test "is refused only when the document itself draws more than 2,048 of them" do
+      text = for character <- 0x20000..(0x20000 + 2048), into: "", do: <<character::utf8>>
+
+      pdf =
+        "truetype.ttf"
+        |> document("b")
+        |> mapping_above_ffff(2590)
+        |> Tincture.text_at(50, 650, text)
+
+      assert_raise ArgumentError, ~r/font "Probe" draws 2049 different characters/, fn ->
+        with_field(pdf)
+      end
+    end
+
+    test "keeps a character's usual glyph when only the font, not the text, has a variant of it" do
+      pdf = document("truetype.ttf", "\u{845B}")
+      usual = pdf.embedded_fonts["Probe"].ttf_metrics.cmap_by_code[0x845B]
+
+      pdf =
+        put_in(
+          pdf.embedded_fonts["Probe"].ttf_metrics.cmap_non_default_uvs,
+          %{{0x845B, 0xE0101} => 5}
+        )
+
+      exported = with_field(pdf)
+      [_, id] = Regex.run(~r|/CIDToGIDMap (\d+) 0 R|, decoded(exported))
+      map = stream!(exported, String.to_integer(id))
+      assert <<_::binary-size(0x845B * 2), ^usual::16, _::binary>> = map
+    end
   end
 
   describe "a font that cannot be embedded" do

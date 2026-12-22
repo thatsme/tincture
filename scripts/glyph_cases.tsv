@@ -1,28 +1,47 @@
 # What scripts/glyph_documents.exs writes and scripts/glyph_check.py checks:
 # one document per line. Columns, separated by tabs: the document's name, the
-# font in test/fixtures/fonts, the :subset option, and the text, in which
-# \u{...} is a character by number.
-name-ascii	name_keyed.otf	used_text	Hamburg 0123
-name-mixed	name_keyed.otf	used_text	Hamburg \u{E9}\u{C9} \u{17B}\u{142}\u{F3}\u{107} \u{2014} \u{20AC}
-name-one	name_keyed.otf	used_text	\u{E9}
-name-shared-glyph	name_keyed.otf	used_text	a\u{2BB}b\u{2018}c
-name-whole	name_keyed.otf	none	Hamburg \u{E9}\u{17B}\u{142}
-name-ascii-basic	name_keyed.otf	ascii_basic	Hamburg \u{E9}\u{17B}\u{142}
-name-2048	name_keyed_2048.otf	used_text	Hamburg \u{E9}\u{17B}\u{142}
-composite	composite.otf	used_text	e\u{E9}x
-composite-whole	composite.otf	none	e\u{E9}x
-cid-ascii	cid_keyed.otf	used_text	Hamburg 0123
-cid-mixed	cid_keyed.otf	used_text	Hamburg \u{65E5}\u{672C}\u{E9}
-cid-one	cid_keyed.otf	used_text	\u{E9}
-cid-above-ffff	cid_keyed.otf	used_text	a\u{20BB7}\u{91CE}\u{20B9F}\u{308B}
-cid-shared-glyph	cid_keyed.otf	used_text	a\u{6AF8}\u{237F1}\u{2BB}\u{2018}b
-cid-selector	cid_keyed.otf	used_text	\u{845B}\u{E0100}\u{98FE}
-cid-whole	cid_keyed.otf	none	Hamburg \u{65E5}\u{20BB7}\u{91CE}
-cid-2048	cid_keyed_2048.otf	used_text	Hamburg \u{65E5}\u{20BB7}\u{91CE}
-ttf-ascii	truetype.ttf	used_text	Hamburg 0123
-ttf-mixed	truetype.ttf	used_text	Hamburg \u{65E5}\u{672C}\u{E9}
-ttf-20bb7	truetype.ttf	used_text	a\u{20BB7}\u{91CE}\u{5BB6}
-ttf-20b9f	truetype.ttf	used_text	a\u{20B9F}\u{308B}
-ttf-above-ffff	truetype.ttf	used_text	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
-ttf-shared-glyph	truetype.ttf	used_text	a\u{6AF8}\u{237F1}b
-ttf-whole	truetype.ttf	none	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+# font in test/fixtures/fonts, the :subset option, where the text is, and the
+# text, in which \u{...} is a character by number. The text is
+#
+#   page   on the page;
+#   beside on the page, in a document with an empty editable field in the font;
+#   field  the value of an editable field;
+#   typed  typed into an editable field, over the value "a", by the check.
+name-ascii	name_keyed.otf	used_text	page	Hamburg 0123
+name-mixed	name_keyed.otf	used_text	page	Hamburg \u{E9}\u{C9} \u{17B}\u{142}\u{F3}\u{107} \u{2014} \u{20AC}
+name-one	name_keyed.otf	used_text	page	\u{E9}
+name-shared-glyph	name_keyed.otf	used_text	page	a\u{2BB}b\u{2018}c
+name-whole	name_keyed.otf	none	page	Hamburg \u{E9}\u{17B}\u{142}
+name-ascii-basic	name_keyed.otf	ascii_basic	page	Hamburg \u{E9}\u{17B}\u{142}
+name-2048	name_keyed_2048.otf	used_text	page	Hamburg \u{E9}\u{17B}\u{142}
+composite	composite.otf	used_text	page	e\u{E9}x
+composite-whole	composite.otf	none	page	e\u{E9}x
+cid-ascii	cid_keyed.otf	used_text	page	Hamburg 0123
+cid-mixed	cid_keyed.otf	used_text	page	Hamburg \u{65E5}\u{672C}\u{E9}
+cid-one	cid_keyed.otf	used_text	page	\u{E9}
+cid-above-ffff	cid_keyed.otf	used_text	page	a\u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+cid-shared-glyph	cid_keyed.otf	used_text	page	a\u{6AF8}\u{237F1}\u{2BB}\u{2018}b
+cid-selector	cid_keyed.otf	used_text	page	\u{845B}\u{E0100}\u{98FE}
+cid-whole	cid_keyed.otf	none	page	Hamburg \u{65E5}\u{20BB7}\u{91CE}
+cid-2048	cid_keyed_2048.otf	used_text	page	Hamburg \u{65E5}\u{20BB7}\u{91CE}
+ttf-ascii	truetype.ttf	used_text	page	Hamburg 0123
+ttf-mixed	truetype.ttf	used_text	page	Hamburg \u{65E5}\u{672C}\u{E9}
+ttf-20bb7	truetype.ttf	used_text	page	a\u{20BB7}\u{91CE}\u{5BB6}
+ttf-20b9f	truetype.ttf	used_text	page	a\u{20B9F}\u{308B}
+ttf-above-ffff	truetype.ttf	used_text	page	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+ttf-shared-glyph	truetype.ttf	used_text	page	a\u{6AF8}\u{237F1}b
+ttf-whole	truetype.ttf	none	page	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+cid-beside	cid_keyed.otf	none	beside	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+cid-field	cid_keyed.otf	none	field	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+cid-typed	cid_keyed.otf	none	typed	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+cid-typed-latin	cid_keyed.otf	none	typed	Hamburg \u{E9}
+cid-beside-ascii	cid_keyed.otf	none	beside	Hamburg 0123
+name-beside	name_keyed.otf	none	beside	Hamburg \u{E9}\u{17B}\u{142}
+name-field	name_keyed.otf	none	field	Hamburg \u{E9}\u{17B}\u{142}
+name-typed	name_keyed.otf	none	typed	Hamburg \u{E9}\u{17B}\u{142}
+name-typed-latin	name_keyed.otf	none	typed	Hamburg \u{E9}
+ttf-beside	truetype.ttf	none	beside	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+ttf-field	truetype.ttf	none	field	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+ttf-typed	truetype.ttf	none	typed	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
+ttf-typed-latin	truetype.ttf	none	typed	Hamburg \u{E9}
+ttf-beside-ascii	truetype.ttf	none	beside	Hamburg 0123

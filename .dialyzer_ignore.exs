@@ -44,6 +44,5 @@
   {"lib/tincture/font/ttf.ex", :pattern_match_cov},
   {"lib/tincture/font/open_type/gpos.ex", :pattern_match_cov},
   {"lib/tincture/font/ttf/glyf.ex", :pattern_match_cov},
-  {"lib/tincture/pdf/font_embed.ex", :pattern_match_cov},
-  {"lib/tincture/pdf/font_embed.ex", :pattern_match}
+  {"lib/tincture/pdf/font_embed.ex", :pattern_match_cov}
 ]

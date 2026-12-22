@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **The right glyphs in embedded fonts.** Text in an OpenType (`.otf`) font could
 be drawn as blanks or wrong characters, and so could rare characters in a
-TrueType font. Copied text was right, so searching or copying from a file did
+TrueType font. Form fields in such fonts had the same faults. Copied text was right, so searching or copying from a file did
 not show it.
 
 ### Upgrading from 0.5.0
@@ -20,7 +20,8 @@ not show it.
   if their text was plain ASCII; Firefox drew nothing.
 - **Every document with an `.otf` font changes**, so a test that compares its
   bytes needs a new expected value. All other documents are byte-identical,
-  unless they draw a character above U+FFFF.
+  unless they draw a character above U+FFFF, or have an editable field in a
+  TrueType font that contains one.
 - **A font that cannot be drawn correctly now raises `ArgumentError`**, where a
   wrong file was written before:
 
@@ -44,6 +45,8 @@ The first is raised at registration, the others at export.
 | two characters above U+FFFF that share their first UTF-16 unit, such as U+20BB7 and U+20B9F, in a TrueType font | 0.1.0 | blanks or wrong characters, in all text of that font |
 | any other character above U+FFFF in a TrueType font | 0.1.0 | the character was right, with a box or a gap over the next one |
 | a character with two variation selectors that have different glyphs, in a TrueType font | 0.1.0 | wrong characters, in all text of that font |
+| a form field in an `.otf` font, plain ASCII included | 0.4.0 | blanks or wrong characters, in the field and in page text in the same font |
+| an editable field in a TrueType font that contains two characters that clash as above, plain ASCII included | 0.4.0 | the same |
 
 - An `.otf` font is embedded as a CID-keyed CFF font. In the documents
   measured, with a Latin and a Japanese font, the file is 48–69% smaller with
@@ -51,15 +54,17 @@ The first is raised at registration, the others at export.
 - A CFF real number without a digit before the point, such as `.0375`, was
   refused, and the font's CFF metadata with it.
 
-**Not fixed yet:** the fonts of form fields. A field in an `.otf` font, or in a
-TrueType font with characters that clash as above, still shows wrong
-characters, and so does page text drawn in the same font.
+**A limit in editable fields:** one font can hold 2,048 characters above
+U+FFFF. In a font with more, those the document draws come first and then the
+lowest-numbered; a viewer cannot type the rest in that font. `text_field/7`
+says so, and what Adobe Acrobat Reader does with typed text.
 
 ### Added
 
-- `scripts/glyph_check.py`, run by CI: 24 documents in real `.otf` and `.ttf`
-  fonts, each character compared in PDFium and pdf.js with the same character
-  drawn by FreeType. On 0.5.0, 10 of its 48 checks pass.
+- `scripts/glyph_check.py`, run by CI: 38 documents in real `.otf` and `.ttf`
+  fonts, with text on the page, in form fields, and typed into them by each
+  engine. Each character is compared in PDFium and pdf.js with the same
+  character drawn by FreeType. On 0.5.0, 10 of its 73 checks pass.
 
 ## [0.5.0] — 2026-12-22
 
