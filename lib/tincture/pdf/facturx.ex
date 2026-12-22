@@ -36,6 +36,11 @@ defmodule Tincture.PDF.Facturx do
      @xrechnung, "3.0", [:alternative]}
   ]
 
+  # France's profile for a CII file sent on its own. Inside a PDF the same
+  # invoice declares EXTENDED (XP Z12-012 version 1.5, Annex A, BT-24).
+  @extended "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"
+  @extended_ctc_fr "urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr"
+
   @spec attachment(term(), keyword(), String.t()) :: PDF.attachment()
   def attachment(xml, opts, caller) do
     Attachment.refuse_unknown_options!(opts, @options, caller)
@@ -148,11 +153,24 @@ defmodule Tincture.PDF.Facturx do
     refuse_other_root!(text, caller)
     id = guideline!(text, caller)
 
-    List.keyfind(@profiles, id, 0) ||
-      raise ArgumentError,
-            "#{caller}: the invoice's guideline identifier #{inspect(id)} is not a Factur-X " <>
-              "profile Tincture knows. It knows:\n" <>
-              Enum.map_join(@profiles, "\n", fn {id, level, _, _, _} -> "  #{level}: #{id}" end)
+    List.keyfind(@profiles, id, 0) || refuse_guideline!(id, caller)
+  end
+
+  @spec refuse_guideline!(String.t(), String.t()) :: no_return()
+  defp refuse_guideline!(@extended_ctc_fr, caller) do
+    raise ArgumentError,
+          "#{caller}: the invoice's guideline identifier is EXTENDED-CTC-FR's, " <>
+            "#{inspect(@extended_ctc_fr)}, which is for an XML file sent on its own. In a " <>
+            "Factur-X PDF the same invoice has to name EXTENDED, #{inspect(@extended)} " <>
+            "(XP Z12-012, Annex A). Tincture embeds the XML as given, so whatever produces it " <>
+            "has to write that identifier."
+  end
+
+  defp refuse_guideline!(id, caller) do
+    raise ArgumentError,
+          "#{caller}: the invoice's guideline identifier #{inspect(id)} is not a Factur-X " <>
+            "profile Tincture knows. It knows:\n" <>
+            Enum.map_join(@profiles, "\n", fn {id, level, _, _, _} -> "  #{level}: #{id}" end)
   end
 
   # The XML less its comments, processing instructions and CDATA sections: a

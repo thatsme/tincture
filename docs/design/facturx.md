@@ -159,13 +159,22 @@ accessibility.
 MINIMUM and BASIC WL do not meet Germany's requirement for an electronic
 invoice (5.3.3), which the documentation has to say.
 
-**Open: EXTENDED-CTC-FR.** France's mandate uses this subset of EXTENDED,
-defined in the AFNOR standard XP Z12-012. The Factur-X specification names it
-but gives no guideline identifier for it, and no sample uses it. Mustang has
-`urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr`. It
-has to be confirmed from XP Z12-012 or from the French administration, with
-the `fx:ConformanceLevel` that goes with it, before it is supported. Until then
-such an XML raises as unknown.
+**EXTENDED-CTC-FR is not a Factur-X profile to add.** France's mandate uses
+this subset of EXTENDED, defined in the AFNOR standard XP Z12-012. Annex A of
+its version 1.5 (December 2026, published by
+[FNFE-MPE](https://fnfe-mpe.org/)) gives the guideline identifier (BT-24) by
+container:
+
+| Container | Identifier |
+|---|---|
+| CII file on its own | `urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` |
+| Factur-X | `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended` |
+
+So a French extended invoice is attached as EXTENDED, with `EXTENDED` as its
+`fx:ConformanceLevel`. The annexes' 14 example Factur-X files agree: 8 are
+EXTENDED, 6 are EN 16931, and none carries the French identifier. XML that
+does carry it raises, with an error naming the identifier a PDF needs.
+Tincture does not rewrite it: the XML is embedded as given.
 
 ## The specification's own rules
 

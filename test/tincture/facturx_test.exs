@@ -257,6 +257,20 @@ defmodule Tincture.FacturxTest do
       assert_raise ArgumentError, ~r/invoice XML as a binary/, fn -> attach(document, nil) end
     end
 
+    test "France's identifier for XML on its own, naming the one a PDF needs", %{
+      document: document
+    } do
+      standalone = "urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr"
+      in_a_pdf = "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"
+
+      error =
+        assert_raise ArgumentError, fn -> attach(document, invoice(standalone)) end
+
+      assert error.message =~ inspect(standalone)
+      assert error.message =~ "has to name EXTENDED, #{inspect(in_a_pdf)}"
+      assert attach(document, invoice(in_a_pdf))
+    end
+
     test "a second invoice, whichever call adds it", %{document: document} do
       xrechnung = invoice("urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0")
       file = [mime_type: "text/xml", relationship: :data]

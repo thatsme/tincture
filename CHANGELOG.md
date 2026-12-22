@@ -22,8 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Factur-X 1.10 (ZUGFeRD 2.6) requires, and writes the metadata that announces
   it.
   - The profile, MINIMUM to EXTENDED or XRECHNUNG 3.0, is read from the XML's
-    guideline identifier. An unknown one raises, France's EXTENDED-CTC-FR
-    included.
+    guideline identifier. An unknown one raises.
+  - A French extended invoice goes in a PDF as EXTENDED, as XP Z12-012
+    version 1.5 (Annex A) requires. Its EXTENDED-CTC-FR identifier is for an
+    XML file sent on its own; the error for it names the one to use.
   - `:modified` is required. `:relationship` defaults to `:alternative`, which
     France and Germany both allow.
   - `export/2` refuses the document unless it is PDF/A-3.
