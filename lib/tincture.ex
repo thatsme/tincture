@@ -44,18 +44,27 @@ defmodule Tincture do
   the document draws are embedded, which typically cuts an embedded font by
   70-90%.
 
+  ## Electronic invoices
+
+  `attach_facturx/3` embeds an invoice's XML as Factur-X (ZUGFeRD) requires,
+  in a PDF/A-3 document. The [guide](electronic-invoices.html) has a complete
+  example, and says what the application has to do.
+
   ## Architecture
 
   Each layer is usable on its own; the one above it is a convenience.
 
   ```mermaid
   flowchart TD
-      A["Tincture<br/>drawing, text, links, images"] --> B
+      A["Tincture<br/>drawing, text, links, images, forms,<br/>tagging, attachments, signing"] --> B
       B["Tincture.Layout<br/>boxes, tables, page templates"] --> C
       C["Tincture.Typography<br/>hyphenation, line breaking, kerning"] --> D
       D["Tincture.PDF<br/>document state, fonts, serialisation"] --> E
       E["Tincture.Font<br/>TrueType, OpenType, CFF parsing"]
   ```
+
+  The [architecture document](architecture.html) covers export and how the
+  output is checked.
 
   ## Zero runtime dependencies
 

@@ -102,7 +102,7 @@ gates, but a failure discovered after tagging costs a version number.
 
        verapdf() { docker compose -f scripts/compose.yaml run --rm verapdf "$@"; }
 
-   All must report `PASS`. CI runs the same seventeen, listed in the Examples
+   All must report `PASS`. CI runs the same ones, listed in the Examples
    job of `.github/workflows/ci.yml`, and uploads the reports, so
    this is a pre-flight rather than the only run — but veraPDF belongs on the
    machine where the work happens too: a conformance question that has to wait

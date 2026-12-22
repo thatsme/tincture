@@ -10,9 +10,9 @@ defmodule Tincture.MixProject do
       name: "Tincture",
       version: @version,
       description:
-        "Typographic-quality PDF generation with no runtime dependencies. TeX hyphenation, " <>
-          "Knuth-Plass line breaking, TrueType/OpenType embedding with subsetting, tables, " <>
-          "forms, AES-256 encryption, and PDF/UA and PDF/A output checked with veraPDF in CI.",
+        "PDF generation with no runtime dependencies: Factur-X and ZUGFeRD electronic invoices, " <>
+          "PDF/A and PDF/UA output checked with veraPDF in CI, TeX hyphenation, Knuth-Plass line " <>
+          "breaking, font embedding with subsetting, tables, forms, signatures and encryption.",
       elixir: "~> 1.16",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -142,7 +142,16 @@ defmodule Tincture.MixProject do
   defp docs do
     [
       main: "Tincture",
-      extras: ["README.md", "CHANGELOG.md", "ROADMAP.md", "NOTICE", "LICENSE"],
+      extras: [
+        "README.md",
+        "docs/guides/electronic-invoices.md",
+        "docs/architecture.md",
+        "CHANGELOG.md",
+        "ROADMAP.md",
+        "NOTICE",
+        "LICENSE"
+      ],
+      groups_for_extras: [Guides: ["docs/guides/electronic-invoices.md", "docs/architecture.md"]],
       source_ref: "v#{@version}",
       source_url: @source_url,
       # Mermaid is rendered client-side; ExDoc ships no diagram support itself.

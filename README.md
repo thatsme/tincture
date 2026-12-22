@@ -1,6 +1,8 @@
 # Tincture
 
-Typographic-quality PDF generation for Elixir, with no runtime dependencies.
+Typographic-quality PDF generation for Elixir, with no runtime dependencies:
+invoices, including Factur-X and ZUGFeRD electronic invoices, statements,
+reports, letters and forms, accessible and archival.
 
 No Chrome, no wkhtmltopdf, no NIFs, no ports. Font parsing, subsetting,
 hyphenation, line breaking, PDF serialisation, encryption and signing are all
@@ -20,6 +22,33 @@ Tincture is a **fork of [ex_guten](https://github.com/hwatkins/ex_guten)** by
 Hugh Watkins (MIT), itself an Elixir port of Joe Armstrong's Erlang
 [erlguten](https://github.com/CarlWright/NGerlguten). Most of the engine is his
 work, carried forward here — see [Heritage](#heritage) and [NOTICE](NOTICE).
+
+## Electronic invoices
+
+Factur-X, called ZUGFeRD in Germany, is one invoice in two forms in one file:
+a page a person reads, and XML that accounting software reads, embedded in it.
+Tincture draws the page, embeds the XML the application supplies, and writes
+the metadata that announces it:
+
+```elixir
+pdf
+|> Tincture.set_pdf_a(:a3a)
+|> Tincture.attach_facturx(xml, modified: ~U[2026-12-22 09:00:00Z])
+|> Tincture.save("invoice.pdf")
+```
+
+- **Factur-X 1.10 / ZUGFeRD 2.6**, every profile from MINIMUM to EXTENDED, and
+  XRechnung 3.0. The profile is read from the XML, so the metadata cannot
+  name another.
+- **Accessible and archival at once.** The example invoice is PDF/A-3a and
+  PDF/UA-1.
+- **Checked by an invoice validator**, Mustang, in CI on every commit, as well
+  as by veraPDF.
+- **Supporting documents**, such as a timesheet, go in with `attach_file/4`.
+
+Producing and validating the XML is the application's part.
+[The guide](docs/guides/electronic-invoices.md) covers the whole path, from a
+complete example to validating the result.
 
 ## Checked against real validators
 
@@ -70,7 +99,8 @@ correct, and legally valid, depends on the XML it is given.
 
 [PAC](https://pac.pdf-accessibility.org) 2026.1, a second and independent
 PDF/UA checker, was run as a manual audit on 2026-11-10 on each PDF/UA
-document above but `facturx.pdf`, which is newer, as committed at `7688995`, with its streams compressed.
+document above but `facturx.pdf`, which is newer, as committed at `7688995`,
+with its streams compressed.
 **Seven passed; `compliant.pdf` passed with two advisory Quality warnings**
 on its footnote: the `Note` is not referenced by a `Link`, and contains no
 `Lbl`. Both are best practice for footnotes rather than PDF/UA-1
@@ -119,7 +149,7 @@ verapdf --flavour ua1 "examples/output/linked/Main-report.pdf"
 verapdf --flavour ua1 "examples/output/linked/Attached documents/Appendix-A.pdf"
 ```
 
-CI validates all seventeen on every push, not the two above.
+CI validates every row of the table on every push, not only these.
 
 Validation earned its place, and keeps earning it. The first run found five
 defects the 1,200 tests of the time had not — among them every content stream
@@ -255,7 +285,7 @@ holds.
 
 ## Examples
 
-Thirteen runnable scripts, each with its PDF committed so you can see the output
+Runnable scripts, each with its PDF committed so you can see the output
 without running anything. See [examples/README.md](https://github.com/thatsme/tincture/blob/main/examples/README.md).
 
 ```bash
@@ -264,6 +294,8 @@ mix examples
 
 | | |
 |---|---|
+| [`facturx.exs`](https://github.com/thatsme/tincture/blob/main/examples/facturx.exs) | A Factur-X (ZUGFeRD) electronic invoice, tagged, at PDF/A-3a |
+| [`attached_files.exs`](https://github.com/thatsme/tincture/blob/main/examples/attached_files.exs) | A PDF/A-3 price list with its data attached as a CSV file |
 | [`gradient.exs`](https://github.com/thatsme/tincture/blob/main/examples/gradient.exs) | A report cover — axial and radial gradients, alpha, a watermark |
 | [`invoice.exs`](https://github.com/thatsme/tincture/blob/main/examples/invoice.exs) | A commercial invoice — embedded fonts, a table, justified terms, a payment link |
 | [`form.exs`](https://github.com/thatsme/tincture/blob/main/examples/form.exs) | Every interactive field type, each with a generated appearance |
@@ -276,8 +308,6 @@ mix examples
 | [`signed_archival.exs`](https://github.com/thatsme/tincture/blob/main/examples/signed_archival.exs) | A signed document that is PDF/A-2a and PDF/UA-1 at once |
 | [`remote_links.exs`](https://github.com/thatsme/tincture/blob/main/examples/remote_links.exs) | A tagged report linking into an appendix in a separate file |
 | [`stamp.exs`](https://github.com/thatsme/tincture/blob/main/examples/stamp.exs) | An approval stamp drawn once as a form XObject and placed four times |
-| [`attached_files.exs`](https://github.com/thatsme/tincture/blob/main/examples/attached_files.exs) | A PDF/A-3 price list with its data attached as a CSV file |
-| [`facturx.exs`](https://github.com/thatsme/tincture/blob/main/examples/facturx.exs) | A Factur-X (ZUGFeRD) electronic invoice, tagged, at PDF/A-3a |
 | [`telemetry.exs`](https://github.com/thatsme/tincture/blob/main/examples/telemetry.exs) | The telemetry spans, printed as a document is built |
 
 ## What it does not do
@@ -286,6 +316,8 @@ Stated plainly, because a library's gaps matter as much as its features:
 
 - **It cannot read PDFs.** Write-only: no merging, stamping, filling someone
   else's template, or text extraction.
+- **It does not produce or validate invoice XML.** It embeds what it is given,
+  and cannot see whether the page and the XML agree.
 - **Complex scripts.** Arabic and the Indic scripts need contextual shaping,
   which is not implemented. "Supports Unicode" is not "typesets Arabic".
 - **No timestamp authority.** A signature proves a document has not changed,
@@ -325,7 +357,8 @@ Each layer is usable on its own; the one above it is a convenience.
 ```
 ┌──────────────────────────────────────────────┐
 │ Tincture            drawing, text, links,    │
-│                     forms, tagging, signing  │
+│                     forms, tagging, signing, │
+│                     attachments, e-invoices  │
 ├──────────────────────────────────────────────┤
 │ Tincture.Layout     boxes, tables, templates │
 ├──────────────────────────────────────────────┤
@@ -344,6 +377,10 @@ written until `export/2`, so a document can be built, inspected and tested
 before any bytes exist — with one deliberate exception: a signature covers the
 finished file, so `Tincture.PDF.Sign` reserves space, measures the real offsets
 and patches the result.
+
+[docs/architecture.md](docs/architecture.md) has the whole picture: the export
+pipeline, how attachments and electronic invoices are connected to the
+document, and which tool checks what.
 
 ### Module mapping (erlguten → Tincture)
 
@@ -367,7 +404,7 @@ API you can call.
 | `eg_xml_lite` / `eg_xml2richText` | `Tincture.Layout.Template` | XML templates |
 
 Among the modules with no erlguten ancestor: `Font.Context`,
-`Font.UnicodeRanges`, `PDF.Archival`, `PDF.CMS`, `PDF.Encrypt`, `PDF.ICC`,
+`Font.UnicodeRanges`, `PDF.Archival`, PDF.Attachment, `PDF.CMS`, `PDF.Encrypt`, PDF.Facturx, `PDF.ICC`,
 `PDF.Sign`, `PDF.Structure`, `Telemetry`.
 
 ## Design decisions

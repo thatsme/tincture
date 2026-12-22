@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Electronic invoices.** Tincture writes Factur-X files, called ZUGFeRD in
+Germany: one PDF holding the page a person reads and the XML that accounting
+software reads. CI validates the example with veraPDF and with Mustang, an
+open-source validator for the format. The
+[guide](https://github.com/thatsme/tincture/blob/main/docs/guides/electronic-invoices.md)
+covers the whole path.
+
+Nothing existing changes: a document that attaches no file is written byte for
+byte as before.
+
 ### Added
 
 - **File attachments: `attach_file/4`.** Embeds a file in the document, which a
@@ -17,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     associated file, which PDF/A-3 requires.
   - At PDF/A-2, `export/2` refuses an attachment (`:attached_file`, ISO 19005-2
     clause 6.8): part 2 allows only files that are themselves PDF/A.
-  - A document that attaches nothing is written byte for byte as before.
 - **Electronic invoices: `attach_facturx/3`.** Attaches invoice XML as
   Factur-X 1.10 (ZUGFeRD 2.6) requires, and writes the metadata that announces
   it.
@@ -35,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CI validates it with veraPDF and with Mustang 2.27.0.
 - **`attached_files.exs`**, the first example at PDF/A-3. CI validates it at 3b
   and 3u, and reads the attached files back with pikepdf and PDFium.
+- **Two documents:** a guide to electronic invoices, whose code the tests run,
+  and an architecture document.
 
 ## [0.5.0] — 2026-11-DD
 

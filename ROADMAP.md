@@ -22,7 +22,7 @@ covered by the test suite only)
 | Archival — PDF/A-2b, 2u, 2a | passes veraPDF 1.30.2 in CI on every commit; at 0.5.0: up to 153 of 153 rules, on three documents: a report, a form and a signed document ([2](#2-archival--pdfa)) |
 | Digital signatures | SHA-256, SHA-384 and SHA-512 verified by an independent verifier in the test suite; `signed.pdf` and `signed_archival.pdf` pass `openssl cms -verify` in CI on every commit, for integrity only, since their certificates are self-signed ([3](#3-digital-signatures)) |
 | Forms | every field type with its own appearance, embedded fonts in fields, tagged and archival forms; validated by veraPDF at PDF/UA-1 and PDF/A-2a, 2b and 2u in CI ([6](#6-forms-completed)) |
-| Electronic invoices — Factur-X (ZUGFeRD) | after 0.5.0: `facturx.pdf` passes veraPDF 1.30.2 at PDF/A-3a, 3b and 3u and at PDF/UA-1, and Mustang 2.27.0, in CI on every commit. Attaching XML the caller supplies; producing or validating it is not covered ([design](https://github.com/thatsme/tincture/blob/main/docs/design/facturx.md)) |
+| Electronic invoices — Factur-X (ZUGFeRD) | after 0.5.0: `facturx.pdf` passes veraPDF 1.30.2 at PDF/A-3a, 3b and 3u and at PDF/UA-1, and Mustang 2.27.0, in CI on every commit. Attaching XML the caller supplies; producing or validating it is not covered ([guide](docs/guides/electronic-invoices.md), [design](https://github.com/thatsme/tincture/blob/main/docs/design/facturx.md)) |
 | Telemetry | covered by the test suite; no independent tool applies ([9](#9-operability)) |
 
 **Next, roughly in order**
@@ -87,8 +87,8 @@ embedding with subsetting on
 by default, the typography engine (TeX hyphenation, Knuth-Plass line breaking,
 GPOS kerning, GSUB ligatures), page templates with pagination, tables, JPEG and
 PNG images with alpha, interactive forms with every field type, AES-256
-encryption, tagged PDF for accessibility, PDF/A archival output, digital
-signatures, links within and between documents, telemetry. No required runtime
+encryption, tagged PDF for accessibility, PDF/A archival output, file
+attachments, Factur-X electronic invoices, digital signatures, links within and between documents, telemetry. No required runtime
 dependencies. At 0.5.0: 1,995 tests; coverage: CI fails below 80%, and
 measured 91.9% in CI at 0.5.0;
 Credo `--strict` clean with pre-existing findings in `lib/` exempted inline one
