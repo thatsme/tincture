@@ -489,6 +489,8 @@ defmodule Tincture.PathStateTest do
             {{:text_at, 0, 0, "x", font}, "BT\n/F1 12 Tf\n0 0 Td\n(x) Tj\nET\n"},
             {:save_state, "q\n"},
             {{:begin_artifact}, "/Artifact BMC\n"},
+            {{:begin_artifact, :header},
+             "/Artifact <</Type /Pagination /Subtype /Header>> BDC\n"},
             {{:end_marked_content}, "EMC\n"}
           ] do
         pdf = appended([{:move_to, 10, 10}, {:line_to, 50, 50}, op])

@@ -2012,7 +2012,26 @@ defmodule Tincture do
       end)
 
   `Tincture.Layout.Table.render/6` does this for its own borders when it is
-  tagging.
+  tagging, and `Tincture.Layout.Template` for its header and footer.
+
+  ## Options
+
+    * `:type` — what kind of artifact it is. PDF/UA-1 (clause 7.8) asks for
+      this on running headers and footers, which a document that draws its own
+      has to give; veraPDF does not check it.
+      * `:header`, `:footer`, `:watermark` — repeated on the pages, in that
+        role
+      * `:pagination` — repeated on the pages, in another role
+      * `:layout` — a rule or a shading that belongs to the text
+      * `:page` — a production aid, such as a cut mark
+      * `:background` — behind the whole page
+
+          Tincture.artifact(pdf, [type: :header], fn pdf ->
+            Tincture.text_at(pdf, 50, 800, "Annual report")
+          end)
+
+  Without `:type` the artifact says only that it is one. Any other type, and
+  any other option, raises `ArgumentError`.
 
   Calling this while a path is open raises `ArgumentError`: its marked
   content would begin inside the path, where PDF does not allow it. Returning
@@ -2021,12 +2040,13 @@ defmodule Tincture do
   closes.
   """
   @spec artifact(PDF.t(), (PDF.t() -> PDF.t())) :: PDF.t()
-  def artifact(%PDF{} = pdf, fun) when is_function(fun, 1) do
+  @spec artifact(PDF.t(), [{:type, PDF.artifact_type()}], (PDF.t() -> PDF.t())) :: PDF.t()
+  def artifact(%PDF{} = pdf, opts \\ [], fun) when is_list(opts) and is_function(fun, 1) do
     PDF.refuse_in_form_xobject!(pdf, "Tincture.artifact/2")
     Ops.refuse_open_path(pdf, "Tincture.artifact/2", "the marked content")
 
     pdf
-    |> PDF.begin_artifact()
+    |> PDF.begin_artifact(artifact_type!(opts))
     |> fun.()
     |> case do
       %PDF{} = marked ->
@@ -2037,6 +2057,17 @@ defmodule Tincture do
         raise ArgumentError,
               "the function passed to artifact/2 must return a %Tincture.PDF{}, " <>
                 "got: #{inspect(other)}"
+    end
+  end
+
+  defp artifact_type!(opts) do
+    case Keyword.keys(opts) -- [:type] do
+      [] ->
+        Keyword.get(opts, :type)
+
+      unknown ->
+        raise ArgumentError,
+              Tincture.Options.message("Tincture.artifact/3", [{"option", unknown, [:type]}])
     end
   end
 
@@ -2457,7 +2488,7 @@ defmodule Tincture do
       `true`. The XMP
       metadata is never compressed, so tools that are not PDF-aware can read
       it, and images keep the filters they always have. `compress: false`
-      writes the bytes 0.4.2 wrote, which is useful for reading a document's
+      writes the streams as 0.4.2 did, which is useful for reading a document's
       content streams as text, or for comparing output byte for byte with
       what 0.4.2 wrote. Any value but `true` or `false` raises
       `ArgumentError`.

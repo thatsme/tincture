@@ -154,8 +154,41 @@ defmodule Tincture.AccessibilityTest do
         |> Tincture.export()
 
       # Running furniture repeats on every page and says nothing about the
-      # content: marked as an artifact, a reader skips it.
-      assert decoded(binary) =~ "/Artifact BMC"
+      # content: marked as an artifact, a reader skips it. ISO 14289-1 clause
+      # 7.8 also asks which kind it is, and veraPDF has no rule for that.
+      content = decoded(binary)
+      assert content =~ ~r|/Header>> BDC\n(?:(?!EMC).)*Quarterly Report.*?EMC|s
+      assert content =~ ~r|/Footer>> BDC\n(?:(?!EMC).)*Page 1 of 1.*?EMC|s
+      refute content =~ "/Artifact BMC"
+    end
+
+    test "artifact/3 writes each type as ISO 32000-1 Table 330 names it" do
+      for {type, properties} <- [
+            header: "/Type /Pagination /Subtype /Header",
+            footer: "/Type /Pagination /Subtype /Footer",
+            watermark: "/Type /Pagination /Subtype /Watermark",
+            pagination: "/Type /Pagination",
+            layout: "/Type /Layout",
+            page: "/Type /Page",
+            background: "/Type /Background"
+          ] do
+        binary =
+          Tincture.new()
+          |> Tincture.artifact([type: type], &Tincture.text_at(&1, 50, 700, "x"))
+          |> Tincture.export()
+
+        assert decoded(binary) =~ "/Artifact <<#{properties}>> BDC\n"
+      end
+    end
+
+    test "artifact/3 refuses a type or an option it does not know" do
+      assert_raise ArgumentError, ~r/unknown artifact type :banner.*:header/, fn ->
+        Tincture.artifact(Tincture.new(), [type: :banner], & &1)
+      end
+
+      assert_raise ArgumentError, ~r/unknown option :as\. Known options: :type/, fn ->
+        Tincture.artifact(Tincture.new(), [as: :header], & &1)
+      end
     end
 
     test "no artifact marking in an untagged document" do

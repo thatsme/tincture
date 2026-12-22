@@ -104,7 +104,10 @@ defmodule Tincture.PDF do
   @type shading_op :: {:shading, number(), number(), number(), number(), shading()}
   @type begin_marked_content_op :: {:begin_marked_content, String.t(), non_neg_integer()}
   @type end_marked_content_op :: {:end_marked_content}
-  @type begin_artifact_op :: {:begin_artifact}
+  @artifact_types [:header, :footer, :watermark, :pagination, :layout, :page, :background]
+  @type artifact_type ::
+          :header | :footer | :watermark | :pagination | :layout | :page | :background
+  @type begin_artifact_op :: {:begin_artifact} | {:begin_artifact, artifact_type()}
   @type bookmark :: %{required(:title) => String.t(), required(:page_number) => pos_integer()}
   @type link_target ::
           {:url, String.t()}
@@ -417,6 +420,7 @@ defmodule Tincture.PDF do
       |> Enum.reduce(0, fn
         {:begin_marked_content, _tag, _mcid}, depth -> depth + 1
         {:begin_artifact}, depth -> depth + 1
+        {:begin_artifact, _type}, depth -> depth + 1
         {:end_marked_content}, depth -> depth - 1
         _op, depth -> depth
       end)
@@ -738,12 +742,26 @@ defmodule Tincture.PDF do
   PDF/UA-1 (veraPDF rule 7.1-3), and is read out as stray noise.
 
   An artifact has no structure element and no marked-content id; it exists only
-  to say "skip this".
+  to say "skip this". `type` says what it is, as `Tincture.artifact/3`
+  describes; `nil` leaves it out.
   """
   @spec begin_artifact(t()) :: t()
-  def begin_artifact(%__MODULE__{} = pdf) do
+  @spec begin_artifact(t(), artifact_type() | nil) :: t()
+  def begin_artifact(%__MODULE__{} = pdf, type \\ nil) do
     refuse_in_form_xobject!(pdf, "Tincture.artifact/2")
-    append_current_op(pdf, {:begin_artifact})
+
+    case type do
+      nil ->
+        append_current_op(pdf, {:begin_artifact})
+
+      type when type in @artifact_types ->
+        append_current_op(pdf, {:begin_artifact, type})
+
+      other ->
+        raise ArgumentError,
+              "unknown artifact type #{inspect(other)}. Known types: " <>
+                Enum.map_join(@artifact_types, ", ", &inspect/1)
+    end
   end
 
   @doc """

@@ -21,8 +21,8 @@ content, form XObjects and form-field appearances, embedded font programs,
 ToUnicode maps and the ICC output profile were written uncompressed; the
 XMP stays readable to tools that do not parse PDF (ISO 32000-1 14.3.2).
 
-- **Size:** the sixteen committed example files total 2,124,401 bytes,
-  45% of the 4,747,114 they take uncompressed, from 39% to 53% each. A
+- **Size:** the sixteen committed example files total 2,124,584 bytes,
+  45% of the 4,747,442 they take uncompressed, from 39% to 53% each. A
   1,000-page document of text in two embedded fonts goes from 47.5 MB to
   9.5 MB.
 - **Cost**, measured on that document, three runs each on one machine:
@@ -31,7 +31,9 @@ XMP stays readable to tools that do not parse PDF (ISO 32000-1 14.3.2).
   - the memory export adds to the VM is unchanged, about 0.9 GB at 1,000
     pages. ROADMAP section 9 gives the method.
 
-`compress: false` on `export/2` and `save/3` writes the bytes 0.4.2 wrote.
+`compress: false` on `export/2` and `save/3` writes the bytes 0.4.2 wrote,
+except in a tagged document whose `Layout.Template` draws a header or a
+footer, which is now marked as one (see Fixed).
 `export/2` and `save/3` now raise on an option they do not know, as 0.4.1's
 warning announced. [Upgrading from 0.4.x](#upgrading-from-04x) says what a
 test suite will see, and what to do.
@@ -56,7 +58,8 @@ test suite will see, and what to do.
   different bytes. *Migration:* inflate the streams before reading them,
   locating each stream's data by its `/Length` (compressed data can contain
   any byte, including the bytes of `endstream`), or export with
-  `compress: false`, which writes 0.4.2's bytes.
+  `compress: false`, which writes 0.4.2's bytes, but for the header and
+  footer mark under Fixed.
 
 ### Added
 
@@ -94,8 +97,11 @@ test suite will see, and what to do.
   and 3u, and reads the attached files back with pikepdf and PDFium.
 - **Two documents:** a guide to electronic invoices, whose code the tests run,
   and an architecture document.
+- **`artifact/3`** takes `type:`, one of `:header`, `:footer`, `:watermark`,
+  `:pagination`, `:layout`, `:page` and `:background`. `artifact/2` writes
+  what it wrote before.
 - **`compress:` on `export/2` and `save/3`**, `true` by default. `false`
-  writes every stream uncompressed, byte for byte as 0.4.2 wrote it. Any
+  writes every stream uncompressed, as 0.4.2 did. Any
   value but `true` or `false` raises `ArgumentError`.
 - **Images in a validated example.** `archival.exs` places a PNG with
   transparency, written with a soft mask, and a baseline JPEG, each a
@@ -160,6 +166,18 @@ test suite will see, and what to do.
   clause**, 6.7.3.3, in the message `export/2` raises and in
   `Tincture.PDF.Archival.violations/1`. It said 6.8, which is not about
   tagging. What is refused has not changed.
+- **A running header and footer say what they are.** ISO 14289-1 clause 7.8
+  asks for them to be marked as pagination artifacts, and as a header or a
+  footer.
+  - `Layout.Template` marked them as artifacts and no more, in every tagged
+    document, 0.4.2's included. A reader skipped them already; now the file
+    also says why. Nothing has to change in the calling code.
+  - veraPDF has no rule for this and PAC did not report it. The Matterhorn
+    Protocol lists it (18-001 and 18-002) among what a person has to judge.
+  - A document that draws its own header passes
+    `type: :header` to the new `artifact/3`.
+- **`accessible.exs` tagged the labels under its chart as a `Caption`.** They
+  are part of the chart, and now of its `Figure`.
 
 ### Upgrading from 0.4.x
 

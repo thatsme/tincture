@@ -186,7 +186,7 @@ type Tincture.PDF.Structure.tag/0	tag() :: atom()
 type Tincture.PDF.alpha_op/0	alpha_op() :: {:set_alpha, number(), number()}
 type Tincture.PDF.annotation/0	annotation() :: %{id: pos_integer(), type: :link, rect: {number(), number(), number(), number()}, target: link_target(), border: annotation_border(), contents: String.t() | nil, new_window: boolean() | nil}
 type Tincture.PDF.annotation_border/0	annotation_border() :: :none | {number(), number(), number()}
-type Tincture.PDF.begin_artifact_op/0	begin_artifact_op() :: {:begin_artifact}
+type Tincture.PDF.begin_artifact_op/0	begin_artifact_op() :: {:begin_artifact} | {:begin_artifact, artifact_type()}
 type Tincture.PDF.begin_marked_content_op/0	begin_marked_content_op() :: {:begin_marked_content, String.t(), non_neg_integer()}
 type Tincture.PDF.bezier_op/0	bezier_op() :: {:bezier, number(), number(), number(), number(), number(), number()}
 type Tincture.PDF.bookmark/0	bookmark() :: %{title: String.t(), page_number: pos_integer()}

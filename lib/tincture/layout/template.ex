@@ -275,7 +275,8 @@ defmodule Tincture.Layout.Template do
   `RenderResult` whose `spill_text` holds what did not fit.
 
   In a tagged document the header and footer are marked as artifacts, so a
-  reader does not announce them on every page.
+  reader does not announce them on every page, and as a running header and
+  footer, which PDF/UA-1 clause 7.8 asks for.
 
   ## Options
 
@@ -317,7 +318,7 @@ defmodule Tincture.Layout.Template do
           pdf
 
         %Slot{} = slot ->
-          maybe_artifact(pdf, tagging?, fn acc ->
+          maybe_artifact(pdf, tagging?, :header, fn acc ->
             acc
             |> Tincture.set_font(slot.font, slot.size)
             |> Tincture.text_at(
@@ -334,7 +335,7 @@ defmodule Tincture.Layout.Template do
           with_header
 
         %Slot{} = slot ->
-          maybe_artifact(with_header, tagging?, fn acc ->
+          maybe_artifact(with_header, tagging?, :footer, fn acc ->
             acc
             |> Tincture.set_font(slot.font, slot.size)
             |> Tincture.text_at(
@@ -368,8 +369,8 @@ defmodule Tincture.Layout.Template do
     end
   end
 
-  defp maybe_artifact(pdf, false, fun), do: fun.(pdf)
-  defp maybe_artifact(pdf, true, fun), do: Tincture.artifact(pdf, fun)
+  defp maybe_artifact(pdf, false, _type, fun), do: fun.(pdf)
+  defp maybe_artifact(pdf, true, type, fun), do: Tincture.artifact(pdf, [type: type], fun)
 
   @doc """
   Render `rich_text` across as many pages of the template as it needs.

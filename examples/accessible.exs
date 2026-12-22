@@ -72,7 +72,11 @@ pdf =
         pdf
         |> Tincture.set_fill_color(muted)
         |> Tincture.set_font(sans, 9)
-        |> Tincture.text_at(margin, page_h - 108, "Second quarter, 2026 · Northgate Instruments Ltd")
+        |> Tincture.text_at(
+          margin,
+          page_h - 108,
+          "Second quarter, 2026 · Northgate Instruments Ltd"
+        )
       end)
 
     # A rule under the header is decoration. In a tagged document content that
@@ -176,7 +180,12 @@ pdf =
     gap = 26
     max_revenue = 1_204_880
 
-    revenues = [1_204_880, 986_140, 742_300, 531_905]
+    revenues = [
+      {"North", 1_204_880},
+      {"Midlands", 986_140},
+      {"South West", 742_300},
+      {"Scotland", 531_905}
+    ]
 
     Tincture.tag(pdf, :section, [title: "Chart"], fn pdf ->
       pdf =
@@ -188,42 +197,33 @@ pdf =
         end)
         |> Tincture.add_bookmark("REVENUE, RELATIVE", pdf.current_page)
 
-      pdf =
-        Tincture.tag(
-          pdf,
-          :figure,
-          [
-            alt:
-              "Bar chart comparing quarterly revenue by region. North is highest at " <>
-                "1,204,880 pounds, followed by Midlands at 986,140, South West at " <>
-                "742,300 and Scotland at 531,905."
-          ],
-          fn pdf ->
-            revenues
-            |> Enum.with_index()
-            |> Enum.reduce(pdf, fn {revenue, index}, acc ->
-              height = revenue / max_revenue * 120
-              x = chart_x + index * (bar_w + gap)
+      # The labels under the bars are part of the chart, and the alternative
+      # text names every one of them.
+      Tincture.tag(
+        pdf,
+        :figure,
+        [
+          alt:
+            "Bar chart comparing quarterly revenue by region. North is highest at " <>
+              "1,204,880 pounds, followed by Midlands at 986,140, South West at " <>
+              "742,300 and Scotland at 531,905."
+        ],
+        fn pdf ->
+          revenues
+          |> Enum.with_index()
+          |> Enum.reduce(pdf, fn {{region, revenue}, index}, acc ->
+            height = revenue / max_revenue * 120
+            x = chart_x + index * (bar_w + gap)
 
-              acc
-              |> Tincture.set_fill_color(accent)
-              |> Tincture.rectangle(x, chart_base, bar_w, height, :fill)
-            end)
-          end
-        )
-
-      # Labels under the bars are a caption, not part of the figure: they are
-      # real text and should be read as such.
-      Tincture.tag(pdf, :caption, fn pdf ->
-        ["North", "Midlands", "South West", "Scotland"]
-        |> Enum.with_index()
-        |> Enum.reduce(pdf, fn {label, index}, acc ->
-          acc
-          |> Tincture.set_fill_color(muted)
-          |> Tincture.set_font(sans, 7.5)
-          |> Tincture.text_at(chart_x + index * (bar_w + gap), chart_base - 14, label)
-        end)
-      end)
+            acc
+            |> Tincture.set_fill_color(accent)
+            |> Tincture.rectangle(x, chart_base, bar_w, height, :fill)
+            |> Tincture.set_fill_color(muted)
+            |> Tincture.set_font(sans, 7.5)
+            |> Tincture.text_at(x, chart_base - 14, region)
+          end)
+        end
+      )
     end)
   end)
 

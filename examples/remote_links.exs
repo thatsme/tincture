@@ -83,7 +83,7 @@ appendix =
       title = section_for.(n)
 
       acc =
-        Tincture.artifact(acc, fn acc ->
+        Tincture.artifact(acc, [type: :header], fn acc ->
           acc
           |> Tincture.set_fill_color(muted)
           |> Tincture.set_font(sans, 8)

@@ -334,6 +334,7 @@ defmodule Tincture.PDF.Ops do
 
   defp marked_content?({:begin_marked_content, _tag, _mcid}), do: true
   defp marked_content?({:begin_artifact}), do: true
+  defp marked_content?({:begin_artifact, _type}), do: true
   defp marked_content?({:end_marked_content}), do: true
   defp marked_content?(_op), do: false
 

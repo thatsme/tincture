@@ -2290,6 +2290,16 @@ defmodule Tincture.PDF.Serialize do
      ], image.data}
   end
 
+  # ISO 32000-1 14.8.2.2.2, Table 330. A header, a footer and a watermark are
+  # pagination artifacts of that subtype.
+  defp artifact_properties(:header), do: "/Type /Pagination /Subtype /Header"
+  defp artifact_properties(:footer), do: "/Type /Pagination /Subtype /Footer"
+  defp artifact_properties(:watermark), do: "/Type /Pagination /Subtype /Watermark"
+  defp artifact_properties(:pagination), do: "/Type /Pagination"
+  defp artifact_properties(:layout), do: "/Type /Layout"
+  defp artifact_properties(:page), do: "/Type /Page"
+  defp artifact_properties(:background), do: "/Type /Background"
+
   defp alpha_image_object_body(image) do
     alpha_data = Map.fetch!(image, :alpha_data)
     decode_parms = Map.get(image, :alpha_decode_parms)
@@ -2353,6 +2363,9 @@ defmodule Tincture.PDF.Serialize do
 
       {:begin_artifact} ->
         "/Artifact BMC\n"
+
+      {:begin_artifact, type} ->
+        "/Artifact <<#{artifact_properties(type)}>> BDC\n"
 
       {:end_marked_content} ->
         "EMC\n"
