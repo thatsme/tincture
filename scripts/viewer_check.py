@@ -1,11 +1,10 @@
 r"""Check form field appearances in two PDF engines: PDFium (Chrome, Edge),
 through pypdfium2, and pdf.js (Firefox), through scripts/viewer_pdfjs.
 
-    python -I scripts/viewer_check.py OUT_DIR FILE.pdf [FILE.pdf ...]
+Runs in the `checks` container, after
+`docker compose -f scripts/compose.yaml run --rm`:
 
-pdf.js runs under Node: the command is `node`, or VIEWER_NODE if set (for
-example a `docker run ... node:24 node` prefix where Node is not installed),
-and its packages must be installed with `npm ci` in scripts/viewer_pdfjs.
+    checks scripts/viewer_check.py OUT_DIR FILE.pdf [FILE.pdf ...]
 
 For each file, each check is printed as PASS or FAIL; the exit status is 1
 if any fails.
@@ -52,7 +51,6 @@ import json
 import os
 import posixpath
 import re
-import shlex
 import subprocess
 import sys
 
@@ -84,7 +82,7 @@ def report(ok, name, detail=""):
 
 
 def node(*args):
-    command = shlex.split(os.environ.get("VIEWER_NODE", "node")) + [PDFJS, *args]
+    command = ["node", PDFJS, *args]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         raise RuntimeError(f"pdf.js {args[0]} failed: {result.stderr.strip()}")

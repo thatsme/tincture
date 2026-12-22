@@ -1,9 +1,9 @@
 # Mustang, the Factur-X and ZUGFeRD validator (Apache-2.0), in a container of
 # its own: a Java runtime and the released command line, both pinned.
 #
-#     docker build -t tincture-mustang:2.27.0 scripts/mustang
+#     docker compose -f scripts/compose.yaml build mustang
 #
-# scripts/facturx_check.py builds and runs it.
+# scripts/facturx_check.exs builds and runs it.
 FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 
 ADD --chmod=644 \

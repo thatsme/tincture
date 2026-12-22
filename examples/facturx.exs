@@ -10,7 +10,7 @@ Code.require_file("support/checks.exs", __DIR__)
 #     verapdf --flavour 3a  examples/output/facturx.pdf
 #     verapdf --flavour ua1 examples/output/facturx.pdf
 #
-# and the invoice in it with a Factur-X validator, as scripts/facturx_check.py
+# and the invoice in it with a Factur-X validator, as scripts/facturx_check.exs
 # does with Mustang.
 
 alias Tincture.Layout.Table

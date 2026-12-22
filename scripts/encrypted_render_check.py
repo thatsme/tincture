@@ -1,7 +1,10 @@
 r"""Check that an encrypted document draws exactly as its unencrypted twin in
 PDFium (Chrome, Edge), through pypdfium2.
 
-    python -I scripts/encrypted_render_check.py PLAIN.pdf ENCRYPTED.pdf [PASSWORD]
+Runs in the `checks` container, after
+`docker compose -f scripts/compose.yaml run --rm`:
+
+    checks scripts/encrypted_render_check.py PLAIN.pdf ENCRYPTED.pdf [PASSWORD]
 
 Both files come from scripts/viewer_encrypted.exs: one document, written once
 without encryption and once with it. Each page of both is rendered at scale 2

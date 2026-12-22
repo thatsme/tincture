@@ -60,5 +60,5 @@ tincture-*.tar
 # Hand-written GoToR spike artefacts (issue #1). Scratch, not a deliverable.
 /examples/gotor-spike/
 
-# pdf.js for the Viewer CI job, installed by npm ci
+# pdf.js, when installed on the host; the checks container has its own
 /scripts/viewer_pdfjs/node_modules/

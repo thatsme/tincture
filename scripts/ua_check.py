@@ -1,8 +1,11 @@
 r"""Check the PDF/UA examples for accessibility defects veraPDF passes.
 
-    python -I scripts/ua_check.py              check the examples
-    python -I scripts/ua_check.py --calibrate  compare with the PAC audits
-    python -I scripts/ua_check.py --self-test  prove each rule can fail
+Runs in the `checks` container, after
+`docker compose -f scripts/compose.yaml run --rm`:
+
+    checks scripts/ua_check.py              check the examples
+    checks scripts/ua_check.py --calibrate  compare with the PAC audits
+    checks scripts/ua_check.py --self-test  prove each rule can fail
 
 Run it from the repository root. The documents are those listed in
 scripts/pac_audits.tsv. Files are read with pikepdf and share no code with

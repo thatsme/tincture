@@ -521,4 +521,4 @@ included, and rejects seven damaged copies of it. PAC has not been run on it.
 
     verapdf --flavour 3a  examples/output/facturx.pdf
     verapdf --flavour ua1 examples/output/facturx.pdf
-    python scripts/facturx_check.py
+    mix run scripts/facturx_check.exs

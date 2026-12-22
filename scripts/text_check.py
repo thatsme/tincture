@@ -2,13 +2,14 @@ r"""Check the text two PDF engines extract from the committed examples: PDFium
 (Chrome, Edge), through pypdfium2, and pdf.js (Firefox), through
 scripts/viewer_pdfjs.
 
-    python -I scripts/text_check.py              check every example
-    python -I scripts/text_check.py --self-test  prove the check can fail
-    python -I scripts/text_check.py --write      write the expected text
+Runs in the `checks` container, after
+`docker compose -f scripts/compose.yaml run --rm`:
 
-Run it from the repository root. pdf.js runs as in scripts/viewer_check.py:
-the command is `node`, or VIEWER_NODE if set, and its packages must be
-installed with `npm ci` in scripts/viewer_pdfjs.
+    checks scripts/text_check.py              check every example
+    checks scripts/text_check.py --self-test  prove the check can fail
+    checks scripts/text_check.py --write      write the expected text
+
+Run it from the repository root.
 
 Each PDF under examples/output has its expected text in
 test/expected_text, under the same relative path with .txt added. Form
@@ -32,7 +33,6 @@ test/tincture/to_unicode_ranges_test.exs checks that rule.
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -50,7 +50,7 @@ PAGE_BREAK = "\f\n"
 
 
 def node(*args):
-    command = shlex.split(os.environ.get("VIEWER_NODE", "node")) + [PDFJS, *args]
+    command = ["node", PDFJS, *args]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         raise RuntimeError(f"pdf.js {args[0]} failed: {result.stderr.strip()}")

@@ -1,6 +1,9 @@
 """Trace, from a PDF's bytes, that every widget is owned by a Form element.
 
-    python -I scripts/trace_widget_ownership.py FILE.pdf [FILE.pdf ...]
+Runs in the `checks` container, after
+`docker compose -f scripts/compose.yaml run --rm`:
+
+    checks scripts/trace_widget_ownership.py FILE.pdf [FILE.pdf ...]
 
 PDF/UA-1 requires every widget annotation of a tagged document to be nested
 in a Form structure element (ISO 14289-1 clause 7.18.4). The connection runs

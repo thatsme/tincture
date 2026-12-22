@@ -407,6 +407,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MIX_ENV: dev
+      CHECKS: docker compose -f scripts/compose.yaml run --rm checks
 
     steps:
       - name: Checkout
@@ -448,47 +449,35 @@ jobs:
       - name: Build a document unencrypted and encrypted
         run: mix run scripts/viewer_encrypted.exs tmp/viewer/encrypted
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-
-      - name: Install PDFium and pikepdf
-        run: pip install pypdfium2==5.14.0 pikepdf==10.17.0 pillow==13.0.0
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Install pdf.js
-        run: npm ci --prefix scripts/viewer_pdfjs
+      # PDFium, pikepdf, pdf.js and Mustang, at the versions pinned in their
+      # Dockerfiles, the same containers a local run uses.
+      - name: Build the containers the checks run in
+        run: docker compose -f scripts/compose.yaml build
 
       - name: Check the field appearances in PDFium and pdf.js
-        run: python -I scripts/viewer_check.py tmp/viewer examples/output/form.pdf tmp/viewer/fields.pdf
+        run: $CHECKS scripts/viewer_check.py tmp/viewer examples/output/form.pdf tmp/viewer/fields.pdf
 
       # The text a reader copies, searches or reads aloud, form fields
       # included, must be the text in test/expected_text, in both engines.
       # The self-test breaks a document two ways and requires both caught.
       - name: Check the text of the examples in PDFium and pdf.js
         run: |
-          python -I scripts/text_check.py --self-test
-          python -I scripts/text_check.py
+          $CHECKS scripts/text_check.py --self-test
+          $CHECKS scripts/text_check.py
 
       # veraPDF checks that an attachment's entries are present, not that a
       # reader gets the right bytes. Two engines read them back.
       - name: Read the attached files back in pikepdf and PDFium
         run: |
-          python -I scripts/attachment_check.py --self-test
-          python -I scripts/attachment_check.py
+          $CHECKS scripts/attachment_check.py --self-test
+          $CHECKS scripts/attachment_check.py
 
       # The electronic invoice as a whole: the metadata against the attached
-      # XML, and the XML against EN 16931's rules. Mustang runs in the
-      # container scripts/mustang/Dockerfile describes.
+      # XML, and the XML against EN 16931's rules.
       - name: Validate the electronic invoice with Mustang
         run: |
-          python -I scripts/facturx_check.py --self-test
-          python -I scripts/facturx_check.py
+          mix run scripts/facturx_check.exs --self-test
+          mix run scripts/facturx_check.exs
 
       # Accessibility defects PAC has found and veraPDF passes. The self-test
       # requires each rule to fail when it should, and the calibration holds
@@ -497,23 +486,23 @@ jobs:
       - name: Check the PDF/UA examples for what veraPDF does not cover
         run: |
           elixir scripts/pac_audit.exs
-          python -I scripts/ua_check.py --self-test
-          python -I scripts/ua_check.py --calibrate
-          python -I scripts/ua_check.py
+          $CHECKS scripts/ua_check.py --self-test
+          $CHECKS scripts/ua_check.py --calibrate
+          $CHECKS scripts/ua_check.py
 
       # No validator reads the connection between a widget and its Form
       # element as a whole: /OBJR one way, /StructParent and the parent tree
       # the other. This follows it in the bytes, and fails the job on any
       # broken step, or when Form elements and widgets differ in number.
       - name: Trace widget ownership in the tagged forms
-        run: python -I scripts/trace_widget_ownership.py examples/output/tagged_form.pdf examples/output/archival_form.pdf examples/output/signed_archival.pdf
+        run: $CHECKS scripts/trace_widget_ownership.py examples/output/tagged_form.pdf examples/output/archival_form.pdf examples/output/signed_archival.pdf
 
       # The encryption tests decrypt with a reader written into the test
       # suite. This asks a second engine: PDFium must draw the encrypted file
       # exactly as the unencrypted one - the image, the form XObject and every
       # field's appearance included.
       - name: Check an encrypted document draws as its unencrypted twin in PDFium
-        run: python -I scripts/encrypted_render_check.py tmp/viewer/encrypted/plain.pdf tmp/viewer/encrypted/encrypted.pdf
+        run: $CHECKS scripts/encrypted_render_check.py tmp/viewer/encrypted/plain.pdf tmp/viewer/encrypted/encrypted.pdf
 
       - name: Upload the renders
         if: always()

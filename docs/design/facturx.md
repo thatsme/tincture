@@ -115,13 +115,13 @@ committed ones, and CI checks it with:
 |---|---|
 | veraPDF, `3a`, `3b`, `3u` and `ua1` | the container conforms |
 | [Mustang](https://www.mustangproject.org/commandline/), Apache-2.0, command line | the hybrid as a whole: PDF/A-3, XMP, and the XML against EN 16931 |
-| pikepdf, reading the attachment back | the embedded bytes equal the input, through each connection in the table above |
+| pikepdf and PDFium, reading the attachments of `attached_files.pdf` back | the embedded bytes equal the input, through each connection in the table above |
 | broken copies: no `/AF`, wrong file name, wrong level in the XMP | each check can fail |
 
 Mustang 2.27.0 supports ZUGFeRD 2.6, and accepts the official samples tried,
 eight across all six profiles. Its exit status cannot be trusted alone: a file
 whose metadata is wrong is reported with an error and an invalid PDF, and still
-exits 0. `scripts/facturx_check.py` requires each of its verdicts to be valid.
+exits 0. `scripts/facturx_check.exs` requires each of its verdicts to be valid.
 It runs in a container, `scripts/mustang/Dockerfile`.
 
 The example's XML is written for the project. The specification is under

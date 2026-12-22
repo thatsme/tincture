@@ -1,8 +1,11 @@
 """Reads the files attached to examples/output/attached_files.pdf back, in two
 engines that share no code with Tincture.
 
-    python -I scripts/attachment_check.py              check the example
-    python -I scripts/attachment_check.py --self-test  prove the check can fail
+Runs in the `checks` container, after
+`docker compose -f scripts/compose.yaml run --rm`:
+
+    checks scripts/attachment_check.py              check the example
+    checks scripts/attachment_check.py --self-test  prove the check can fail
 
 veraPDF checks that an attachment's entries are present. It does not say that
 a reader gets the right bytes. This follows every connection with pikepdf - the

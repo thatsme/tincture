@@ -1,0 +1,32 @@
+# The tools that check Tincture's PDFs from the outside, each in a container
+# with pinned versions, so nothing but Docker has to be installed. The first
+# run builds the image. From the repository root:
+#
+#     docker compose -f scripts/compose.yaml run --rm checks scripts/text_check.py
+#
+# Every path is relative to the repository, which is mounted as the working
+# directory. Neither container has a network.
+name: tincture
+
+services:
+  # PDFium, pikepdf and pdf.js, for the Python scripts in this directory.
+  checks:
+    build:
+      context: .
+      dockerfile: pdf_checks/Dockerfile
+    image: tincture-pdf-checks
+    network_mode: none
+    working_dir: /w
+    volumes:
+      - ..:/w
+      # Hides packages installed there on the host: the image has its own.
+      - /w/scripts/viewer_pdfjs/node_modules
+
+  # The Factur-X validator, for facturx_check.exs.
+  mustang:
+    build: mustang
+    image: tincture-mustang:2.27.0
+    network_mode: none
+    working_dir: /w
+    volumes:
+      - ..:/w:ro
