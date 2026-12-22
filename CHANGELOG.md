@@ -113,6 +113,13 @@ test suite will see, and what to do.
     `from_runs/2`, `Font.Context.text_width/5`. *Migration:* correct or
     remove the key.
 
+### Fixed
+
+- **The refusal of an untagged document at PDF/A level A names the right
+  clause**, 6.7.3.3, in the message `export/2` raises and in
+  `Tincture.PDF.Archival.violations/1`. It said 6.8, which is not about
+  tagging. What is refused has not changed.
+
 ### Upgrading from 0.4.x
 
 Running 0.4.1's own test suite against 0.5.0 shows what changes. A test

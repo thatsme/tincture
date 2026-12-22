@@ -185,7 +185,7 @@ defmodule Tincture.PDF.Archival do
       [
         %{
           rule: :untagged,
-          clause: "6.8",
+          clause: "6.7.3.3",
           message:
             "conformance level #{part}A requires a tagged document, and this one carries no " <>
               "logical structure. Use tag/4 and set_language/2, or claim level #{part}B."
