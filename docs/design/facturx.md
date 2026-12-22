@@ -1,8 +1,8 @@
 # Electronic invoices: file attachments and Factur-X
 
-Status: **draft**. Nothing described here is implemented. The values under
-[To confirm](#to-confirm-against-the-specification) have to be checked against
-the specification before any code is written.
+Status: **proposed**. Nothing described here is implemented. The values it
+gives were read from the Factur-X 1.10 specification and checked against the
+sample invoices published with it.
 
 ## The case
 
@@ -77,7 +77,7 @@ Behaviour:
 
     pdf
     |> Tincture.set_pdf_a(:a3a)
-    |> Tincture.attach_facturx(xml)
+    |> Tincture.attach_facturx(xml, modified: ~U[2026-12-22 09:00:00Z])
 
 It attaches the XML under the standard's file name, and adds to the XMP the
 Factur-X properties (document type, file name, version, conformance level) and
@@ -90,6 +90,12 @@ properties break PDF/A, as `pdfuaid` would. The two schemas have to share one
   announces an invoice the XML is not. The identifier can be found without an
   XML library, but only if exactly one is present; otherwise it raises.
 - **An unknown identifier raises**, naming it and the ones supported.
+- **`:modified` is required.** The specification asks for the embedded file's
+  modification date (6.2), and Tincture does not read the clock.
+- **The relationship follows the profile**, as in the table below. For BASIC,
+  EN 16931 and EXTENDED, `:relationship` accepts `:source` or `:data` as well,
+  which French usage allows and German usage does not. `:alternative`, the
+  default, is allowed in both.
 - **`export/2` refuses** a Factur-X document whose PDF/A level is not part 3.
 - **One invoice per document.** A second call raises.
 
@@ -115,31 +121,68 @@ committed ones, and CI checks it with:
 Mustang's page names ZUGFeRD 2.4 as its newest supported version. Whether it
 accepts 2.6 has to be tried before it becomes a gate.
 
-The example's XML is written for the project, or taken from a sample whose
-licence allows redistribution.
+The example's XML is written for the project. The specification is under
+Apache 2.0, but the package says nothing about the licence of its samples, so
+none is copied.
 
 A pass is evidence about the example. The documentation may say that Tincture
 writes Factur-X files these tools accept, not that a caller's invoice is
 legally valid.
 
-## To confirm against the specification
+## The values
 
-The values below come from earlier versions, as implemented in Mustang 2.x.
+From the Factur-X 1.10 specification, chapters 5.3, 6.2, 6.3 and 7.7. All
+65 sample PDFs published with it carry these values; four of them are for
+MINIMUM and BASIC WL, and marked as no longer supported.
 
-| Value | Expected | Why it may differ |
+| Profile, as `fx:ConformanceLevel` | Guideline identifier in the XML | `/AFRelationship` |
 |---|---|---|
-| File name | `factur-x.xml` | an XRechnung profile may use another |
-| MIME type | `text/xml` | |
-| `/AFRelationship` | `Alternative`; `Data` for MINIMUM and BASIC WL | French usage has differed, with `Data` or `Source` |
-| XMP namespace | `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`, prefix `fx` | |
-| `Version` | `1.0` | |
-| `ConformanceLevel` | the profile's name | the exact spelling of `EN 16931` and `BASIC WL` |
-| Guideline identifiers | `urn:cen.eu:en16931:2017` and those built on it | 2.6 follows EN 16931-1:2026, so the year may have changed |
-| PDF/A-3 levels allowed | a, b and u | |
+| `MINIMUM` | `urn:factur-x.eu:1p0:minimum` | `Data` |
+| `BASIC WL` | `urn:factur-x.eu:1p0:basicwl` | `Data` |
+| `BASIC` | `urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic` | `Alternative` |
+| `EN 16931` | `urn:cen.eu:en16931:2017` | `Alternative` |
+| `EXTENDED` | `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended` | `Alternative` |
+| `XRECHNUNG` | `urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0` | `Alternative` |
+
+| | Factur-X profiles | XRECHNUNG |
+|---|---|---|
+| File name, in `/F`, `/UF` and `fx:DocumentFileName` | `factur-x.xml` | `xrechnung.xml` |
+| `fx:Version` | `1.0` | the XRechnung version, `3.0` |
+
+For all of them: the MIME type is `text/xml`, `fx:DocumentType` is `INVOICE`,
+and the namespace is `urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#`
+with the prefix `fx`. Any PDF/A-3 level is allowed, and 3a is recommended, for
+accessibility.
+
+MINIMUM and BASIC WL do not meet Germany's requirement for an electronic
+invoice (5.3.3), which the documentation has to say.
+
+**Open: EXTENDED-CTC-FR.** France's mandate uses this subset of EXTENDED,
+defined in the AFNOR standard XP Z12-012. The Factur-X specification names it
+but gives no guideline identifier for it, and no sample uses it. Mustang has
+`urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr`. It
+has to be confirmed from XP Z12-012 or from the French administration, with
+the `fx:ConformanceLevel` that goes with it, before stage 3 ends. Until then
+such an XML raises as unknown.
+
+## The specification's own rules
+
+Annex 4.g numbers the requirements on the hybrid file. These become the test
+list:
+
+| Rules | Subject | Kept by |
+|---|---|---|
+| BR-HYBRID-02 | the file is PDF/A-3 | `export/2` refuses otherwise; veraPDF |
+| BR-HYBRID-03 to -10 | extension schema, namespace, and the four `fx` properties | written by the library; tests, Mustang |
+| BR-HYBRID-11 to -14 | relationship, embedding, and the file name matching the metadata | written by the library; tests, Mustang |
+| BR-HYBRID-15 | the level matches the XML's profile | read from the XML |
+| BR-HYBRID-16 | exactly one invoice | a second call raises |
+| BR-HYBRID-17, -18 | the PDF and the XML say the same | **the caller**; documented |
+| BR-HYBRID-19 | supporting files use a permitted format, with the right MIME type | **the caller**; documented |
 
 ## Stages
 
-1. The table above, from the specification.
+1. ~~The values, from the specification.~~ Done, above.
 2. `attach_file/4`, with its tests and an example at PDF/A-3.
 3. `attach_facturx/2`, the invoice example, and Mustang in CI.
 4. Documentation, and the README's claims, from the CI results.
