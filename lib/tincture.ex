@@ -2490,7 +2490,8 @@ defmodule Tincture do
       it, and images keep the filters they always have. `compress: false`
       writes the streams as 0.4.2 did, which is useful for reading a document's
       content streams as text, or for comparing output byte for byte with
-      what 0.4.2 wrote. Any value but `true` or `false` raises
+      what 0.4.2 wrote, except that a header or a footer `Tincture.Layout.Template`
+      draws in a tagged document is now marked as one. Any value but `true` or `false` raises
       `ArgumentError`.
 
   Any other key raises `ArgumentError`, naming every unknown key and the known

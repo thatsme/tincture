@@ -183,6 +183,11 @@ test suite will see, and what to do.
     `type: :header` to the new `artifact/3`.
 - **`accessible.exs` tagged the labels under its chart as a `Caption`.** They
   are part of the chart, and now of its `Figure`.
+- **Diagrams on HexDocs** are drawn when a page is reached from another one,
+  not only when it is opened directly. Seven links to headings, which worked on
+  GitHub and not on HexDocs, work on both.
+
+<a id="upgrading-from-04x"></a>
 
 ### Upgrading from 0.4.x
 
@@ -587,6 +592,8 @@ to protect.
   cannot be subset, or any font whose subset is no smaller. ISO 32000-1
   9.6.4 reserves the tag for a font program that is a subset. The tag is now
   written only when the embedded program is one.
+
+<a id="upgrading-from-03x"></a>
 
 ### Upgrading from 0.3.x
 

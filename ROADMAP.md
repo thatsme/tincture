@@ -25,7 +25,17 @@ covered by the test suite only)
 | Electronic invoices — Factur-X (ZUGFeRD) | `facturx.pdf` passes veraPDF 1.30.2 at PDF/A-3a, 3b and 3u and at PDF/UA-1, and Mustang 2.27.0, in CI on every commit. Attaching XML the caller supplies; producing or validating it is not covered ([guide](docs/guides/electronic-invoices.md), [design](https://github.com/thatsme/tincture/blob/main/docs/design/facturx.md)) |
 | Telemetry | covered by the test suite; no independent tool applies ([9](#9-operability)) |
 
-**Next, roughly in order**
+**Planned releases**
+
+| | |
+|---|---|
+| 0.5.1 | **Layout time on long text.** Finding why it grows faster than the text, and fixing it ([9](#9-operability)). No change to the API |
+| 0.6.0 | **Signatures for Europe.** The PAdES signature format, and incremental updates, so that a document can carry more than one signature ([3](#3-digital-signatures)). An unknown option raises everywhere, as 0.5.0's warning says |
+
+This is the order of work, with no dates promised. Electronic invoices were
+0.5.0's subject, and nothing below was left out of them.
+
+**Everything else, roughly in order**
 
 1. ~~**Transparency and shading**~~ — **done.** Constant alpha and axial and
    radial gradients. See [5](#5-transparency-and-shading); blend modes and
@@ -54,7 +64,7 @@ covered by the test suite only)
    - **4b. Object and cross-reference streams** — file size, for a document
      of many small objects.
    - **4c. Incremental updates** — what a second signature, or any later
-     stamping, depends on.
+     stamping, depends on. Planned for 0.6.0.
 
    4b and 4c are grouped because both rewrite the file's byte layout and both
    collide with signing.
@@ -186,6 +196,8 @@ publicly, and it should stay that way — that parser is the seed of
 
 ---
 
+<a id="1-accessibility--tagged-pdf-pdfua"></a>
+
 ## 1. Accessibility — tagged PDF (PDF/UA)
 
 **Status:** `examples/output/accessible.pdf` passes veraPDF 1.30.2 (PDF/UA-1
@@ -312,6 +324,8 @@ What remains:
   candidates left; whether an alternative text is *accurate* is not one a
   library can settle.
 
+<a id="2-archival--pdfa"></a>
+
 ## 2. Archival — PDF/A
 
 **Status:** `examples/output/archival.pdf` passes veraPDF 1.30.2 in CI on
@@ -407,7 +421,7 @@ What remains:
   so this lands as `tincture_tsa` rather than in the core. See
   [How this is packaged](#how-this-is-packaged). What the core owes it is an
   extension point good enough to build on without reaching for internals.
-- **Incremental updates**, without which a document can carry only one
+- **Incremental updates**, planned for 0.6.0, without which a document can carry only one
   signature and cannot be counter-signed or amended after signing.
 - ~~**Signed archival documents.**~~ **Done** in 0.4.0. A visible signature
   field carries its own appearance, empty or with a `:label`, and an
@@ -419,7 +433,7 @@ What remains:
 - **Signing an encrypted document.** `sign/3` and `encrypt/2` refuse to be
   combined, naming the combination. The combination never produced a file in
   any release.
-- **PAdES subfilters.** `/adbe.pkcs7.detached` is the widely supported form;
+- **PAdES subfilters**, planned for 0.6.0. `/adbe.pkcs7.detached` is the widely supported form;
   `/ETSI.CAdES.detached` is what the European regulation names.
 
 ## 4. Colour beyond RGB
@@ -540,7 +554,9 @@ which stays unfiltered so that tools which do not read PDF can still find it
 image's data and soft mask, and a CIDToGIDMap, were Flate-compressed before
 0.5.0 and are unchanged. On the committed examples a file is 39%–53% of its
 uncompressed size, 45% over all sixteen. `compress: false` on `export/2`
-and `save/3` writes the streams as 0.4.x did, byte for byte.
+and `save/3` writes the streams as 0.4.2 did, byte for byte, except in a
+tagged document whose `Layout.Template` draws a header or a footer, which is
+now marked as one.
 
 Object streams and xref streams (PDF 1.5, 2001) would meaningfully shrink
 documents with many small objects. Linearisation ("fast web view") lets a viewer
@@ -617,7 +633,7 @@ currently holds everything at once. What that costs is measured in
 
   A long document is built page by page today, and the build, not the
   export, is what makes a thousand-page run slow. The cause has not been
-  diagnosed.
+  diagnosed; that is the work planned for 0.5.1.
 
 ## 10. Reading PDFs
 

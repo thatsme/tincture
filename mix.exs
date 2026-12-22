@@ -155,6 +155,8 @@ defmodule Tincture.MixProject do
       source_ref: "v#{@version}",
       source_url: @source_url,
       # Mermaid is rendered client-side; ExDoc ships no diagram support itself.
+      # HexDocs replaces a page's content without loading it again, so the
+      # diagrams are drawn on ExDoc's own event, which follows each page.
       before_closing_body_tag: &before_closing_body_tag/1,
       groups_for_modules: [
         Layout: [
@@ -194,17 +196,30 @@ defmodule Tincture.MixProject do
 
   defp before_closing_body_tag(:html) do
     """
-    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/mermaid@10.9.5/dist/mermaid.min.js"
+      integrity="sha384-enVdc7lTHDGtpROV85t9+VqPC2EyyB0hsRD0MrvQnHUsHmTHIz2D8SPP4EnBkstH"
+      crossorigin="anonymous"></script>
     <script>
-      document.addEventListener("DOMContentLoaded", function () {
-        for (const pre of document.querySelectorAll("pre code.mermaid")) {
-          const div = document.createElement("div");
-          div.className = "mermaid";
-          div.textContent = pre.textContent;
-          pre.parentNode.replaceWith(div);
+      let mermaidReady = false;
+
+      window.addEventListener("exdoc:loaded", () => {
+        if (!mermaidReady) {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: document.body.className.includes("dark") ? "dark" : "default"
+          });
+          mermaidReady = true;
         }
 
-        mermaid.initialize({startOnLoad: true});
+        let id = 0;
+        for (const code of document.querySelectorAll("pre code.mermaid")) {
+          const pre = code.parentElement;
+          const graph = document.createElement("div");
+          mermaid.render("mermaid-graph-" + id++, code.textContent).then(({svg}) => {
+            graph.innerHTML = svg;
+            pre.replaceWith(graph);
+          });
+        }
       });
     </script>
     """

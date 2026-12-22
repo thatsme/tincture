@@ -73,6 +73,11 @@ jobs:
           MIX_ENV: dev
         run: mix docs --warnings-as-errors --output tmp/docs-check
 
+      # GitHub and HexDocs name a heading's anchor differently, so a link that
+      # works on one can lead nowhere on the other.
+      - name: Check the links in the built documentation
+        run: elixir scripts/check_docs_links.exs tmp/docs-check
+
       - name: Credo
         run: mix credo --strict
 

@@ -146,6 +146,10 @@ gates, but a failure discovered after tagging costs a version number.
 5. **The docs build clean.**
 
        mix docs --warnings-as-errors --output tmp/docs-check
+       elixir scripts/check_docs_links.exs tmp/docs-check
+
+   The second fails on a link to a page or a heading that HexDocs does not
+   have. Both run in CI.
 
    The output goes to `tmp/` so `doc/` is never written: on a machine where
    `doc/` holds a checkout of the generated documentation, a plain `mix docs`
