@@ -1,0 +1,21 @@
+Purchase order 2026-0418
+Supplier: Calder Precision Components
+Delivery: Northgate Instruments, Unit 4, Leeds
+120 x M4 stainless standoff, 12 mm
+40 x enclosure gasket, silicone, 2 mm
+6 x calibration jig, revision C
+Approvals
+Engineering, at full size:
+APPROVED
+Northgate quality review
+Finance, at half scale:
+APPROVED
+Northgate quality review
+Purchasing, fitted to 150 points wide:
+APPROVED
+Northgate quality review
+
+Delivery note
+Received complete and undamaged.
+APPROVED
+Northgate quality review

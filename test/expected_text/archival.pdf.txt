@@ -1,0 +1,20 @@
+Calibration certificate
+Northgate Instruments Ltd · NGI-C-4471
+STATEMENT OF TRACEABILITY
+The instrument identified below was calibrated against standards traceable to national measurement standards.
+This certificate records the results as found and as left, and is retained for the period required by the quality
+management system. It may not be reproduced except in full.
+INSTRUMENT AND CONDITIONS
+Field Value
+Certificate number NGI-C-4471
+Instrument Flow meter FM-220, serial 88-41207
+Calibrated on 18 July 2026
+Next due 18 July 2027
+Procedure NGI-WI-08 rev 4
+Ambient 20.4 °C, 44% RH
+DISPLAY CHECK
+The display was checked against the colour-bar pattern.
+AUTHORISED BY
+R. Aldiss, Calibration Engineer
+Retained under ISO/IEC 17025. Archived as PDF/A-2a.
+See the accessibility checklist, page 1

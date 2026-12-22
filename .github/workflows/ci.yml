@@ -405,6 +405,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # ua_check.py --calibrate reads the examples at earlier commits.
+          fetch-depth: 0
 
       - name: Setup Elixir
         uses: erlef/setup-beam@v1
@@ -457,6 +460,25 @@ jobs:
 
       - name: Check the field appearances in PDFium and pdf.js
         run: python -I scripts/viewer_check.py tmp/viewer examples/output/form.pdf tmp/viewer/fields.pdf
+
+      # The text a reader copies, searches or reads aloud, form fields
+      # included, must be the text in test/expected_text, in both engines.
+      # The self-test breaks a document two ways and requires both caught.
+      - name: Check the text of the examples in PDFium and pdf.js
+        run: |
+          python -I scripts/text_check.py --self-test
+          python -I scripts/text_check.py
+
+      # Accessibility defects PAC has found and veraPDF passes. The self-test
+      # requires each rule to fail when it should, and the calibration holds
+      # the rules to PAC's audits of three earlier commits. pac_audit.exs
+      # fails when its list of documents is not the PDF/UA-1 list above.
+      - name: Check the PDF/UA examples for what veraPDF does not cover
+        run: |
+          elixir scripts/pac_audit.exs
+          python -I scripts/ua_check.py --self-test
+          python -I scripts/ua_check.py --calibrate
+          python -I scripts/ua_check.py
 
       # No validator reads the connection between a widget and its Form
       # element as a whole: /OBJR one way, /StructParent and the parent tree

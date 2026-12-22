@@ -1,0 +1,19 @@
+Northgate Instruments Ltd
+Calibration and loan of measuring instruments
+Instrument loan record
+Complete and keep with the instrument's calibration certificate.
+Borrower Certificate (read-only)
+Instrument Purpose
+Loan period
+One week One month One quarter
+The instrument is returned before its calibration falls due.
+Notes
+Borrower's signature
+Ada Lovelace Ref. № NGI-C-4471 Pressure gauge
+Field service
+Laboratory work
+Training
+Validation
+Collected with its case and the two probes.
+Return to the calibration desk.
+Signature

@@ -111,27 +111,30 @@ gates, but a failure discovered after tagging costs a version number.
 4. **The PAC claim still describes audited files.**
 
    The README, ROADMAP and `examples/README.md` cite each PAC audit by date
-   and by the commit whose files it ran on. The eight PDF/UA documents were
-   last audited together, so compare them at the release commit with the
-   cited commit; the README also lists each file's SHA-256:
+   and by the commit whose files it ran on. `scripts/pac_audits.tsv` lists the
+   latest audit of each PDF/UA document, and this compares each with the
+   release commit:
 
-       git diff --stat <audited-commit> HEAD -- \
-         examples/output/compliant.pdf examples/output/accessible.pdf \
-         examples/output/archival.pdf examples/output/linked/ \
-         examples/output/tagged_form.pdf examples/output/archival_form.pdf \
-         examples/output/signed_archival.pdf
+       elixir scripts/pac_audit.exs
 
-   If they were audited in groups at different commits, compare each group
-   with its own.
+   Each document is compared with the commit of its own audit. The README also
+   lists each file's SHA-256.
 
    The comparison is of committed files, so a regenerated
    `signed_archival.pdf`, which differs only in its signature, does not
-   count. If none changed, the claim stands as written. If any did, either run PAC
-   again on the new files and update the date and commit everywhere the claim
-   appears, or leave the claim citing the older commit exactly as it is, so it
-   still names the files that were audited. A PAC result must never come to
-   describe files nobody ran it on. veraPDF does not need this step: it runs on
-   every commit.
+   count. If none changed, the claim stands as written. The script copies any
+   that did to `tmp/pac/<commit>/`. For those, either run PAC on the copies,
+   save its reports beside them, and update the date and commit everywhere the
+   claim appears and in `scripts/pac_audits.tsv`, or leave the claim citing the
+   older commit exactly as it is, so it still names the files that were
+   audited. A PAC result must never come to describe files nobody ran it on.
+   veraPDF does not need this step: it runs on every commit.
+
+   Text extraction needs no manual step for most releases: CI checks the text
+   of every example in PDFium and pdf.js (`scripts/text_check.py`). Acrobat
+   Reader rejects some font maps both of those accept, so a release that
+   changes how fonts or form fields are written also has its text copied out
+   of Reader and compared with `test/expected_text/`.
 
 5. **The docs build clean.**
 

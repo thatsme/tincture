@@ -1,0 +1,7 @@
+Calibration report
+Supporting detail is in Appendix A, which travels with this report.
+Calibration procedure — Appendix A, page 3
+Measurement uncertainty — Appendix A, page 7
+Traceability statement — Appendix A, page 11
+Open Appendix A from the beginning
+Links resolve relative to this file. Keep the pair together.
