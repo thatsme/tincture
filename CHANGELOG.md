@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-22
+
 **The right glyphs in embedded fonts.** Text in an OpenType (`.otf`) font could
 be drawn as blanks or wrong characters, and so could rare characters in a
-TrueType font. Form fields in such fonts had the same faults. Copied text was right, so searching or copying from a file did
-not show it.
+TrueType font. Form fields in such fonts had the same faults. Copied text was
+right, so searching or copying from a file did not show it.
+
+<a id="upgrading-from-050"></a>
 
 ### Upgrading from 0.5.0
 
@@ -1745,7 +1749,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/thatsme/tincture/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/thatsme/tincture/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/thatsme/tincture/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/thatsme/tincture/compare/v0.4.0...v0.4.1

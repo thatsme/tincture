@@ -62,9 +62,9 @@ measured on.
 [veraPDF](https://verapdf.org) 1.30.2 runs in CI on every commit, against
 these documents as the examples regenerate them; the same job fails if any of
 them differs from its committed bytes. Each passes on every commit; the counts
-are as measured at 0.5.0:
+are as measured at 0.5.1:
 
-| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.0 |
+| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.1 |
 |---|---|---|
 | **PDF/UA-1** (accessibility, ISO 14289-1) | `compliant.pdf` | 106 of 106 rules, 2864 of 2864 checks |
 | | `accessible.pdf` | 106 of 106 rules, 1686 of 1686 checks |
@@ -268,7 +268,7 @@ shrink.
 
 ```elixir
 # mix.exs
-{:tincture, "~> 0.5.0"}
+{:tincture, "~> 0.5.1"}
 ```
 
 Upgrading from 0.3.x: 0.4.0 turns the 0.3.x deprecation warnings into
@@ -281,11 +281,16 @@ change, and `export/2` and `save/3` raise on an option they do not know. The
 [CHANGELOG](CHANGELOG.md#upgrading-from-04x) says what a test suite will see
 and what to do.
 
+Upgrading from 0.5.0: a document with an OpenType (`.otf`) font changes its
+bytes, and a font that cannot be drawn correctly, a variable (CFF2) `.otf`
+among them, raises. The [CHANGELOG](CHANGELOG.md#upgrading-from-050) lists each
+case and what to do.
+
 [Docs on HexDocs](https://hexdocs.pm/tincture). `0.x` is deliberate: the engine
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.0: 2,045 tests · coverage: CI fails below 80%; 92.2% in CI at 0.5.0
+At 0.5.1: 2,074 tests · coverage: CI fails below 80%; 92.7% in CI at 0.5.1
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir
@@ -324,13 +329,16 @@ is the one exception. Fields may use embedded fonts. A form can be tagged, each
 widget owned by a `Form` structure element, and archival: a form or a signed
 document can be PDF/A-2a and PDF/UA-1 at once.
 
-Three limitations sit in the viewer, not the file, and each is documented on
+Four limitations sit in the viewer, not the file, and each is documented on
 the function it concerns:
 
 - when someone types characters a field's font cannot encode, PDFium (Chrome,
   Edge) draws them with a font of its own, unembedded and taken from the
   machine doing the editing, even when the field's embedded font has them
   (`text_field/7`);
+- Acrobat Reader draws typed text in its own Myriad Pro, whatever embedded font
+  the field has, and a character Myriad Pro lacks, such as `日`, as a crossed
+  box; the value it saves is right (`text_field/7`);
 - in Acrobat Reader, a dropdown whose options use characters outside WinAnsi,
   such as Greek, shows them garbled while the list is open; the stored value
   and the saved appearance are correct (`choice_field/7`);
