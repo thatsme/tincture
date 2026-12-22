@@ -113,9 +113,9 @@ defmodule Tincture.AccessibilityTest do
       assert decoded(Tincture.export(pdf)) =~ "/H2 <</MCID"
     end
 
-    # Decorative text announced as content is the failure PAC catches and
-    # veraPDF does not: veraPDF checks the structure is well-formed, not that
-    # it describes the page correctly.
+    # Decorative text announced as content is a failure veraPDF does not
+    # report: it checks the structure is well-formed, not that it describes
+    # the page correctly.
     test "tag_as: :artifact marks flowed text as decoration, not content" do
       {pdf, _result} =
         Box.flow_text(Tincture.new(), 50, 700, 200, 100, rich("CONFIDENTIAL DRAFT"),

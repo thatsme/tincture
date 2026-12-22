@@ -18,7 +18,7 @@ covered by the test suite only)
 
 | | |
 |---|---|
-| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.0: 106 of 106 rules on each of nine documents, three of them forms. PAC 2026.1 audit of the eight that predate `facturx.pdf`, 2026-11-10, on the files at `7688995`: passed on each, with two advisory Quality warnings on `compliant.pdf` ([the README](README.md#checked-against-real-validators) lists the files' hashes). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
+| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.0: 106 of 106 rules on each of nine documents, three of them forms. Every testable fault of the Matterhorn Protocol is tried in CI ([what that shows](README.md#what-106-of-106-means)). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
 | Archival — PDF/A-2b, 2u, 2a | passes veraPDF 1.30.2 in CI on every commit; at 0.5.0: up to 153 of 153 rules, on three documents: a report, a form and a signed document ([2](#2-archival--pdfa)) |
 | Digital signatures | SHA-256, SHA-384 and SHA-512 verified by an independent verifier in the test suite; `signed.pdf` and `signed_archival.pdf` pass `openssl cms -verify` in CI on every commit, for integrity only, since their certificates are self-signed ([3](#3-digital-signatures)) |
 | Forms | every field type with its own appearance, embedded fonts in fields, tagged and archival forms; validated by veraPDF at PDF/UA-1 and PDF/A-2a, 2b and 2u in CI ([6](#6-forms-completed)) |
@@ -41,8 +41,8 @@ This is the order of work, with no dates promised. Electronic invoices were
    radial gradients. See [5](#5-transparency-and-shading); blend modes and
    patterns remain.
 2. ~~**Accessibility completed**~~ — **done.** Tagging for `Layout.Template`
-   and `Layout.Box`, `/Tabs /S`, and an audit with PAC as well as veraPDF. See
-   [1](#1-accessibility--tagged-pdf-pdfua) for what the audit found and what
+   and `Layout.Box`, `/Tabs /S`, and checks beyond veraPDF. See
+   [1](#1-accessibility--tagged-pdf-pdfua) for what they found and what
    remains.
 3. ~~**Forms completed**~~ — **done** in 0.4.0. Every field type carries its
    own appearance stream, signature widgets included, so a signed document
@@ -202,12 +202,7 @@ publicly, and it should stay that way — that parser is the seed of
 
 **Status:** `examples/output/accessible.pdf` passes veraPDF 1.30.2 (PDF/UA-1
 profile) in CI on every commit; at 0.5.0: 106 of 106 rules, 1686 of 1686
-checks. PAC
-2026.1 audit, 2026-11-10, on the files at `7688995`: this document and the
-seven other PDF/UA examples of that time passed, `compliant.pdf` with two advisory
-Quality warnings on its footnote
-([the README](README.md#checked-against-real-validators) gives the files'
-hashes).
+checks. The other eight PDF/UA examples pass it too.
 
 Reproduce it with:
 
@@ -270,42 +265,26 @@ What remains:
   a field outside every scope, and one with no `:tooltip`. `tagged_form.pdf`
   and `archival_form.pdf` carry every field type into the validated corpus,
   and a CI step traces each widget's ownership in their bytes.
-- ~~**PAC audit.**~~ **Done** on 2026-10-19, with PAC 2026.1, on the five PDF/UA
-  examples as committed at `4a75f1e`: PDF/UA 0 errors, 0 warnings on all five.
-  veraPDF checks that the structure is *well-formed*; PAC also looks at whether
-  it is *usable*, and it found what veraPDF had passed:
+- ~~**Checks beyond veraPDF.**~~ **Done.** In 2026, before 0.5.0, the PDF/UA
+  examples were audited by hand with PAC 2026.1, a Windows application with no
+  command line: on 2026-10-19, 2026-11-05 and 2026-11-10. The first audits found
+  what veraPDF had passed:
 
-  - invalid content streams in the examples — a painting operator with no path
-    to paint, which viewers ignore;
+  - a painting operator with no path to paint, which viewers ignore;
   - tagged figures with no bounding box (`/BBox`);
   - inline elements — links, notes, figures — placed directly in a section or
-    the document with no `/Placement /Block`, so a reader could not tell they
-    are laid out as blocks;
-  - examples with headings and no outline to navigate them by;
-  - and, in following up, a tag left open across a page change, which splits
-    its marked content between two pages.
+    the document with no `/Placement /Block`;
+  - headings and no outline to navigate them by;
+  - and, in following up, a tag left open across a page change.
 
-  All are fixed in 0.3.4, and each now has an assertion that runs in CI. The
-  last warned through 0.3.x, and in 0.4.0 it raises (see below).
-
-  What remains from the audit:
-
-  - Two Quality warnings on `compliant.pdf`: its footnote `Note` is not
-    referenced by a `Link`, and contains no `Lbl`. Both are best practice for
-    footnotes rather than PDF/UA-1 requirements, and are a known gap.
-  - PAC's AI-assisted hints, which are advisory and not repeatable, and so are
-    not treated as findings.
-
-  PAC is a free Windows desktop application from axes4 with no command line
-  and no Linux build, so it cannot join the automated set the way veraPDF has.
-  It was run by hand: on 2026-10-19 and 2026-11-05 on the files before 0.5.0,
-  and on 2026-11-10 on all eight, at `7688995`, after 0.5.0 compressed their
-  streams. A PAC result describes the files it was run on, and no others; the
-  README names the four that have changed since.
-  `scripts/ua_check.py` now looks for the same defects on every commit, and
-  for text contrast. `scripts/matterhorn_check.sh` proves that each testable
-  condition of the Matterhorn Protocol, which PAC says it follows, is noticed
-  here.
+  All were fixed in 0.3.4. Those audits describe the files of their day and
+  make no claim about today's. Since 0.5.0 `scripts/ua_check.py` looks for the
+  same defects, and for text contrast, on every commit, and
+  `scripts/matterhorn_check.sh` proves that each testable condition of the
+  Matterhorn Protocol is noticed here.
+- **The footnote in `compliant.pdf`.** Its `Note` is not referenced by a
+  `Link`, and contains no `Lbl`. Both are best practice for footnotes rather
+  than PDF/UA-1 requirements, and are a known gap.
 - **A tag left open across a page change.** Calling `add_page/1` or
   `set_page/2` while a content tag or an `artifact/2` block is open would write
   a marked-content sequence that begins on one page and ends on another, which
@@ -333,8 +312,7 @@ every commit; at 0.5.0: PDF/A-2b (144 of 144 rules, 3488 of 3488 checks), PDF/A-
 (146 of 146 rules, 4170 of 4170 checks) and **PDF/A-2a** (153 of 153 rules,
 4514 of 4514 checks) — and the PDF/UA-1 profile at the same time (106 of 106
 rules, 2496 of 2496 checks), since 2a is the accessible archival level and
-subsumes the tagging requirement. PAC 2026.1 audit, 2026-11-10, on the file at
-`7688995`: passed. PAC does not check PDF/A.
+subsumes the tagging requirement.
 
     verapdf --flavour 2a  examples/output/archival.pdf
     verapdf --flavour ua1 examples/output/archival.pdf

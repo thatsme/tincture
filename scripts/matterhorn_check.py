@@ -10,8 +10,8 @@ two containers, so scripts/matterhorn_check.sh runs the steps:
     verapdf --flavour ua1 ...                    read them with veraPDF
     checks scripts/matterhorn_check.py --verify  compare with the table
 
---verify also reads veraPDF's report on the undamaged examples, and compares
-the rules that had nothing to check there with the list in the README.
+--verify also holds the README to these counts, and to the list of veraPDF's
+rules that had nothing to check in the undamaged examples.
 """
 
 import io
@@ -1090,6 +1090,7 @@ def verify():
     failures = verapdf_failures()
     readings, own_before = {}, {}
     tested = Counter()
+    reported_by_verapdf = set()
 
     # The copies are saved by pikepdf. Saving alone must change nothing, or a
     # fault would seem noticed that was not.
@@ -1121,6 +1122,8 @@ def verify():
             changed = reading((WORK / f"{name}.pdf").read_bytes()) != readings[base]
         ok = name in failures and noticed(check, failures[name], own, changed)
         tested[condition] += ok
+        if failures.get(name) != set():
+            reported_by_verapdf.add(condition)
         if not ok:
             found = {"verapdf": failures.get(name, "no report"), "own": own, "record": changed}
             print(f"FAIL  {name}: {check} did not notice it: {found}")
@@ -1141,6 +1144,24 @@ def verify():
           f"136 conditions, 2 set no test, and the other 134 are noticed by veraPDF "
           f"({ways['verapdf']}), ua_check.py ({ways['own']}) and the reading records "
           f"({ways['record']})")
+
+    # The table names one check for each condition. Another may report
+    # something too, so what veraPDF passes is counted from its report.
+    alone = Counter(check.split()[0] for condition, (kind, check) in conditions.items()
+                    if kind != "none" and condition not in reported_by_verapdf)
+    print(f"      veraPDF passes every file for {alone['own']} of the {ways['own']}, and for "
+          f"{alone['record']} of the {ways['record']}")
+    readme = " ".join(Path("README.md").read_text(encoding="utf-8").split())
+    wanted = [f"an independent validator | {ways['verapdf']} |",
+              f"what Tincture never writes | {ways['own']} |",
+              f"as a screen reader is given them | {ways['record']} |",
+              f"the other {sum(ways.values())} faults",
+              f"veraPDF passes the files for {alone['own']} of the {ways['own']}",
+              f"and for {alone['record']} of the {ways['record']}"]
+    missing = [text for text in wanted if text not in readme]
+    print(f"{'FAIL' if missing else 'PASS'}  the README gives these counts"
+          f"{': it lacks ' + repr(missing) if missing else ''}")
+    failed = failed or bool(missing)
     return exercised() or failed
 
 

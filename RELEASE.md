@@ -139,10 +139,6 @@ gates, but a failure discovered after tagging costs a version number.
    both of those accept; `test/tincture/to_unicode_ranges_test.exs` holds every
    example to the rule it applies.
 
-   The README cites PAC audits by date and by the commit whose files were
-   audited. They are a record: those lines keep their date and commit, and
-   never come to describe files PAC did not run on.
-
 5. **The docs build clean.**
 
        mix docs --warnings-as-errors --output tmp/docs-check
@@ -197,8 +193,7 @@ gates, but a failure discovered after tagging costs a version number.
      count has not moved, so every figure names the release it was measured
      at.
    - Every verification claim names the tool that checks it, and that check is
-     a CI step or a test, never a tool run once by hand. The one exception is
-     the record of PAC audits (step 4).
+     a CI step or a test, never a tool run once by hand.
 
 9. **ROADMAP reflects what just shipped.** Move completed items out of "next"
    and strike them through in their section, as the existing entries do.

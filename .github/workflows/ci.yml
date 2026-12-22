@@ -520,7 +520,8 @@ jobs:
 
       # Accessibility defects veraPDF passes, text contrast included. The
       # self-test requires each rule to fail when it should, and the
-      # calibration holds the rules to PAC's audits of three earlier commits.
+      # calibration requires them to find the defects these examples really had
+      # at three earlier commits.
       - name: Check the PDF/UA examples for what veraPDF does not cover
         run: |
           $CHECKS scripts/ua_check.py --self-test

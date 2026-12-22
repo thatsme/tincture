@@ -169,8 +169,8 @@ defmodule Tincture.Layout.Box do
   # Decoration is not content. A watermark, a running strapline, a repeated
   # sidebar label - flowed text that a reader should skip rather than announce.
   # Tagging it `/P` is worse than not tagging at all, because the reader then
-  # reads it out on every page, and it is the failure PAC catches that veraPDF
-  # does not: veraPDF checks the structure is well-formed, not that it is right.
+  # reads it out on every page, and veraPDF does not report it: it checks that
+  # the structure is well-formed, not that it is right.
   defp maybe_tag(pdf, true, :artifact, fun), do: Tincture.artifact(pdf, fun)
   defp maybe_tag(pdf, true, tag, fun), do: Tincture.tag(pdf, tag, [], fun)
 

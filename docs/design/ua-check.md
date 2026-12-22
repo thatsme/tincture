@@ -195,8 +195,8 @@ without a PAC run gives up: a kind of defect nobody has yet seen here stays
 unseen until someone reports it.
 
 A PAC finding this check missed becomes a new rule, with the failing file as
-its calibration. The documentation keeps citing each past audit by the commit
-it ran on.
+its calibration. The README and the examples cite no PAC audit: they describe
+the files of their day. The roadmap keeps one dated entry.
 
 ## Stages
 

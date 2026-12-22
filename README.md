@@ -37,9 +37,11 @@ pdf
 |> Tincture.save("invoice.pdf")
 ```
 
-- **Factur-X 1.10 / ZUGFeRD 2.6**, every profile from MINIMUM to EXTENDED, and
-  XRechnung 3.0. The profile is read from the XML, so the metadata cannot
-  name another.
+- **Factur-X 1.10 / ZUGFeRD 2.6**, in every profile: MINIMUM, BASIC WL, BASIC,
+  EN 16931, named after the European standard for electronic invoices, and
+  EXTENDED; and XRechnung 3.0. The profile is read from the XML, so the
+  metadata cannot name another. Tincture does not check the XML against any of
+  them.
 - **Accessible and archival at once.** The example invoice is PDF/A-3a and
   PDF/UA-1.
 - **Checked by an invoice validator**, [Mustang](#electronic-invoices-checked-with-mustang),
@@ -105,21 +107,31 @@ conforms, and two things limit it even for these:
 
 So the checks are checked too. The
 [Matterhorn Protocol](https://taggedpdfschool.pdfa.org/matterhorn), from the
-PDF Association, lists the 136 ways to fail PDF/UA-1: 87 a machine can judge,
-47 a person has to, and 2 that set no test. On every commit, CI makes at least
-one PDF with each of the 134 faults, and fails unless it is noticed:
+PDF Association, lists 136 ways to fail PDF/UA-1: 87 a machine can judge, 47 a
+person has to, and 2 that cannot be tested, because there the protocol says
+that no specific test is required: 23-001, on digital signatures, and 27-001,
+on navigation.
 
-| Noticed by | Faults |
+On every commit, CI breaks copies of the examples on purpose, at least one for
+each of the other 134 faults, and fails unless the damage is noticed. The
+examples themselves have none of these faults that the checks can see:
+
+| Noticed by | Faults put in on purpose |
 |---|---|
-| veraPDF | 78 |
-| [`ua_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/ua_check.py), for what veraPDF misses and what Tincture never writes | 22 |
-| [the reading records](https://github.com/thatsme/tincture/tree/main/test/fixtures/reading): each document's tags, in order, with their text, as a screen reader is given them | 34 |
+| veraPDF, an independent validator | 78 |
+| [`ua_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/ua_check.py), this project's own script, for what veraPDF misses and what Tincture never writes | 22 |
+| [the reading records](https://github.com/thatsme/tincture/tree/main/test/fixtures/reading), also this project's own: each document's tags, in order, with their text, as a screen reader is given them | 34 |
+
+veraPDF passes the files for 18 of the 22, and for 31 of the 34: without the
+project's own checks, nothing here would report those 49 faults. For the other
+7 veraPDF reports something too. One of its own 78 it notices by giving an
+error instead of a verdict.
 
 For the last 34, CI fails when a document no longer reads as recorded. That
 shows a change. It does not show that the recorded reading is a good one, which
 is why the records are public.
 
-Writing them found a fault every tool had passed: until 0.5.0, the running
+Writing them found a fault veraPDF had passed: until 0.5.0, the running
 header and footer of a tagged document did not say that they were one (clause
 7.8).
 
@@ -133,10 +145,11 @@ a committed file; the second makes and checks the faulty ones:
 
 A valid PDF is not yet a valid invoice: veraPDF does not read the XML inside.
 [Mustang](https://www.mustangproject.org) 2.27.0, an open-source validator for
-Factur-X and ZUGFeRD, does. On every commit it checks `facturx.pdf`, and an
-invoice in each of the other profiles, MINIMUM, BASIC WL, BASIC, EXTENDED and
-XRechnung: the PDF, the metadata, and the XML against the schema and business
-rules of its profile, sums included. A warning fails the build.
+Factur-X and ZUGFeRD, does. On every commit it checks `facturx.pdf`, whose
+profile is EN 16931, and an invoice in each of the others, MINIMUM, BASIC WL,
+BASIC, EXTENDED and XRechnung: the PDF, the metadata, and the XML against the
+schema and business rules of its profile, sums included. A warning fails the
+build.
 
 CI also damages the example, one fault at a time, and requires these results:
 
@@ -162,44 +175,20 @@ Tincture cannot see whether the page and the XML agree.
 These are results about these files. Whether an invoice is correct, and
 legally valid, depends on the XML it is given.
 
-### Accessibility, audited with PAC
+### Accessibility beyond veraPDF
 
-[PAC](https://pac.pdf-accessibility.org) 2026.1, a second and independent
-PDF/UA checker, was run as a manual audit on 2026-11-10 on each PDF/UA
-document above but `facturx.pdf`, which is newer, as committed at `7688995`,
-with its streams compressed. **Seven passed; `compliant.pdf` passed with two
-advisory Quality warnings** on its footnote: the `Note` is not referenced by a
-`Link`, and contains no `Lbl`. Both are best practice for footnotes rather
-than PDF/UA-1 requirements, and PAC has reported them since 0.3.4.
+`ua_check.py` runs in CI on every PDF/UA document above. It is written for this
+project, so it is not an independent opinion, and it shares no code with the
+library. Besides the faults above, it checks:
 
-Four of the files have changed since, and PAC has not been run on them as they
-are now: `accessible.pdf`, `archival_form.pdf`, `tagged_form.pdf` and
-`linked/Attached documents/Appendix-A.pdf`. The other four are still the files
-audited, as their hashes show:
+- **text contrast**, against WCAG 2's 4.5:1 and 3:1, form fields included;
+- **defects earlier versions of these files had** and veraPDF passed, such as a
+  figure with no bounding box, or headings with no outline.
 
-| Document | SHA-256 |
-|---|---|
-| `compliant.pdf` | `5ed9b23e50c8e85b5394a6f98694586477550a413a0f6cd4b329ff0062a2b333` |
-| `accessible.pdf` | `3ffb96dda48195129912e6fd6c8250dd5104d21418f86cddbc71cb7aabadccb7` |
-| `archival.pdf` | `a311c7900b66d2e9adb1123889d27b7ad13a350a6b740b0c15477ab4aa9d6dac` |
-| `archival_form.pdf` | `8314f2ecc7dc215333288c0a8fcf13c627b503172be79216817360684ae713f8` |
-| `tagged_form.pdf` | `71410465cfbc28014d437d528607eafc4bbc805f26ed7e462b97918cbf19f145` |
-| `signed_archival.pdf` | `582b4058aa593d47c335a1051e8f01074e4895cc32074c290a4ab8726e56c01b` |
-| `linked/Main-report.pdf` | `7965d96014a2cfcddef7af5d7dc8aceaeabfcf197ae94f39427acf888c237153` |
-| `linked/Attached documents/Appendix-A.pdf` | `5e78fca856317a71f8fc6dd7b4e312ce026a8919a6e3e6f31fec8e8646ed0dca` |
-
-Earlier audits, of the files as they were before 0.5.0: on 2026-10-19, the
-five documents that predate 0.4.0, at `4a75f1e`; on 2026-11-05, the three
-form documents, at `8bc00fb` and `56bae06`.
-
-PAC is a Windows desktop application with no command line, so this is an audit
-at a point in time rather than a gate. The gate is
-[`scripts/ua_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/ua_check.py),
-which runs in CI on every PDF/UA document above, `facturx.pdf` included. It
-checks for the defects PAC found in earlier versions of these files, and for
-text contrast; a pass there is not a PAC result. What PAC found and what
-remains is in
-[ROADMAP.md](ROADMAP.md#1-accessibility--tagged-pdf-pdfua).
+It reports two things on `compliant.pdf` that PDF/UA-1 does not require and are
+a known gap: its footnote `Note` is not referenced by a `Link`, and contains no
+`Lbl`. The [roadmap](ROADMAP.md#1-accessibility--tagged-pdf-pdfua) has the
+history.
 
 ### Signatures and reports
 
