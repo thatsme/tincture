@@ -1,0 +1,32 @@
+Northgate Instruments
+Unit 7, Brasshouse Works · Sheffield S3 8QP · United Kingdom
+INVOICE
+INVOICE NUMBER INV-2026-0418
+INVOICE DATE 26 July 2026
+PAYMENT DUE 25 August 2026
+ACCOUNT NGI-4471
+BILL TO
+Harlow Process Systems Ltd
+Attn: Accounts Payable
+14 Pinnacle Way
+Harlow CM19 5QT
+Description Qty Unit Amount
+Calibration service — flow meter FM-220 2 340.00 680.00
+Replacement sensor housing, stainless 4 112.50 450.00
+On-site engineer, standard rate (hours) 6 95.00 570.00
+On-site engineer, out-of-hours (hours) 2 142.50 285.00
+Certification and documentation pack 1 180.00 180.00
+Carriage, next-day insured 1 38.40 38.40
+Subtotal £2,203.40
+VAT at 20% £440.68
+Total due (GBP) £2,644.08
+PAYMENT TERMS
+Payment is due within 30 days of the invoice date. Amounts outstanding beyond that
+period may be subject to interest at 8% above the Bank of England base rate, calculated
+daily, under the Late Payment of Commercial Debts (Interest) Act 1998. Please quote the
+invoice number with any remittance so that payment can be reconciled
+without correspondence.
+PAY ONLINE
+northgate-instruments.example/pay/INV-2026-0418
+Northgate Instruments Ltd · Registered in England 04471902 · VAT GB 812 4471 02
+Bank: Lloyds · Sort 30-96-14 · Account 41780255 · IBAN GB29 LOYD 3096 1441 7802 55

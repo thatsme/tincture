@@ -1,0 +1,18 @@
+# The latest PAC audit of each PDF/UA document, read by
+# scripts/pac_audit.exs. One document per line, four tab-separated fields:
+#
+#   file     the document, relative to the repository root
+#   commit   the commit whose copy of the file was audited
+#   date     the day of the audit
+#   version  the PAC version that ran it
+#
+# A line changes only when PAC has run on the file and its result has been
+# recorded in the README, ROADMAP and examples/README.md.
+examples/output/compliant.pdf	4a75f1e	2026-10-19	2026.1
+examples/output/accessible.pdf	4a75f1e	2026-10-19	2026.1
+examples/output/archival.pdf	4a75f1e	2026-10-19	2026.1
+examples/output/archival_form.pdf	b96af28	2026-11-10	2026.1
+examples/output/tagged_form.pdf	b96af28	2026-11-10	2026.1
+examples/output/signed_archival.pdf	56bae06	2026-11-05	2026.1
+examples/output/linked/Main-report.pdf	4a75f1e	2026-10-19	2026.1
+examples/output/linked/Attached documents/Appendix-A.pdf	4a75f1e	2026-10-19	2026.1

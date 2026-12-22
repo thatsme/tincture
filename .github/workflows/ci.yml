@@ -446,6 +446,14 @@ jobs:
       - name: Check the field appearances in PDFium and pdf.js
         run: python -I scripts/viewer_check.py tmp/viewer examples/output/form.pdf tmp/viewer/fields.pdf
 
+      # The text a reader copies, searches or reads aloud, form fields
+      # included, must be the text in test/expected_text, in both engines.
+      # The self-test breaks a document two ways and requires both caught.
+      - name: Check the text of the examples in PDFium and pdf.js
+        run: |
+          python -I scripts/text_check.py --self-test
+          python -I scripts/text_check.py
+
       # No validator reads the connection between a widget and its Form
       # element as a whole: /OBJR one way, /StructParent and the parent tree
       # the other. This follows it in the bytes, and fails the job on any

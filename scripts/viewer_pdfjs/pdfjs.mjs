@@ -1,13 +1,17 @@
 // pdf.js, the engine of Firefox, for scripts/viewer_check.py, which drives it
-// and checks the bytes it saves.
+// and checks the bytes it saves, and for scripts/text_check.py, which checks
+// the text it reads.
 //
 //   node scripts/viewer_pdfjs/pdfjs.mjs render IN.pdf OUT.png
 //   node scripts/viewer_pdfjs/pdfjs.mjs fill IN.pdf OUT.pdf NAME=VALUE [...]
+//   node scripts/viewer_pdfjs/pdfjs.mjs text IN.pdf [...]
 //
 // render draws page 1 with annotations, from their appearance streams unless
 // pdf.js decides to regenerate them. fill sets field values the way the
 // viewer's form layer does (annotationStorage) and saves, which is when
 // pdf.js writes a new appearance. Values may use \uXXXX escapes.
+// text prints a JSON object: for each file, the text of each page, with the
+// characters as the file maps them rather than normalised.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { getDocument, AnnotationMode, version } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -66,12 +70,30 @@ async function fill(input, output, pairs) {
   console.log(JSON.stringify({ filled }));
 }
 
+async function text(inputs) {
+  const files = {};
+
+  for (const input of inputs) {
+    const doc = await open(input);
+    files[input] = [];
+
+    for (let number = 1; number <= doc.numPages; number++) {
+      const page = await doc.getPage(number);
+      const { items } = await page.getTextContent({ disableNormalization: true });
+      files[input].push(items.map(({ str, hasEOL }) => str + (hasEOL ? "\n" : "")).join(""));
+    }
+  }
+
+  console.log(JSON.stringify(files));
+}
+
 const [command, ...args] = process.argv.slice(2);
 
 if (command === "version") console.log(version);
 else if (command === "render") await render(args[0], args[1]);
 else if (command === "fill") await fill(args[0], args[1], args.slice(2));
+else if (command === "text") await text(args);
 else {
-  console.error("usage: pdfjs.mjs version | render IN OUT | fill IN OUT NAME=VALUE...");
+  console.error("usage: pdfjs.mjs version | render IN OUT | fill IN OUT NAME=VALUE... | text IN...");
   process.exit(2);
 }
