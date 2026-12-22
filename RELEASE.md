@@ -143,12 +143,15 @@ gates, but a failure discovered after tagging costs a version number.
 
 6. **The package builds, and contains what it should.**
 
-       mix hex.build
+       mix run scripts/check_package.exs
+
+   CI runs it on every push. It builds the package without publishing it, and
+   checks that it holds exactly the tracked files `files:` names, and works
+   from a new project that has it as its only dependency.
 
    `examples/` and `docs/` are deliberately not shipped — see `files:` in
-   `mix.exs`. Check that no `examples/`, `docs/`, `test/`, `.github/` or
-   `priv/plts` file has crept in, and compare the file list with the previous
-   release's: every path added or removed should be one the release meant to
+   `mix.exs`, and the script fails if one is in the package. Compare the file
+   list, in `tmp/package/tincture/`, with the previous release's: every path added or removed should be one the release meant to
    add or remove.
 
 7. **CHANGELOG is honest.**
