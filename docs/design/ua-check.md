@@ -1,7 +1,7 @@
 # An accessibility check beyond veraPDF
 
-Status: **proposed**. Nothing described here as a check exists yet, except
-where a test is named.
+Status: **stage 1 done**: rules 1 to 7, in `scripts/ua_check.py`. Rule 8, text
+contrast, is not started.
 
 ## The case
 
@@ -11,7 +11,7 @@ application with no command line, so it runs by hand, on a release's files, and
 a defect it would catch can sit in the tree until then. Its vendor sells the
 same engine as a licensed service; this project does not use it.
 
-The proposal is a check of our own, run in CI on every PDF/UA example, for the
+This is a check of our own, run in CI on every PDF/UA example, for the
 rules PAC has shown to matter and veraPDF does not cover. PAC then remains as
 an occasional independent audit instead of a step in most releases.
 
@@ -34,8 +34,8 @@ That makes them calibration data: a check can be held to PAC's own verdicts.
 
 ## The rules reproduce PAC's findings
 
-Measured on 2026-12-22 with a prototype of rules 1 to 6 below, which reads the
-files with pikepdf:
+Measured on 2026-12-22 with rules 1 to 6 below. `--calibrate` holds the check
+to this table:
 
 | Rule | Run 1 | Run 2 | Run 3 |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Against PAC:
   `accessible` and `archival`. The other three had headings and no outline
   too.
 - **Rules 5 and 6** are the two standing Quality warnings.
-- On the three PDF/UA examples added since, which PAC passes, the prototype
+- On the three PDF/UA examples added since, which PAC passes, the check
   reports nothing.
 
 ## The rules
@@ -133,8 +133,10 @@ and PDFium.
 - **`--calibrate`** reads the files of the three runs from git and requires
   the table above, exactly. CI runs it, which needs the job's checkout to
   fetch history.
-- **`--self-test`** breaks a copy of an example once per rule and requires
-  that rule, and no other, to report it.
+- **`--self-test`** breaks a copy of an example once per error rule and
+  requires that rule, and no other, to report it. The two advisories already
+  occur in that example, so there it repairs the footnote, and requires that
+  advisory alone to go.
 - **A rule with nothing to match is reported**, not counted as a pass: the
   output names, per rule, how many elements it looked at across all
   documents, and zero fails the job.
@@ -158,7 +160,7 @@ audit, and the documentation keeps citing each audit by the commit it ran on.
 
 ## Stages
 
-1. Rules 1 to 7, `--calibrate`, `--self-test`, and the CI step.
+1. ~~Rules 1 to 7, `--calibrate`, `--self-test`, and the CI step.~~ Done.
 2. Rule 8: measure it on the examples first, then decide.
 
 The footnote in `compliant.pdf` is a separate change: giving `Note` a `Lbl`
