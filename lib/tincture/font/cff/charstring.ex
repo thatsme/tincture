@@ -275,7 +275,8 @@ defmodule Tincture.Font.CFF.Charstring do
   defp compute(27, [a | s], store), do: {[a, a | s], store}
   defp compute(28, [b, a | s], store), do: {[a, b | s], store}
 
-  defp compute(29, [i | s], store) when is_integer(i) and max(i, 0) < length(s),
+  # No max/2 in the guard: the compiler of Elixir 1.16 crashes on it.
+  defp compute(29, [i | s], store) when is_integer(i) and s != [] and i < length(s),
     do: {[Enum.at(s, max(i, 0)) | s], store}
 
   defp compute(30, [j, n | s], store)

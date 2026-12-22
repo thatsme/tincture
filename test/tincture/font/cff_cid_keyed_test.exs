@@ -209,6 +209,26 @@ defmodule Tincture.Font.CFF.CIDKeyedTest do
       assert charstring == ints([500, 107, 309]) <> <<21>> <> int(11) <> <<6, 14>>
     end
 
+    test "computes with a copy of an earlier operand, and refuses one that is not there" do
+      expected = ints([500, 107, 309]) <> <<21>> <> int(11) <> <<6, 14>>
+      index_mul = <<12, 29, 12, 24>>
+      part = &%{70 => <<14>>, 125 => @accent}[&1]
+
+      # Each leaves 500 100. An index below zero copies the top operand.
+      for start <- [
+            ints([500, 10, 0]) <> index_mul,
+            ints([500, 10, -3]) <> index_mul,
+            ints([500, 4, 25, 1]) <> index_mul <> <<12, 28, 12, 18>>
+          ] do
+        composite = start <> ints([300, 101, 194]) <> <<14>>
+        assert Charstring.expand(composite, @no_subrs, part) == {:ok, expected}
+      end
+
+      beyond = ints([500, 10, 2]) <> index_mul <> ints([300, 101, 194]) <> <<14>>
+      refute match?({:ok, _}, Charstring.expand(beyond, @no_subrs, part))
+      refute match?({:ok, _}, Charstring.expand(int(0) <> index_mul, @no_subrs, part))
+    end
+
     test "returns any other charstring as it is" do
       for charstring <- [<<14>>, @accent, <<139, 22>>] do
         assert Charstring.expand(charstring, @no_subrs, fn _ -> nil end) == {:ok, charstring}
