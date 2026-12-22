@@ -568,7 +568,7 @@ defmodule Tincture do
 
   Adobe Acrobat Reader draws typed text in a font of its own, whatever
   embedded font the field has. Measured in version 26.3.22210.0 with `Zé日`
-  typed into a field whose embedded TrueType font has all three characters:
+  typed into a field whose embedded font, TrueType or OpenType, has all three:
   `Zé` is drawn in Myriad Pro, and `日`, which that font lacks, as a crossed
   box. The value Reader saves is right, and the box stays in the file's
   appearance. The appearance Tincture itself writes uses the field's font.
