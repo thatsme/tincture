@@ -1083,6 +1083,9 @@ defmodule Tincture do
   same way. A file that starts with `OTTO` but whose tables do not parse
   raises `ArgumentError` saying it is not a readable OpenType font. A file
   that does not start with `OTTO` raises `ArgumentError` too.
+
+  A variable (CFF2) font raises `ArgumentError`, because PDF cannot embed one:
+  register a static `.otf` or `.ttf` font of the same family.
   """
   @spec register_otf_font(PDF.t(), String.t(), Path.t(), keyword()) :: PDF.t()
   def register_otf_font(%PDF{} = pdf, font_name, path, opts) when is_list(opts) do

@@ -2373,14 +2373,14 @@ defmodule Tincture.PDF.Serialize do
       {:text_at, x, y, text, {font_name, size}} ->
         font_ref = Map.fetch!(font_aliases, font_name)
         text_mode = Map.get(embedded_font_text_modes, font_name, :pdf_text)
-        encoded_text = Object.format_text(text, text_mode)
+        encoded_text = FontEmbed.format_text(text, text_mode)
 
         "BT\n/#{font_ref} #{Object.num(size)} Tf\n#{Object.num(x)} #{Object.num(y)} Td\n#{encoded_text} Tj\nET\n"
 
       {:text_at_rotated, x, y, angle_degrees, text, {font_name, size}} ->
         font_ref = Map.fetch!(font_aliases, font_name)
         text_mode = Map.get(embedded_font_text_modes, font_name, :pdf_text)
-        encoded_text = Object.format_text(text, text_mode)
+        encoded_text = FontEmbed.format_text(text, text_mode)
         {a, b, c, d} = rotation_matrix(angle_degrees)
 
         "BT\n/#{font_ref} #{Object.num(size)} Tf\n#{Object.num(a)} #{Object.num(b)} #{Object.num(c)} #{Object.num(d)} #{Object.num(x)} #{Object.num(y)} Tm\n#{encoded_text} Tj\nET\n"

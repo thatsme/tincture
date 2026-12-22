@@ -109,13 +109,14 @@ defmodule Tincture.CompressionTest do
 
   describe "/Length1" do
     # ISO 32000-1 Table 127: the program's size after decoding. No veraPDF
-    # rule checks it, so nothing else would notice it wrong.
+    # rule checks it, so nothing else would notice it wrong. It belongs to
+    # FontFile2 alone: a CFF program has no such entry.
     test "is the decoded size of every font program, subset or whole", %{tmp_dir: dir} do
-      for {pdf, _otf?} <- documents(dir), opts <- [[], [compress: false]] do
+      for {pdf, false} <- documents(dir), opts <- [[], [compress: false]] do
         binary = export(pdf, opts)
 
         programs =
-          for stream <- streams(binary), stream.kind in [:font_file2, :font_file3] do
+          for stream <- streams(binary), stream.kind == :font_file2 do
             decoded = PDFObjects.stream!(binary, stream.number)
             assert stream.dictionary["Length1"] == byte_size(decoded)
             stream
@@ -159,10 +160,8 @@ defmodule Tincture.CompressionTest do
   # The main document has every kind but FontFile3: a page with text in an
   # embedded font, drawn as a Type0 font (Greek) and as a simple one (Latin),
   # a placed form XObject, a widget of each kind with an appearance, a JPEG,
-  # a PNG with transparency, PDF/A's ICC profile and the XMP. No OpenType
-  # (CFF) font is available to the suite, so the second document relabels an
-  # embedded TrueType font as OpenType: what reaches the FontFile3 writer is
-  # a TrueType program, which is enough to read the stream it writes.
+  # a PNG with transparency, PDF/A's ICC profile and the XMP. The second has
+  # an OpenType (CFF) font.
   defp documents(dir) do
     main =
       Tincture.new()
@@ -191,8 +190,7 @@ defmodule Tincture.CompressionTest do
 
     otf =
       Tincture.new()
-      |> Tincture.register_ttf_font("Open", @sans)
-      |> then(&update_in(&1.embedded_fonts["Open"], fn font -> Map.put(font, :format, :otf) end))
+      |> Tincture.register_otf_font("Open", "test/fixtures/fonts/name_keyed.otf")
       |> Tincture.set_font("Open", 12)
       |> Tincture.text_at(72, 700, "OpenType")
 

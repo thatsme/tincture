@@ -21,6 +21,7 @@ defmodule Tincture.PDF.FontEmbed do
   require Logger
 
   alias Tincture.Font.CFF
+  alias Tincture.Font.CFF.CIDKeyed
   alias Tincture.PDF
   alias Tincture.PDF.Object
   alias Tincture.Telemetry
@@ -97,6 +98,7 @@ defmodule Tincture.PDF.FontEmbed do
           to_unicode_mappings = Map.get(to_unicode_mappings_by_font, font_name, [])
           unicode_text? = Map.get(unicode_text_by_font, font_name, false)
           use_type0? = use_type0_embedded_font?(embedded_font, unicode_text?)
+          field_font? = opts |> Keyword.get(:type0, MapSet.new()) |> MapSet.member?(font_name)
 
           font_metadata = %{
             font_name: font_name,
@@ -106,17 +108,29 @@ defmodule Tincture.PDF.FontEmbed do
 
           {font_object_ref, per_font_objects, next_object_id, text_mode} =
             Telemetry.span([:tincture, :font, :embed], font_metadata, fn ->
+              embedded_font = Map.put(embedded_font, :compress?, compress?)
+
               result =
-                build_embedded_font_family_objects(
-                  Map.put(embedded_font, :compress?, compress?),
-                  next_id,
-                  used_char_codes,
-                  used_cids,
-                  scalar_codepoints,
-                  variation_sequences,
-                  to_unicode_mappings,
-                  use_type0?
-                )
+                if not field_font? and (use_type0? or embedded_font.format == :otf) do
+                  build_coded_font_objects(
+                    embedded_font,
+                    next_id,
+                    used_char_codes,
+                    scalar_codepoints,
+                    variation_sequences
+                  )
+                else
+                  build_embedded_font_family_objects(
+                    embedded_font,
+                    next_id,
+                    used_char_codes,
+                    used_cids,
+                    scalar_codepoints,
+                    variation_sequences,
+                    to_unicode_mappings,
+                    use_type0?
+                  )
+                end
 
               {_ref, objects, _next, _mode} = result
 
@@ -201,6 +215,20 @@ defmodule Tincture.PDF.FontEmbed do
   # The *_by_font collectors take a list of {stream_key, operations} and walk
   # every stream in it. They are public, undocumented, so that each can be
   # tested on a hand-built stream list.
+
+  # Text as a content stream shows it. Beyond the modes of Object.format_text/2,
+  # {:identity_h, codes} gives the one code of each character above U+FFFF.
+  @doc false
+  def format_text(text, {:identity_h, codes}) do
+    encoded =
+      for <<character::utf8 <- text>>,
+        into: <<>>,
+        do: <<Map.get(codes, character, character)::16>>
+
+    "<" <> Base.encode16(encoded) <> ">"
+  end
+
+  def format_text(text, text_mode), do: Object.format_text(text, text_mode)
 
   @doc false
   def used_char_codes_by_font(streams) do
@@ -1894,6 +1922,231 @@ defmodule Tincture.PDF.FontEmbed do
     {font_id, objects, next_id + 3, :pdf_text}
   end
 
+  # A Type0 font with one two-byte code per character: the character's own
+  # number up to U+FFFF, and a code from D800 to DFFF, which no character has,
+  # above it. Each code is also the CID. A TrueType font maps it to its glyph
+  # with /CIDToGIDMap; an OpenType font is rebuilt so that its charset does.
+  # The design, and what was measured, is docs/design/0.5.1-glyph-mapping.md.
+  defp build_coded_font_objects(
+         embedded_font,
+         next_id,
+         used_char_codes,
+         characters,
+         variation_sequences
+       ) do
+    codes = character_codes!(embedded_font, characters)
+    drawn = drawn_glyphs(embedded_font, codes, variation_sequences)
+
+    {embedded_font, font_file, map_object} =
+      coded_font_program(embedded_font, codes, drawn, used_char_codes, characters)
+
+    font_file_id = next_id
+    descriptor_id = next_id + 1
+    map_ref = if map_object, do: " /CIDToGIDMap #{next_id + 2} 0 R", else: ""
+    cid_font_id = if map_object, do: next_id + 3, else: next_id + 2
+    to_unicode_id = cid_font_id + 1
+    type0_font_id = to_unicode_id + 1
+
+    widths =
+      drawn
+      |> Enum.map(fn {code, {_glyph, width}} -> {code, width} end)
+      |> compact_cid_width_pairs()
+      |> Enum.join(" ")
+
+    to_unicode =
+      Enum.map(codes, fn {character, code} ->
+        {Base.encode16(<<code::16>>), codepoint_to_utf16_hex(character)}
+      end)
+
+    objects =
+      [
+        font_file,
+        embedded_font_descriptor_object(embedded_font, font_file_id),
+        map_object,
+        cid_font_dictionary(embedded_font, descriptor_id, map_ref, widths),
+        to_unicode_cmap_object(to_unicode, Map.fetch!(embedded_font, :compress?)),
+        embedded_type0_font_object(embedded_font, cid_font_id, to_unicode_id)
+      ]
+      |> Enum.reject(&is_nil/1)
+
+    above = for {character, code} <- codes, character > 0xFFFF, into: %{}, do: {character, code}
+    text_mode = if above == %{}, do: :identity_h, else: {:identity_h, above}
+
+    {type0_font_id, objects, type0_font_id + 1, text_mode}
+  end
+
+  @codes_above_ffff 0xE000 - 0xD800
+
+  defp character_codes!(embedded_font, characters) do
+    {below, above} = Enum.split_with(characters, &(&1 <= 0xFFFF))
+
+    if length(above) > @codes_above_ffff do
+      raise ArgumentError,
+            "font #{inspect(embedded_font.name)} draws #{length(above)} different characters " <>
+              "above U+FFFF, and one font can draw at most #{@codes_above_ffff}. Register the " <>
+              "font under a second name, and draw part of the text with that."
+    end
+
+    Map.new(below, &{&1, &1})
+    |> Map.merge(above |> Enum.sort() |> Enum.with_index(0xD800) |> Map.new())
+  end
+
+  # [{code, {glyph, width}}], in code order. `:empty` is a glyph that draws
+  # nothing, which only a rebuilt font has.
+  defp drawn_glyphs(embedded_font, codes, variation_sequences) do
+    %{cmap_by_code: cmap, advance_widths: widths, units_per_em: units_per_em} =
+      Map.fetch!(embedded_font, :ttf_metrics)
+
+    varied = varied_glyphs(embedded_font, variation_sequences)
+
+    codes
+    |> Enum.map(fn {character, code} ->
+      glyph = Map.get(varied, character) || mapped_cmap_glyph_id_or_nil(cmap, character)
+      width = &width_for_glyph_id(widths, &1, units_per_em)
+
+      drawn =
+        cond do
+          glyph == :selector ->
+            {0, 0}
+
+          glyph != nil ->
+            {glyph, width.(glyph)}
+
+          embedded_font.format == :otf and Unicode.zero_advance_codepoint?(character) ->
+            {:empty, 0}
+
+          character > 0xFFFF ->
+            {0, width.(0)}
+
+          Unicode.zero_advance_codepoint?(character) ->
+            {0, 0}
+
+          true ->
+            {0, width.(glyph_id_for_char_code(character, cmap))}
+        end
+
+      {code, drawn}
+    end)
+    |> Enum.sort()
+  end
+
+  # In a TrueType font, a character followed by a selector the font has a glyph
+  # for is drawn with that glyph, wherever it stands. A character that would
+  # need two glyphs keeps its usual one.
+  defp varied_glyphs(%{format: :ttf} = embedded_font, variation_sequences) do
+    glyphs = Map.get(embedded_font.ttf_metrics, :cmap_non_default_uvs, %{})
+
+    varied =
+      for {base, selector} = sequence <- variation_sequences,
+          glyph = Map.get(glyphs, sequence),
+          do: {base, selector, glyph}
+
+    bases =
+      varied
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 2))
+      |> Enum.flat_map(fn {base, glyphs} ->
+        case Enum.uniq(glyphs) do
+          [glyph] when base <= 0xFFFF -> [{base, glyph}]
+          _ -> []
+        end
+      end)
+
+    Map.new(bases ++ Enum.map(varied, &{elem(&1, 1), :selector}))
+  end
+
+  defp varied_glyphs(_embedded_font, _variation_sequences), do: %{}
+
+  # {font, font file object, /CIDToGIDMap object or nil}
+  defp coded_font_program(%{format: :ttf} = embedded_font, _codes, drawn, char_codes, characters) do
+    {embedded_font, program} = with_font_program(embedded_font, char_codes, characters)
+    glyphs = Map.new(drawn, fn {code, {glyph, _width}} -> {code, glyph} end)
+    {last, _} = List.last(drawn, {0, nil})
+
+    map =
+      for code <- 0..last, into: <<>> do
+        <<glyphs
+          |> Map.get_lazy(code, fn -> unused_code_glyph(embedded_font, code) end)
+          |> normalize_cid_to_gid_value()::16>>
+      end
+
+    {embedded_font, embedded_font_file_object(embedded_font, program), cid_to_gid_map_object(map)}
+  end
+
+  defp coded_font_program(%{format: :otf} = embedded_font, codes, drawn, _char_codes, _characters) do
+    %{cmap_by_code: cmap, units_per_em: units_per_em} = embedded_font.ttf_metrics
+    entries = Map.new(drawn, fn {code, {glyph, _width}} -> {code, glyph} end)
+
+    entries =
+      if embedded_font.subset == :ascii_basic,
+        do: cmap |> Map.take(Enum.to_list(32..126)) |> Map.merge(entries),
+        else: entries
+
+    rest =
+      cond do
+        embedded_font.subset != :none -> :drop
+        subsetting_forbidden?(embedded_font) -> :require
+        true -> :keep
+      end
+
+    with {:ok, _version, _order, %{"CFF " => cff}} <- parse_sfnt_tables(embedded_font.data),
+         {:ok, program, whole?} <- CIDKeyed.build(cff, units_per_em, entries, rest) do
+      {data, filter} = Object.flate(program, Map.fetch!(embedded_font, :compress?))
+      head = "<< /Length #{IO.iodata_length(data)} /Subtype /CIDFontType0C#{filter} >>\nstream\n"
+      {Map.put(embedded_font, :subset_program?, not whole?), {:stream, head, data}, nil}
+    else
+      {:error, reason} -> refuse_font!(embedded_font, reason, codes, entries)
+      _ -> refuse_font!(embedded_font, :malformed, codes, entries)
+    end
+  end
+
+  # Codes the text does not use are mapped too, as they always were: the map
+  # is a plain array up to the last code.
+  defp unused_code_glyph(embedded_font, code),
+    do: mapped_cmap_glyph_id(embedded_font.ttf_metrics.cmap_by_code, code)
+
+  defp subsetting_forbidden?(embedded_font) do
+    case embedded_font.ttf_metrics do
+      %{os2_fs_type: fs_type} when is_integer(fs_type) -> (fs_type &&& 0x0100) != 0
+      _ -> false
+    end
+  end
+
+  @spec refuse_font!(map(), CIDKeyed.reason(), map(), map()) :: no_return()
+  defp refuse_font!(embedded_font, reason, codes, entries) do
+    raise ArgumentError,
+          "font #{inspect(embedded_font.name)} cannot be embedded: " <>
+            refusal(reason, codes, entries)
+  end
+
+  defp refusal(:malformed, _codes, _entries),
+    do:
+      "the CFF table of its .otf file is damaged. Use an undamaged copy of the file, or the " <>
+        "font's .ttf version."
+
+  defp refusal(:scale, _codes, _entries),
+    do:
+      "its FontMatrix contradicts its units per em, so its size is not known. Use another " <>
+        "version of the font."
+
+  defp refusal({:too_many_glyphs, needed}, _codes, _entries),
+    do:
+      "its licence forbids subsetting, and embedding all its glyphs for this text takes " <>
+        "#{needed}, more than the 65535 a font can hold. Use a font with fewer glyphs, such as " <>
+        "one for a single region."
+
+  defp refusal({:composite, glyph}, codes, entries) do
+    drawn =
+      Enum.find_value(codes, "one of its glyphs", fn {character, code} ->
+        if entries[code] == glyph,
+          do: "its glyph for #{inspect(<<character::utf8>>)} (U+#{hex4(character)})"
+      end)
+
+    "#{drawn} is built from other glyphs in a way that cannot be followed. Use a newer version " <>
+      "of the font, or its .ttf version."
+  end
+
+  defp hex4(character), do: character |> Integer.to_string(16) |> String.pad_leading(4, "0")
+
   defp embedded_cid_font_object(
          embedded_font,
          descriptor_id,
@@ -1902,9 +2155,6 @@ defmodule Tincture.PDF.FontEmbed do
          variation_sequences,
          cid_to_gid_map_ref
        ) do
-    font_name = embedded_pdf_font_name(embedded_font)
-    default_width = embedded_cid_default_width(embedded_font)
-
     width_entries =
       embedded_cid_width_entries(
         embedded_font,
@@ -1913,6 +2163,12 @@ defmodule Tincture.PDF.FontEmbed do
         variation_sequences
       )
 
+    cid_font_dictionary(embedded_font, descriptor_id, cid_to_gid_map_ref, width_entries)
+  end
+
+  defp cid_font_dictionary(embedded_font, descriptor_id, cid_to_gid_map_ref, width_entries) do
+    font_name = embedded_pdf_font_name(embedded_font)
+    default_width = embedded_cid_default_width(embedded_font)
     width_section = if width_entries == "", do: "", else: " /W [#{width_entries}]"
     subtype = embedded_cid_font_subtype(embedded_font)
 

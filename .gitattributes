@@ -15,3 +15,7 @@
 # single substituted byte breaks test/tincture/pdf_fixture_lock_test.exs.
 *.pdf binary
 *.cub binary
+
+# Fonts for the tests.
+*.otf binary
+*.ttf binary

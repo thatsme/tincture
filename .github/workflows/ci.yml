@@ -486,6 +486,24 @@ jobs:
       - name: Check the field appearances in PDFium and pdf.js
         run: $CHECKS scripts/viewer_check.py tmp/viewer examples/output/form.pdf tmp/viewer/fields.pdf
 
+      # Text in real OpenType and TrueType fonts, against the same characters
+      # drawn from the same font files by FreeType. The self-test changes one
+      # character of each document and requires every change to be seen.
+      - name: Check the drawn glyphs in PDFium and pdf.js
+        run: |
+          mix run scripts/glyph_documents.exs tmp/glyphs
+          $CHECKS scripts/glyph_check.py tmp/glyphs --self-test
+          $CHECKS scripts/glyph_check.py tmp/glyphs
+          rm tmp/glyphs/*-broken.pdf
+
+      - name: Validate the same documents with veraPDF
+        run: |
+          for flavour in 2a 2u ua1; do
+            docker compose -f scripts/compose.yaml run --rm -T verapdf \
+              --flavour "$flavour" --format text tmp/glyphs/*.pdf | tee "tmp/glyphs/$flavour.txt"
+            test "$(grep -c '^PASS ' "tmp/glyphs/$flavour.txt")" -eq "$(ls tmp/glyphs/*.pdf | wc -l)"
+          done
+
       # The text a reader copies, searches or reads aloud, form fields
       # included, must be the text in test/expected_text, in both engines.
       # The self-test breaks a document two ways and requires both caught.

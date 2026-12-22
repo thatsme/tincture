@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**The right glyphs in embedded fonts.** Text in an OpenType (`.otf`) font could
+be drawn as blanks or wrong characters, and so could rare characters in a
+TrueType font. Copied text was right, so searching or copying from a file did
+not show it.
+
+### Upgrading from 0.5.0
+
+- **A variable (CFF2) `.otf` font is now refused** when it is registered. PDF
+  cannot embed one (ISO 32000-1, Table 126). Register a static `.otf` or `.ttf`
+  font of the same family. Files made with such a font looked right in Chrome
+  if their text was plain ASCII; Firefox drew nothing.
+- **Every document with an `.otf` font changes**, so a test that compares its
+  bytes needs a new expected value. All other documents are byte-identical,
+  unless they draw a character above U+FFFF.
+- **A font that cannot be drawn correctly now raises `ArgumentError`**, where a
+  wrong file was written before:
+
+| Raised when | What to do |
+|---|---|
+| an `.otf` has no `CFF ` table | register a static `.otf` or `.ttf` font of the same family |
+| an `.otf`'s CFF table is damaged | use an undamaged copy, or the font's `.ttf` version |
+| an accented glyph is built from parts that are missing or cannot be followed | use a newer version of the font, or its `.ttf` version |
+| an `.otf`'s `FontMatrix` contradicts its units per em | use another version of the font |
+| one font draws more than 2,048 different characters above U+FFFF | register the font under a second name, and draw part of the text with it |
+| an `.otf` forbids subsetting and has too many glyphs to embed whole | use a font with fewer glyphs, such as one for a single region |
+
+The first is raised at registration, the others at export.
+
+### Fixed
+
+| What was wrong | Since | What a reader saw |
+|---|---|---|
+| any character above U+007F in an `.otf` font | 0.1.0 | blanks or wrong characters, in all text of that font |
+| ASCII text in a CID-keyed `.otf` font, such as Noto Sans CJK | 0.1.0 | in Firefox, a box for every character |
+| two characters above U+FFFF that share their first UTF-16 unit, such as U+20BB7 and U+20B9F, in a TrueType font | 0.1.0 | blanks or wrong characters, in all text of that font |
+| any other character above U+FFFF in a TrueType font | 0.1.0 | the character was right, with a box or a gap over the next one |
+| a character with two variation selectors that have different glyphs, in a TrueType font | 0.1.0 | wrong characters, in all text of that font |
+
+- An `.otf` font is embedded as a CID-keyed CFF font. In the documents
+  measured, with a Latin and a Japanese font, the file is 48–69% smaller with
+  the default subset, and 4–40% with `subset: :none`.
+- A CFF real number without a digit before the point, such as `.0375`, was
+  refused, and the font's CFF metadata with it.
+
+**Not fixed yet:** the fonts of form fields. A field in an `.otf` font, or in a
+TrueType font with characters that clash as above, still shows wrong
+characters, and so does page text drawn in the same font.
+
+### Added
+
+- `scripts/glyph_check.py`, run by CI: 24 documents in real `.otf` and `.ttf`
+  fonts, each character compared in PDFium and pdf.js with the same character
+  drawn by FreeType. On 0.5.0, 10 of its 48 checks pass.
+
 ## [0.5.0] — 2026-12-22
 
 **Electronic invoices.** Tincture writes Factur-X files, called ZUGFeRD in

@@ -1132,6 +1132,7 @@ defmodule Tincture.PDF do
         case parse_embedded_font_metadata(format, data) do
           {:ok, metadata} ->
             refuse_unreadable_cmap!(metadata, data, path)
+            refuse_missing_cff!(format, data, path)
 
             warn_embedding_permissions_if_needed(
               metadata,
@@ -1205,6 +1206,31 @@ defmodule Tincture.PDF do
     raise ArgumentError,
           "font file #{inspect(path)} is not a readable OpenType font: " <>
             "its tables could not be parsed."
+  end
+
+  # A /FontFile3 of subtype OpenType must hold a "CFF " or a "glyf" table (ISO
+  # 32000-1, Table 126), so there is no way to embed the outlines of a CFF2
+  # font.
+  defp refuse_missing_cff!(:ttf, _data, _path), do: :ok
+
+  defp refuse_missing_cff!(:otf, data, path) do
+    tables = TTF.table_tags(data)
+
+    cond do
+      "CFF " in tables ->
+        :ok
+
+      "CFF2" in tables ->
+        raise ArgumentError,
+              "font file #{inspect(path)} is a variable (CFF2) font, which PDF cannot embed. " <>
+                "Register a static .otf or .ttf font of the same family instead."
+
+      true ->
+        raise ArgumentError,
+              "font file #{inspect(path)} has no CFF table, so it has no outlines that " <>
+                "an .otf font can be embedded with. Register a static .otf or .ttf font of " <>
+                "the same family instead."
+    end
   end
 
   defp cmap_empty_reason_text(:no_table), do: "it has no cmap table"

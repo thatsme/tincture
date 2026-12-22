@@ -1263,59 +1263,85 @@ defmodule TinctureTest do
     assert decoded(pdf_binary) =~ "/Filter /FlateDecode"
 
     cid_to_gid_map = cid_to_gid_map_data_from_pdf!(pdf_binary)
-    assert cid_to_gid_for_cid!(cid_to_gid_map, 0xD83D) == 1
-    assert cid_to_gid_for_cid!(cid_to_gid_map, 0xDE00) == 0
+    # The first code from D800 on, which no character has.
+    assert decoded(pdf_binary) =~ "<D800> Tj"
+    assert cid_to_gid_for_cid!(cid_to_gid_map, 0xD800) == 1
+    assert byte_size(cid_to_gid_map) == 2 * (0xD800 + 1)
 
     File.rm(path)
   end
 
-  test "register_ttf_font/3 falls back to CIDToGIDMap /Identity when non-BMP surrogate CIDs are ambiguous" do
+  test "register_ttf_font/3 maps characters that share a first UTF-16 unit to a glyph each" do
     path = write_test_ttf_with_cmap_format12_ambiguous_surrogates!()
 
-    pdf_binary =
-      Tincture.new()
-      |> Tincture.register_ttf_font("DemoUnicodeNonBMPCIDToGIDAmbiguous", path)
-      |> Tincture.set_font("DemoUnicodeNonBMPCIDToGIDAmbiguous", 12)
-      |> Tincture.text_at(50, 700, "😀😁")
-      |> Tincture.export()
-
-    assert decoded(pdf_binary) =~ "/Subtype /CIDFontType2"
-    assert decoded(pdf_binary) =~ "/CIDToGIDMap /Identity"
-    # No CIDToGIDMap stream: the map is the name /Identity, not a reference.
-    refute decoded(pdf_binary) =~ ~r|/CIDToGIDMap \d+ 0 R|
-
-    File.rm(path)
-  end
-
-  test "register_ttf_font/3 falls back to base CID widths when non-BMP surrogate widths are ambiguous" do
-    path = write_test_ttf_with_cmap_format12_ambiguous_surrogates!()
-
-    pdf_binary =
-      Tincture.new()
-      |> Tincture.register_ttf_font("DemoUnicodeNonBMPWidthsAmbiguous", path)
-      |> Tincture.set_font("DemoUnicodeNonBMPWidthsAmbiguous", 12)
-      |> Tincture.text_at(50, 700, "😀😁")
-      |> Tincture.export()
-
-    assert decoded(pdf_binary) =~ "/W [55357 [600] 56832 56833 600]"
-
-    File.rm(path)
-  end
-
-  test "register_ttf_font/3 logs warnings when non-BMP surrogate ambiguity triggers Type0 fallbacks" do
-    path = write_test_ttf_with_cmap_format12_ambiguous_surrogates!()
-
-    log =
-      capture_log(fn ->
+    {pdf_binary, log} =
+      with_log(fn ->
         Tincture.new()
-        |> Tincture.register_ttf_font("DemoUnicodeNonBMPAmbiguousWarnings", path)
-        |> Tincture.set_font("DemoUnicodeNonBMPAmbiguousWarnings", 12)
-        |> Tincture.text_at(50, 700, "😀😁")
+        |> Tincture.register_ttf_font("DemoSharedSurrogate", path)
+        |> Tincture.set_font("DemoSharedSurrogate", 12)
+        |> Tincture.text_at(50, 700, "😁😀😁")
         |> Tincture.export()
       end)
 
-    assert log =~ "CIDToGIDMap fallback to /Identity"
-    assert log =~ "width override fallback"
+    # Codes go by character, not by where it stands in the text.
+    assert decoded(pdf_binary) =~ "<D801D800D801> Tj"
+    refute decoded(pdf_binary) =~ "/CIDToGIDMap /Identity"
+
+    cid_to_gid_map = cid_to_gid_map_data_from_pdf!(pdf_binary)
+    glyphs = for code <- [0xD800, 0xD801], do: cid_to_gid_for_cid!(cid_to_gid_map, code)
+    assert Enum.uniq(glyphs) == glyphs
+    assert 0 not in glyphs
+
+    # Each keeps its own character when copied, and nothing is warned about.
+    assert decoded(pdf_binary) =~ "<D800> <D801> <D83DDE00>"
+    assert log == ""
+
+    File.rm(path)
+  end
+
+  test "register_ttf_font/3 gives characters that share a first UTF-16 unit a width each" do
+    path = write_test_ttf_with_cmap_format12_ambiguous_surrogates!()
+
+    pdf_binary =
+      Tincture.new()
+      |> Tincture.register_ttf_font("DemoSharedSurrogateWidths", path)
+      |> Tincture.set_font("DemoSharedSurrogateWidths", 12)
+      |> Tincture.text_at(50, 700, "😀😁")
+      |> Tincture.export()
+
+    assert decoded(pdf_binary) =~ "/W [55296 [700] 55297 [650]]"
+
+    File.rm(path)
+  end
+
+  test "one font draws 2,048 different characters above U+FFFF, and refuses one more" do
+    path = Path.join(System.tmp_dir!(), "tincture_test_#{System.unique_integer([:positive])}.ttf")
+
+    :ok =
+      File.write(
+        path,
+        build_ttf([
+          {"head", <<0::size(18)-unit(8), 1000::16-big, 0::size(34)-unit(8)>>},
+          {"hhea", <<0::32-big, 0::size(30)-unit(8), 2::16-big>>},
+          {"maxp", <<0x0001_0000::32-big, 2::16-big>>},
+          {"hmtx", <<500::16-big, 0::16-big, 700::16-big, 0::16-big>>},
+          {"cmap", cmap_format13([{0x20000, 0x20800, 1}])}
+        ])
+      )
+
+    draw = fn characters ->
+      Tincture.new()
+      |> Tincture.register_ttf_font("DemoManyCharacters", path)
+      |> Tincture.set_font("DemoManyCharacters", 12)
+      |> Tincture.text_at(50, 700, List.to_string(Enum.to_list(characters)))
+      |> Tincture.export()
+    end
+
+    assert decoded(draw.(0x20000..0x207FF)) =~ "DFFF> Tj"
+
+    error = assert_raise ArgumentError, fn -> draw.(0x20000..0x20800) end
+    assert error.message =~ ~s(font "DemoManyCharacters" draws 2049 different characters)
+    assert error.message =~ "Register the font under a second name"
 
     File.rm(path)
   end
@@ -1340,10 +1366,9 @@ defmodule TinctureTest do
 
   test "register_ttf_font/3 splits a non-BMP ToUnicode range where its surrogate's last byte would pass 255" do
     # U+1F4FE-U+1F501 are four consecutive code points, written as the
-    # surrogate pairs D83D DCFE to D83D DD01. As one line, the source would
-    # cross a first-byte boundary (TN 5411 1.4.1) and the destination's last
-    # byte would pass 255 (ISO 32000-1 9.10.3), and Acrobat Reader would
-    # discard the whole map. Split at the block, each line keeps both.
+    # surrogate pairs D83D DCFE to D83D DD01. As one line, the destination's
+    # last byte would pass 255 (ISO 32000-1 9.10.3), and Acrobat Reader would
+    # discard the whole map.
     path = Path.join(System.tmp_dir!(), "tincture_test_#{System.unique_integer([:positive])}.ttf")
 
     font =
@@ -1360,19 +1385,14 @@ defmodule TinctureTest do
 
     :ok = File.write(path, font)
 
-    # The four share the high surrogate D83D, so the CIDToGIDMap falls back
-    # to /Identity and says so; that is not what this test is about.
-    capture_log(fn ->
-      pdf = non_bmp_block_document(path)
-      send(self(), {:pdf, Tincture.export(pdf), Tincture.export(pdf, compress: false)})
-    end)
-
-    assert_received {:pdf, pdf_binary, uncompressed}
+    pdf = non_bmp_block_document(path)
+    pdf_binary = Tincture.export(pdf)
+    uncompressed = Tincture.export(pdf, compress: false)
 
     assert decoded(pdf_binary) =~
-             "<D83DDCFE> <D83DDCFF> <D83DDCFE>\n<D83DDD00> <D83DDD01> <D83DDD00>"
+             "<D800> <D801> <D83DDCFE>\n<D802> <D803> <D83DDD00>"
 
-    refute decoded(pdf_binary) =~ "<D83DDCFE> <D83DDD01>"
+    refute decoded(pdf_binary) =~ "<D800> <D803>"
 
     # The default compresses the map; compress: false must write the same
     # map, byte for byte.
@@ -1440,7 +1460,7 @@ defmodule TinctureTest do
       |> Tincture.text_at(50, 700, "😀")
       |> Tincture.export()
 
-    assert decoded(pdf_binary) =~ "/W [55357 [700] 56832 [0]]"
+    assert decoded(pdf_binary) =~ "/W [55296 [700]]"
 
     File.rm(path)
   end
@@ -1693,10 +1713,9 @@ defmodule TinctureTest do
       |> Tincture.export()
 
     assert decoded(pdf_binary) =~ "/Subtype /CIDFontType0"
-    assert decoded(pdf_binary) =~ "<D83DDE00> Tj"
-    assert decoded(pdf_binary) =~ "<D83DDE00> <D83DDE00>"
-    assert decoded(pdf_binary) =~ "<00000000> <FFFFFFFF>"
-    assert decoded(pdf_binary) =~ "/W [55357 [700] 56832 [0]]"
+    assert decoded(pdf_binary) =~ "<D800> Tj"
+    assert decoded(pdf_binary) =~ "<D800> <D83DDE00>"
+    assert decoded(pdf_binary) =~ "/W [55296 [700]]"
 
     File.rm(path)
   end
@@ -1711,18 +1730,18 @@ defmodule TinctureTest do
       |> Tincture.text_at(50, 700, "Hello OTF")
       |> Tincture.export()
 
-    # The fixture has no CFF table, so subsetting falls back to the whole
-    # font, and a whole font carries no subset tag (ISO 32000-1 9.6.4).
-    assert decoded(pdf_binary) =~ "/BaseFont /DemoOTF"
-    refute decoded(pdf_binary) =~ ~r|/BaseFont /[A-Z]{6}\+DemoOTF|
+    # ISO 32000-1 Table 126: a CFF program belongs to a CIDFontType0 font,
+    # whatever the text, and never to a TrueType one.
+    assert decoded(pdf_binary) =~ ~r|/BaseFont /[A-Z]{6}\+DemoOTF|
     assert decoded(pdf_binary) =~ "/FontFile3 "
-    assert decoded(pdf_binary) =~ "/Subtype /OpenType"
+    assert decoded(pdf_binary) =~ "/Subtype /CIDFontType0C"
+    refute decoded(pdf_binary) =~ "/Subtype /TrueType"
     assert decoded(pdf_binary) =~ "/F1 12 Tf"
 
     File.rm(path)
   end
 
-  test "register_otf_font/4 uses parsed sfnt widths for used-text subset ranges when tables exist" do
+  test "register_otf_font/4 uses parsed sfnt widths when tables exist" do
     path = write_test_otf_with_metrics!()
 
     pdf_binary =
@@ -1732,8 +1751,7 @@ defmodule TinctureTest do
       |> Tincture.text_at(50, 700, "B")
       |> Tincture.export()
 
-    assert decoded(pdf_binary) =~ "/FirstChar 66 /LastChar 66"
-    assert decoded(pdf_binary) =~ "/Widths [700]"
+    assert decoded(pdf_binary) =~ "/W [66 [700]]"
 
     File.rm(path)
   end
@@ -1745,8 +1763,7 @@ defmodule TinctureTest do
     pdf_binary =
       Tincture.new()
       |> Tincture.register_otf_font("DemoOTFCFFSubset", path, subset: :used_text)
-      |> Tincture.set_font("DemoOTFCFFSubset", 12)
-      |> Tincture.text_at(50, 700, "A")
+      |> read_only_field_in("DemoOTFCFFSubset")
       |> Tincture.export()
 
     subset_font_data = font_file_data_from_pdf!(pdf_binary)
@@ -1768,8 +1785,7 @@ defmodule TinctureTest do
     pdf_binary =
       Tincture.new()
       |> Tincture.register_otf_font("DemoOTFCFFSubsetTail", path, subset: :used_text)
-      |> Tincture.set_font("DemoOTFCFFSubsetTail", 12)
-      |> Tincture.text_at(50, 700, "A")
+      |> read_only_field_in("DemoOTFCFFSubsetTail")
       |> Tincture.export()
 
     subset_font_data = font_file_data_from_pdf!(pdf_binary)
@@ -1791,8 +1807,7 @@ defmodule TinctureTest do
     pdf_binary =
       Tincture.new()
       |> Tincture.register_otf_font("DemoOTFCFFSubsetRealTopDict", path, subset: :used_text)
-      |> Tincture.set_font("DemoOTFCFFSubsetRealTopDict", 12)
-      |> Tincture.text_at(50, 700, "A")
+      |> read_only_field_in("DemoOTFCFFSubsetRealTopDict")
       |> Tincture.export()
 
     subset_font_data = font_file_data_from_pdf!(pdf_binary)
@@ -1810,8 +1825,7 @@ defmodule TinctureTest do
     pdf_binary =
       Tincture.new()
       |> Tincture.register_otf_font("DemoOTFCFFSubsetPrivateTail", path, subset: :used_text)
-      |> Tincture.set_font("DemoOTFCFFSubsetPrivateTail", 12)
-      |> Tincture.text_at(50, 700, "A")
+      |> read_only_field_in("DemoOTFCFFSubsetPrivateTail")
       |> Tincture.export()
 
     subset_font_data = font_file_data_from_pdf!(pdf_binary)
@@ -1836,8 +1850,7 @@ defmodule TinctureTest do
       |> Tincture.register_otf_font("DemoOTFCFFSubsetFDArrayPrivateTail", path,
         subset: :used_text
       )
-      |> Tincture.set_font("DemoOTFCFFSubsetFDArrayPrivateTail", 12)
-      |> Tincture.text_at(50, 700, "A")
+      |> read_only_field_in("DemoOTFCFFSubsetFDArrayPrivateTail")
       |> Tincture.export()
 
     subset_font_data = font_file_data_from_pdf!(pdf_binary)
@@ -8030,206 +8043,52 @@ defmodule TinctureTest do
     cff_table_with_weight_sid(391, [weight_name])
   end
 
-  defp cff_table_with_stem_v(stem_v)
-       when is_integer(stem_v) and stem_v > 0 and stem_v <= 65_535 do
-    header = <<1, 0, 4, 1>>
-    name_index = cff_index([<<"A">>])
-    string_index = cff_index([])
-    global_subr_index = cff_index([])
-    private_dict = IO.iodata_to_binary([cff_shortint(stem_v), <<11>>])
-    private_size = byte_size(private_dict)
+  defp cff_table_with_stem_v(stem_v),
+    do: cff_table_with_glyphs([], [], [cff_shortint(stem_v), <<11>>])
 
-    placeholder_top_dict =
+  defp cff_table_with_stem_h(stem_h),
+    do: cff_table_with_glyphs([], [], [cff_shortint(stem_h), <<10>>])
+
+  defp cff_table_with_force_bold, do: cff_table_with_glyphs([], [], [cff_shortint(1), <<14>>])
+
+  defp cff_table_with_full_name(full_name) when is_binary(full_name),
+    do: cff_table_with_glyphs([cff_shortint(391), <<2>>], [full_name])
+
+  defp cff_table_with_font_name(font_name) when is_binary(font_name),
+    do: cff_table_with_glyphs([cff_shortint(391), <<12, 38>>], [font_name])
+
+  defp cff_table_with_family_name_sid(sid, string_index_entries \\ []),
+    do: cff_table_with_glyphs([cff_shortint(sid), <<3>>], string_index_entries)
+
+  defp cff_table_with_weight_sid(sid, string_index_entries \\ []),
+    do: cff_table_with_glyphs([cff_shortint(sid), <<4>>], string_index_entries)
+
+  # A CFF table with four empty glyphs, and the given Top DICT entries,
+  # strings and Private DICT.
+  defp cff_table_with_glyphs(top_entries, strings, private \\ []) do
+    private = IO.iodata_to_binary(private)
+    charstrings = cff_index(List.duplicate(<<14>>, 4))
+
+    build = fn charstrings_at ->
+      top =
+        IO.iodata_to_binary([
+          top_entries,
+          [cff_shortint(charstrings_at), <<17>>],
+          cff_shortint(byte_size(private)),
+          cff_shortint(charstrings_at + byte_size(charstrings)),
+          <<18>>
+        ])
+
       IO.iodata_to_binary([
-        cff_shortint(private_size),
-        cff_shortint(0),
-        <<18>>
+        <<1, 0, 4, 1>>,
+        cff_index([<<"A">>]),
+        cff_index([top]),
+        cff_index(strings),
+        cff_index([])
       ])
+    end
 
-    placeholder_top_dict_index = cff_index([placeholder_top_dict])
-
-    private_offset =
-      byte_size(header) +
-        byte_size(name_index) +
-        byte_size(placeholder_top_dict_index) +
-        byte_size(string_index) +
-        byte_size(global_subr_index)
-
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(private_size),
-        cff_shortint(private_offset),
-        <<18>>
-      ])
-
-    top_dict_index = cff_index([top_dict])
-
-    IO.iodata_to_binary([
-      header,
-      name_index,
-      top_dict_index,
-      string_index,
-      global_subr_index,
-      private_dict
-    ])
-  end
-
-  defp cff_table_with_stem_h(stem_h)
-       when is_integer(stem_h) and stem_h > 0 and stem_h <= 65_535 do
-    header = <<1, 0, 4, 1>>
-    name_index = cff_index([<<"A">>])
-    string_index = cff_index([])
-    global_subr_index = cff_index([])
-    private_dict = IO.iodata_to_binary([cff_shortint(stem_h), <<10>>])
-    private_size = byte_size(private_dict)
-
-    placeholder_top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(private_size),
-        cff_shortint(0),
-        <<18>>
-      ])
-
-    placeholder_top_dict_index = cff_index([placeholder_top_dict])
-
-    private_offset =
-      byte_size(header) +
-        byte_size(name_index) +
-        byte_size(placeholder_top_dict_index) +
-        byte_size(string_index) +
-        byte_size(global_subr_index)
-
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(private_size),
-        cff_shortint(private_offset),
-        <<18>>
-      ])
-
-    top_dict_index = cff_index([top_dict])
-
-    IO.iodata_to_binary([
-      header,
-      name_index,
-      top_dict_index,
-      string_index,
-      global_subr_index,
-      private_dict
-    ])
-  end
-
-  defp cff_table_with_force_bold do
-    header = <<1, 0, 4, 1>>
-    name_index = cff_index([<<"A">>])
-    string_index = cff_index([])
-    global_subr_index = cff_index([])
-    private_dict = IO.iodata_to_binary([cff_shortint(1), <<14>>])
-    private_size = byte_size(private_dict)
-
-    placeholder_top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(private_size),
-        cff_shortint(0),
-        <<18>>
-      ])
-
-    placeholder_top_dict_index = cff_index([placeholder_top_dict])
-
-    private_offset =
-      byte_size(header) +
-        byte_size(name_index) +
-        byte_size(placeholder_top_dict_index) +
-        byte_size(string_index) +
-        byte_size(global_subr_index)
-
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(private_size),
-        cff_shortint(private_offset),
-        <<18>>
-      ])
-
-    top_dict_index = cff_index([top_dict])
-
-    IO.iodata_to_binary([
-      header,
-      name_index,
-      top_dict_index,
-      string_index,
-      global_subr_index,
-      private_dict
-    ])
-  end
-
-  defp cff_table_with_full_name(full_name) when is_binary(full_name) do
-    cff_table_with_full_name_sid(391, [full_name])
-  end
-
-  defp cff_table_with_font_name(font_name) when is_binary(font_name) do
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(391),
-        <<12, 38>>
-      ])
-
-    IO.iodata_to_binary([
-      <<1, 0, 4, 1>>,
-      cff_index([<<"A">>]),
-      cff_index([top_dict]),
-      cff_index([font_name]),
-      <<0::16-big>>
-    ])
-  end
-
-  defp cff_table_with_family_name_sid(sid, string_index_entries \\ [])
-       when is_integer(sid) and sid >= 0 and sid <= 65_535 and is_list(string_index_entries) do
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(sid),
-        <<3>>
-      ])
-
-    IO.iodata_to_binary([
-      <<1, 0, 4, 1>>,
-      cff_index([<<"A">>]),
-      cff_index([top_dict]),
-      cff_index(string_index_entries),
-      <<0::16-big>>
-    ])
-  end
-
-  defp cff_table_with_weight_sid(sid, string_index_entries \\ [])
-       when is_integer(sid) and sid >= 0 and sid <= 65_535 and is_list(string_index_entries) do
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(sid),
-        <<4>>
-      ])
-
-    IO.iodata_to_binary([
-      <<1, 0, 4, 1>>,
-      cff_index([<<"A">>]),
-      cff_index([top_dict]),
-      cff_index(string_index_entries),
-      <<0::16-big>>
-    ])
-  end
-
-  defp cff_table_with_full_name_sid(sid, string_index_entries)
-       when is_integer(sid) and sid >= 0 and sid <= 65_535 and is_list(string_index_entries) do
-    top_dict =
-      IO.iodata_to_binary([
-        cff_shortint(sid),
-        <<2>>
-      ])
-
-    IO.iodata_to_binary([
-      <<1, 0, 4, 1>>,
-      cff_index([<<"A">>]),
-      cff_index([top_dict]),
-      cff_index(string_index_entries),
-      <<0::16-big>>
-    ])
+    build.(byte_size(build.(0))) <> charstrings <> private
   end
 
   defp cff_table_with_charstrings(charstrings, trailing_bytes \\ <<>>, top_dict_prefix \\ <<>>)
@@ -8528,6 +8387,10 @@ defmodule TinctureTest do
   # The first embedded font program (the first stream carrying /Length1),
   # decoded and located by its /Length. /Length1 is the program's decoded
   # size (ISO 32000-1 Table 127), so it must equal the decoded data's.
+  # A form field's font is subset by other code than the page's.
+  defp read_only_field_in(pdf, font),
+    do: Tincture.text_field(pdf, 50, 700, 100, 20, "f", font: font, value: "A", read_only: true)
+
   defp font_file_data_from_pdf!(pdf_binary) when is_binary(pdf_binary) do
     %{objects: objects} = PDFObjects.read(pdf_binary)
 
@@ -9075,6 +8938,11 @@ defmodule TinctureTest do
   end
 
   defp build_otf(tables) do
+    tables =
+      if List.keymember?(tables, "CFF ", 0),
+        do: tables,
+        else: tables ++ [{"CFF ", cff_table_with_glyphs([], [])}]
+
     build_sfnt(<<"OTTO">>, tables)
   end
 

@@ -13,7 +13,7 @@ defmodule Tincture.PDF.FontEmbedTest do
   """
   use ExUnit.Case, async: true
 
-  import Tincture.Test.PDFObjects, only: [decoded: 1]
+  import Tincture.Test.PDFObjects, only: [decoded: 1, stream!: 2]
 
   import ExUnit.CaptureLog
 
@@ -407,7 +407,11 @@ defmodule Tincture.PDF.FontEmbedTest do
       # Three glyphs of differing size, so removing one measurably shrinks the
       # CharStrings INDEX. 14 is the CFF `endchar` operator.
       charstrings =
-        Keyword.get(opts, :charstrings, [<<14>>, <<1, 2, 3, 14>>, <<1, 2, 3, 4, 5, 14>>])
+        Keyword.get(opts, :charstrings, [
+          <<14>>,
+          <<139, 139, 21, 14>>,
+          <<139, 139, 21, 149, 6, 14>>
+        ])
 
       tables = [
         {"CFF ", cff_table(charstrings)},
@@ -458,17 +462,15 @@ defmodule Tincture.PDF.FontEmbedTest do
     end
 
     defp embedded_size(pdf) do
-      case Regex.run(~r/\/Length1\s+(\d+)/, pdf) do
-        [_, size] -> String.to_integer(size)
-        _ -> nil
-      end
+      [_, id] = Regex.run(~r|/FontFile3 (\d+) 0 R|, pdf)
+      byte_size(stream!(pdf, String.to_integer(id)))
     end
 
     test "embeds CFF outlines as FontFile3, not FontFile2" do
       pdf = render_otf(otf())
 
       assert decoded(pdf) =~ "/FontFile3"
-      assert decoded(pdf) =~ "/Subtype /OpenType"
+      assert decoded(pdf) =~ "/Subtype /CIDFontType0C"
       refute decoded(pdf) =~ "/FontFile2"
     end
 
@@ -478,19 +480,11 @@ defmodule Tincture.PDF.FontEmbedTest do
 
     test "a subsetted CFF is smaller than the original" do
       # Drawing one glyph out of three must drop the other two charstrings.
-      # If the offset patching were wrong the subsetter falls back to the full
-      # table, so a size that has not moved means the rewrite did not happen.
       full = render_otf(otf(), register: [subset: :none])
-      subset = render_otf(otf())
-
-      # Assert both were found first: in Elixir's term order any number sorts
-      # below any atom, so a nil on the right-hand side would make the
-      # comparison pass vacuously.
-      assert is_integer(embedded_size(full)) and is_integer(embedded_size(subset))
-      assert embedded_size(subset) < embedded_size(full)
+      assert embedded_size(render_otf(otf())) < embedded_size(full)
     end
 
-    test "subset: :none embeds the CFF table verbatim" do
+    test "subset: :none keeps every glyph, under the font's own name" do
       pdf = render_otf(otf(), register: [subset: :none])
 
       assert decoded(pdf) =~ "/BaseFont /Probe"
@@ -505,9 +499,10 @@ defmodule Tincture.PDF.FontEmbedTest do
       assert String.ends_with?(String.trim_trailing(pdf), "%%EOF")
     end
 
-    test "a CFF with a single charstring subsets without error" do
-      pdf = render_otf(otf(charstrings: [<<14>>]))
-      assert decoded(pdf) =~ "/FontFile3"
+    test "a CFF without the glyph the character map names is refused" do
+      assert_raise ArgumentError, ~r/font "Probe" cannot be embedded: the CFF table/, fn ->
+        render_otf(otf(charstrings: [<<14>>]))
+      end
     end
 
     test "charstrings of equal size subset correctly" do
@@ -522,10 +517,6 @@ defmodule Tincture.PDF.FontEmbedTest do
       # stores those offsets as 5-byte longints rather than the 1- or 2-byte
       # forms. Verified out of band: charstrings@2045, private@2067, both
       # longint-encoded.
-      #
-      # This asserts the document survives that shape. It does NOT reach the
-      # in-place offset-patching encoder - that path stays uncovered, and
-      # naming this test after it would be a lie.
       pdf = render_otf(otf(offset_padding: 2000))
 
       assert decoded(pdf) =~ "/FontFile3"
@@ -537,17 +528,17 @@ defmodule Tincture.PDF.FontEmbedTest do
       full = render_otf(otf(offset_padding: 2000), register: [subset: :none])
       subset = render_otf(otf(offset_padding: 2000))
 
-      assert is_integer(embedded_size(full)) and is_integer(embedded_size(subset))
       assert embedded_size(subset) < embedded_size(full)
     end
 
-    test "a malformed CFF table falls back rather than producing a broken PDF" do
+    test "a malformed CFF table is refused, not embedded" do
       broken =
         otf()
         |> :binary.replace(<<1::8, 0::8, 4::8, 2::8>>, <<1::8, 0::8, 40::8, 2::8>>)
 
-      pdf = render_otf(broken)
-      assert String.starts_with?(pdf, "%PDF-1.4")
+      assert_raise ArgumentError, ~r/font "Probe" cannot be embedded: the CFF table/, fn ->
+        render_otf(broken)
+      end
     end
   end
 end

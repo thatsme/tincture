@@ -247,13 +247,32 @@ defmodule Tincture.Font.CFF do
   defp finalize_real_number(acc, rest, consumed_bytes)
        when is_list(acc) and is_binary(rest) and is_integer(consumed_bytes) and
               consumed_bytes > 0 do
-    number = acc |> Enum.reverse() |> IO.iodata_to_binary()
+    number = acc |> Enum.reverse() |> IO.iodata_to_binary() |> complete_real()
 
     case Float.parse(number) do
       {value, ""} -> {:ok, value, rest, consumed_bytes}
       _ -> :error
     end
   end
+
+  # CFF writes .0375, 5. and 1E-3; Float.parse/1 wants digits on both sides of
+  # a point, and a point before an exponent.
+  defp complete_real(number) do
+    case Regex.run(~r/\A(-?)(\d*)(?:\.(\d*))?(E-?\d+)?\z/, number) do
+      [_, sign, whole | rest] when whole != "" or rest != [] ->
+        fraction = Enum.at(rest, 0, "")
+
+        if whole == "" and fraction == "",
+          do: number,
+          else: "#{sign}#{pad_zero(whole)}.#{pad_zero(fraction)}#{Enum.at(rest, 1, "")}"
+
+      _ ->
+        number
+    end
+  end
+
+  defp pad_zero(""), do: "0"
+  defp pad_zero(digits), do: digits
 
   @doc """
   Convert a raw 16.16 fixed-point integer to a number.

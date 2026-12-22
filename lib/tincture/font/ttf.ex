@@ -173,6 +173,14 @@ defmodule Tincture.Font.TTF do
     Cmap.empty_reason(data, table_records)
   end
 
+  # The tags of the tables a font that `parse_basic_tables/1` read has.
+  @doc false
+  @spec table_tags(binary()) :: [String.t()]
+  def table_tags(data) when is_binary(data) do
+    {:ok, table_records} = parse_table_records(data)
+    Map.keys(table_records)
+  end
+
   defp parse_basic_tables_body(data) do
     with {:ok, table_records} <- parse_table_records(data),
          {:ok, head_table} <- fetch_table(data, table_records, "head"),
