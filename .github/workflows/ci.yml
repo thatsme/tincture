@@ -490,12 +490,22 @@ jobs:
           $CHECKS scripts/attachment_check.py --self-test
           $CHECKS scripts/attachment_check.py
 
-      # The electronic invoice as a whole: the metadata against the attached
-      # XML, and the XML against EN 16931's rules.
-      - name: Validate the electronic invoice with Mustang
+      # An electronic invoice as a whole, in every profile: the metadata, and
+      # the XML against its profile's rules. The second script finds what
+      # Mustang and veraPDF accept and should not, in the files the first one
+      # built.
+      - name: Validate the electronic invoices with Mustang
         run: |
           mix run scripts/facturx_check.exs --self-test
           mix run scripts/facturx_check.exs
+          $CHECKS scripts/invoice_check.py --self-test
+          $CHECKS scripts/invoice_check.py
+
+      # Every example, not only those that claim a standard.
+      - name: Check the syntax of every example with qpdf
+        run: |
+          $CHECKS scripts/syntax_check.py --self-test
+          $CHECKS scripts/syntax_check.py
 
       # Accessibility defects PAC has found and veraPDF passes. The self-test
       # requires each rule to fail when it should, and the calibration holds

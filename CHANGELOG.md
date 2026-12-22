@@ -42,6 +42,11 @@ byte as before.
     agrees with the page.
 - **`facturx.exs`**, an accessible electronic invoice at PDF/A-3a and PDF/UA-1.
   CI validates it with veraPDF and with Mustang 2.27.0.
+- **An invoice in every profile, validated in CI.** Mustang checks MINIMUM to
+  EXTENDED and XRechnung 3.0, with warnings as failures. A further check finds
+  what Mustang and veraPDF both accept: metadata that names another profile,
+  the wrong relationship, and a page that disagrees with the XML.
+- **qpdf reads every example PDF in CI**, those that claim no standard too.
 - **`attached_files.exs`**, the first example at PDF/A-3. CI validates it at 3b
   and 3u, and reads the attached files back with pikepdf and PDFium.
 - **Two documents:** a guide to electronic invoices, whose code the tests run,

@@ -116,6 +116,8 @@ committed ones, and CI checks it with:
 | veraPDF, `3a`, `3b`, `3u` and `ua1` | the container conforms |
 | [Mustang](https://www.mustangproject.org/commandline/), Apache-2.0, command line | the hybrid as a whole: PDF/A-3, XMP, and the XML against EN 16931 |
 | pikepdf and PDFium, reading the attachments of `attached_files.pdf` back | the embedded bytes equal the input, through each connection in the table above |
+| Mustang, on an invoice in every other profile, from `test/fixtures/invoices/` | each profile's rules have run |
+| `scripts/invoice_check.py` | what Mustang and veraPDF accept wrongly: BR-HYBRID-11, -15 and -17 |
 | broken copies: no `/AF`, wrong file name, wrong level in the XMP | each check can fail |
 
 Mustang 2.27.0 supports ZUGFeRD 2.6, and accepts the official samples tried,
@@ -186,7 +188,7 @@ list:
 | BR-HYBRID-02 | the file is PDF/A-3 | `export/2` refuses otherwise; veraPDF |
 | BR-HYBRID-03 to -10 | extension schema, namespace, and the four `fx` properties | written by the library; tests, Mustang |
 | BR-HYBRID-11 to -14 | relationship, embedding, and the file name matching the metadata | written by the library; tests, Mustang |
-| BR-HYBRID-15 | the level matches the XML's profile | read from the XML |
+| BR-HYBRID-15 | the level matches the XML's profile | read from the XML; `invoice_check.py`, since Mustang accepts a mismatch |
 | BR-HYBRID-16 | exactly one invoice | a second call raises |
 | BR-HYBRID-17, -18 | the PDF and the XML say the same | **the caller**; documented |
 | BR-HYBRID-19 | supporting files use a permitted format, with the right MIME type | **the caller**; documented |

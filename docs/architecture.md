@@ -88,15 +88,22 @@ no code with it, in CI on every push:
 | Tool | Checks |
 |---|---|
 | veraPDF | PDF/A and PDF/UA, on every example that claims them |
-| Mustang | the Factur-X example: the PDF, its metadata and the XML |
+| Mustang | an electronic invoice in every profile: the PDF, its metadata, and the XML against its business rules |
 | PDFium and pdf.js | that form fields draw, and that text can be extracted, as in Chrome, Edge and Firefox |
-| pikepdf | that attached files read back as they went in |
+| pikepdf and qpdf | that every example is sound PDF, and that attached files read back as they went in |
 | OpenSSL | the signatures, and that a tampered copy fails |
 
 The PDF tools run in containers with pinned versions, set in
 [`scripts/compose.yaml`](https://github.com/thatsme/tincture/blob/main/scripts/compose.yaml),
 so a local run is the same as CI's. CI also builds the Hex package and uses it
 from a new project.
+
+No single tool is enough. veraPDF judges the PDF and does not read the invoice
+in it; Mustang reads the invoice, and accepts metadata that names the wrong
+profile. So each tool is also given files it has to reject, and what they all
+accept wrongly gets a check in this repository: `ua_check.py` for
+accessibility, `invoice_check.py` for invoices. The README has the
+[results for invoices](../README.md#electronic-invoices-checked-with-mustang).
 
 A validator only judges what a file contains. The
 [README](../README.md#what-the-validated-documents-actually-exercise) lists

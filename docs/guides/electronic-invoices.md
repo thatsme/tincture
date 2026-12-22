@@ -142,13 +142,43 @@ from the command line, so they fit in an application's own CI:
   java -jar Mustang-CLI-2.27.0.jar --action validate --source invoice.pdf
   ```
 
-  Read the report as well as the exit status: version 2.27.0 exits with 0 when
-  only the PDF part is invalid.
+Use both. veraPDF does not read the invoice: it accepts one whose total does
+not add up.
 
-Tincture's CI runs both on `examples/output/facturx.pdf` on every commit, and
-requires Mustang to reject seven damaged copies of it. That result is about
-that file. Whether an invoice is correct, and legally valid, depends on the
-XML it is given.
+### Reading Mustang's report
+
+The report has three verdicts, `<summary status="valid"/>`: for the PDF, for
+the XML, and for the whole file. **Require all three.** In version 2.27.0 the
+last one, and the exit status, follow the XML alone, so a file with wrong
+metadata still exits with 0.
+
+An error names the rule that was broken, from EN 16931 or the profile:
+
+| Rule | Meaning |
+|---|---|
+| `BR-02` | the invoice has no number |
+| `BR-CO-15` | the total is not the net amount plus VAT |
+| `BR-S-09` | a VAT amount is not its base times its rate |
+| `BR-CO-09` | a VAT number does not start with its country code |
+| `BR-CL-14` | a country code does not exist |
+
+Notices are not faults. For an EN 16931 invoice from a German seller, they say
+what it would need to be an XRechnung: a buyer reference (`BR-DE-15`), a seller
+contact (`BR-DE-2`), an electronic address for each party
+(`PEPPOL-EN16931-R010`, `-R020`), the business process (`-R001`), and
+XRechnung's own identifier (`BR-DE-21`).
+
+### What neither tool notices
+
+- **The page and the XML disagree.** Both accept a page that shows another
+  total. Make both from the same data, and test that the amounts in the XML
+  appear in the text of the page.
+- **An invalid IBAN**, or a due date before the invoice date. Check them where
+  the invoice data is entered.
+
+Tincture's CI runs both tools on an invoice in every profile, on every commit.
+Those are results about those files: whether an invoice is correct, and legally
+valid, depends on the XML it is given.
 
 ## When it raises
 

@@ -42,8 +42,8 @@ pdf
   name another.
 - **Accessible and archival at once.** The example invoice is PDF/A-3a and
   PDF/UA-1.
-- **Checked by an invoice validator**, Mustang, in CI on every commit, as well
-  as by veraPDF.
+- **Checked by an invoice validator**, [Mustang](#electronic-invoices-checked-with-mustang),
+  in every profile on every commit, as well as by veraPDF.
 - **Supporting documents**, such as a timesheet, go in with `attach_file/4`.
 
 Producing and validating the XML is the application's part.
@@ -90,12 +90,40 @@ are as measured at 0.5.0:
 
 `attached_files.pdf` and `facturx.pdf` were added after 0.5.0.
 
-`facturx.pdf` is an electronic invoice in the Factur-X (ZUGFeRD) format.
+### Electronic invoices, checked with Mustang
+
+A valid PDF is not yet a valid invoice: veraPDF does not read the XML inside.
 [Mustang](https://www.mustangproject.org) 2.27.0, an open-source validator for
-it, accepts it in CI on every commit: the PDF, the metadata, and the invoice
-XML against the EN 16931 rules. The same job requires Mustang to reject seven
-damaged copies. This is a result about that file: whether an invoice is
-correct, and legally valid, depends on the XML it is given.
+Factur-X and ZUGFeRD, does. On every commit it checks `facturx.pdf`, and an
+invoice in each of the other profiles, MINIMUM, BASIC WL, BASIC, EXTENDED and
+XRechnung: the PDF, the metadata, and the XML against the schema and business
+rules of its profile, sums included. A warning fails the build.
+
+CI also damages the example, one fault at a time, and requires these results:
+
+| Fault | veraPDF | Mustang | Own check |
+|---|---|---|---|
+| a total that does not add up | accepts | **rejects** | |
+| no invoice number | accepts | **rejects** | |
+| a profile name that does not exist in the metadata | accepts | **rejects** | |
+| another file name in the metadata | accepts | **rejects** | |
+| no version in the metadata | accepts | **rejects** | |
+| the XML attached under another name | accepts | **rejects** | |
+| the XML not associated with the document | **rejects** | **rejects** | |
+| the metadata names another profile than the XML | accepts | accepts | **rejects** |
+| the wrong relationship for the profile | accepts | accepts | **rejects** |
+| the page shows another total than the XML | accepts | accepts | **rejects** |
+
+The last three are why there is a check of our own,
+[`scripts/invoice_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/invoice_check.py).
+Two of them `attach_facturx/3` prevents: it reads the profile from the XML and
+takes the relationship from it. The third is up to the application, since
+Tincture cannot see whether the page and the XML agree.
+
+These are results about these files. Whether an invoice is correct, and
+legally valid, depends on the XML it is given.
+
+### Accessibility, audited with PAC
 
 [PAC](https://pac.pdf-accessibility.org) 2026.1, a second and independent
 PDF/UA checker, was run as a manual audit on 2026-11-10 on each PDF/UA
@@ -124,6 +152,8 @@ form documents, at `8bc00fb` and `56bae06`.
 PAC is a Windows desktop application with no command line, so it is an audit
 at a point in time rather than a gate. What it found and what remains is in
 [ROADMAP.md](ROADMAP.md#1-accessibility--tagged-pdf-pdfua).
+
+### Signatures and reports
 
 **PKCS#7 detached signatures**: the test suite verifies SHA-256, SHA-384 and
 SHA-512 signatures with an independent verifier that shares no code with the

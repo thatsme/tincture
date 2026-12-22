@@ -517,7 +517,7 @@ The companies and their VAT numbers are invented.
 **Validated.** Passes veraPDF 1.30.2 in CI on every commit, at PDF/A-3b, 3u and
 3a and at PDF/UA-1: PDF/A-3a, 155 of 155 rules, 4389 of 4389 checks; PDF/UA-1, 106 of 106
 rules, 2725 of 2725 checks on the invoice. Mustang 2.27.0 accepts the whole file in CI, XML
-included, and rejects seven damaged copies of it. PAC has not been run on it.
+included, with no warning, and rejects seven damaged copies of it. PAC has not been run on it.
 
     verapdf --flavour 3a  examples/output/facturx.pdf
     verapdf --flavour ua1 examples/output/facturx.pdf

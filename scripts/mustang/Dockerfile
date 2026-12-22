@@ -15,4 +15,4 @@ RUN adduser -D mustang && mkdir /work && chown mustang /work
 USER mustang
 WORKDIR /work
 
-ENTRYPOINT ["java", "-Xmx1G", "-jar", "/mustang.jar", "--no-notices", "--action", "validate", "--source"]
+ENTRYPOINT ["java", "-Xmx1G", "-jar", "/mustang.jar", "--action", "validate", "--fail-on-warnings", "--source"]
