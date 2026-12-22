@@ -70,23 +70,47 @@ Against PAC:
 | 5 | A `Note` contains a `Lbl` | advisory | all runs |
 | 6 | A `Note` is referenced from the text | advisory | all runs |
 | 7 | Marked content opens and closes within one content stream | error | built fault |
-| 8 | Heading levels do not skip going down | error | built fault |
-| 9 | Every data cell has a header: `/Scope` on a `TH` in its row or column, or `/Headers` that resolve | error | built fault |
-| 10 | Text contrasts with what is behind it, by WCAG 2's 4.5:1 and 3:1 | to be measured | built fault |
+| 8 | Text contrasts with what is behind it, by WCAG 2's 4.5:1 and 3:1 | to be measured | built fault |
 
-No PAC run in the project's history has failed rules 7 to 10. A broken copy of
+No PAC run in the project's history has failed rules 7 and 8. A broken copy of
 an example, made by the check's self-test, has to prove each one, and there is
 no PAC verdict to compare it with.
 
-Rule 10 is not settled. It needs each piece of text's colour and the pixels
+Rule 8 is not settled. It needs each piece of text's colour and the pixels
 behind it, over gradients and images too. It is built last, and only if it
 gives no false finding on the examples.
 
-Heading order and table header association are also named in the
-[roadmap](../../ROADMAP.md#1-accessibility--tagged-pdf-pdfua) as candidates
-for `Tincture.pdf_ua_violations/1`. This check does not replace that: it reads
-finished files and protects the examples, while a violation protects a
-caller's document. A rule that proves itself here is a candidate there.
+A rule that proves itself here is a candidate for
+`Tincture.pdf_ua_violations/1`, which protects a caller's document where this
+check protects the examples.
+
+## What existing tools cover
+
+Measured on 2026-12-22 with veraPDF 1.30.2, on the files of the three PAC runs
+and on copies of `compliant.pdf` broken on purpose:
+
+| | `--flavour ua1` | WCAG 2.2 Complete profile |
+|---|---|---|
+| The files PAC failed in runs 1 and 2 | all pass, 106 of 106 rules | pass, 152 of 152 rules |
+| `H2` changed to `H4`, a skipped level | **fails**, 7.4.2-1 | passes |
+| `/Scope` removed from every `TH` | **fails**, 7.5-1 | passes |
+| The last `EMC` removed | **fails**, 7.1-3 | not run |
+| An extra `EMC` added | passes, with a logged warning | not run |
+| All text recoloured to 93% grey on the page's own background | passes | passes |
+
+- **Heading order and table headers need no rule here.** The PDF/UA-1 profile
+  that already runs in CI covers both.
+- **Rule 7 stays** for the extra `EMC`, which only a log line mentions.
+- **veraPDF's WCAG 2.2 profiles** are in its profile repository, which calls
+  them experimental. Loaded with `--profile`, they found nothing PAC found,
+  and did not notice the grey text.
+- **[pdfa11y](https://github.com/speedata/pdfa11y)** (MIT, command line) was
+  read about, not run. Its documentation lists no check for painting without
+  a path, `/BBox`, `/Placement` or contrast. It does list outlines on
+  multi-page documents, and `Note` references.
+
+So no open-source tool found covers rules 1 to 3, which are most of what PAC
+caught.
 
 ## Shape
 
@@ -135,8 +159,7 @@ audit, and the documentation keeps citing each audit by the commit it ran on.
 ## Stages
 
 1. Rules 1 to 7, `--calibrate`, `--self-test`, and the CI step.
-2. Rules 8 and 9.
-3. Rule 10: measure it on the examples first, then decide.
+2. Rule 8: measure it on the examples first, then decide.
 
 The footnote in `compliant.pdf` is a separate change: giving `Note` a `Lbl`
 and a reference would clear both advisories, and needs a look at what the
