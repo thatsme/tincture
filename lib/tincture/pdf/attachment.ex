@@ -28,7 +28,7 @@ defmodule Tincture.PDF.Attachment do
 
   @spec new(term(), term(), keyword(), String.t()) :: PDF.attachment()
   def new(name, data, opts, caller) do
-    refuse_unknown_options!(opts, caller)
+    refuse_unknown_options!(opts, @options, caller)
 
     %{
       name: name!(name, caller),
@@ -121,13 +121,14 @@ defmodule Tincture.PDF.Attachment do
     end
   end
 
-  defp refuse_unknown_options!(opts, caller) do
-    case Tincture.Options.unknown(opts, @options) do
+  @spec refuse_unknown_options!(keyword(), [atom()], String.t()) :: :ok
+  def refuse_unknown_options!(opts, known, caller) do
+    case Tincture.Options.unknown(opts, known) do
       [] ->
         :ok
 
       unknown ->
-        raise ArgumentError, Tincture.Options.message(caller, [{"option", unknown, @options}])
+        raise ArgumentError, Tincture.Options.message(caller, [{"option", unknown, known}])
     end
   end
 

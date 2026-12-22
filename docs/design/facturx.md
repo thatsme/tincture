@@ -1,8 +1,8 @@
 # Electronic invoices: file attachments and Factur-X
 
-Status: **approved**. Layer 1 is implemented; layer 2 is not. The values it
-gives were read from the Factur-X 1.10 specification and checked against the
-sample invoices published with it.
+Status: **implemented**, for the release after 0.5.0. The values it gives were
+read from the Factur-X 1.10 specification and checked against the sample
+invoices published with it.
 
 ## The case
 
@@ -114,16 +114,18 @@ committed ones, and CI checks it with:
 | Check | What it shows |
 |---|---|
 | veraPDF, `3a`, `3b`, `3u` and `ua1` | the container conforms |
-| [Mustang](https://www.mustangproject.org/commandline/), Apache-2.0, command line | the hybrid as a whole: PDF/A-3, XMP, and the XML against EN 16931. It exits non-zero on an invalid file |
+| [Mustang](https://www.mustangproject.org/commandline/), Apache-2.0, command line | the hybrid as a whole: PDF/A-3, XMP, and the XML against EN 16931 |
 | pikepdf, reading the attachment back | the embedded bytes equal the input, through each connection in the table above |
 | broken copies: no `/AF`, wrong file name, wrong level in the XMP | each check can fail |
 
-Mustang's page names ZUGFeRD 2.4 as its newest supported version. Whether it
-accepts 2.6 has to be tried before it becomes a gate.
+Mustang 2.27.0 supports ZUGFeRD 2.6, and accepts the official samples tried,
+eight across all six profiles. Its exit status cannot be trusted alone: a file
+whose metadata is wrong is reported with an error and an invalid PDF, and still
+exits 0. `scripts/facturx_check.py` requires each of its verdicts to be valid.
+It runs in a container, `scripts/mustang/Dockerfile`.
 
 The example's XML is written for the project. The specification is under
-Apache 2.0, but the package says nothing about the licence of its samples, so
-none is copied.
+Apache 2.0, but the samples carry a licence of their own, so none is copied.
 
 A pass is evidence about the example. The documentation may say that Tincture
 writes Factur-X files these tools accept, not that a caller's invoice is
@@ -162,7 +164,7 @@ defined in the AFNOR standard XP Z12-012. The Factur-X specification names it
 but gives no guideline identifier for it, and no sample uses it. Mustang has
 `urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr`. It
 has to be confirmed from XP Z12-012 or from the French administration, with
-the `fx:ConformanceLevel` that goes with it, before stage 3 ends. Until then
+the `fx:ConformanceLevel` that goes with it, before it is supported. Until then
 such an XML raises as unknown.
 
 ## The specification's own rules
@@ -186,8 +188,9 @@ list:
 2. ~~`attach_file/4`, with its tests and an example at PDF/A-3.~~ Done:
    `examples/attached_files.exs`, at 3b and 3u. It is not tagged; the invoice
    example will be the one at 3a and PDF/UA-1.
-3. `attach_facturx/2`, the invoice example, and Mustang in CI.
-4. Documentation, and the README's claims, from the CI results.
+3. ~~`attach_facturx/3`, the invoice example, and Mustang in CI.~~ Done:
+   `examples/facturx.exs`.
+4. ~~Documentation, and the README's claims, from the CI results.~~ Done.
 
 This targets the release after 0.5.0. It is new API, so it does not hold up
 0.5.0, and 0.5.0's stream compression has to be in place first.

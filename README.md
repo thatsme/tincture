@@ -41,6 +41,7 @@ are as measured at 0.5.0:
 | | `archival_form.pdf` | 106 of 106 rules, 1401 of 1401 checks |
 | | `tagged_form.pdf` | 106 of 106 rules, 1411 of 1411 checks |
 | | `signed_archival.pdf` | 106 of 106 rules, 946 of 946 checks |
+| | `facturx.pdf` | 106 of 106 rules, 2725 of 2725 checks |
 | | `linked/Main-report.pdf` | 106 of 106 rules, 830 of 830 checks |
 | | `linked/Attached documents/Appendix-A.pdf` | 106 of 106 rules, 3761 of 3761 checks |
 | **PDF/A-2b** (archival, ISO 19005-2) | `archival.pdf` | 144 of 144 rules, 3488 of 3488 checks |
@@ -52,10 +53,24 @@ are as measured at 0.5.0:
 | **PDF/A-2a** (accessible archival) | `archival.pdf` | 153 of 153 rules, 4514 of 4514 checks |
 | | `archival_form.pdf` | 153 of 153 rules, 7475 of 7475 checks |
 | | `signed_archival.pdf` | 153 of 153 rules, 2021 of 2021 checks |
+| **PDF/A-3b** (archival with attachments, ISO 19005-3) | `attached_files.pdf` | 146 of 146 rules, 1175 of 1175 checks |
+| | `facturx.pdf` | 146 of 146 rules, 3300 of 3300 checks |
+| **PDF/A-3u** | `attached_files.pdf` | 148 of 148 rules, 1305 of 1305 checks |
+| | `facturx.pdf` | 148 of 148 rules, 4024 of 4024 checks |
+| **PDF/A-3a** | `facturx.pdf` | 155 of 155 rules, 4389 of 4389 checks |
+
+`attached_files.pdf` and `facturx.pdf` were added after 0.5.0.
+
+`facturx.pdf` is an electronic invoice in the Factur-X (ZUGFeRD) format.
+[Mustang](https://www.mustangproject.org) 2.27.0, an open-source validator for
+it, accepts it in CI on every commit: the PDF, the metadata, and the invoice
+XML against the EN 16931 rules. The same job requires Mustang to reject seven
+damaged copies. This is a result about that file: whether an invoice is
+correct, and legally valid, depends on the XML it is given.
 
 [PAC](https://pac.pdf-accessibility.org) 2026.1, a second and independent
 PDF/UA checker, was run as a manual audit on 2026-11-10 on each PDF/UA
-document above, as committed at `7688995`, with its streams compressed.
+document above but `facturx.pdf`, which is newer, as committed at `7688995`, with its streams compressed.
 **Seven passed; `compliant.pdf` passed with two advisory Quality warnings**
 on its footnote: the `Note` is not referenced by a `Link`, and contains no
 `Lbl`. Both are best practice for footnotes rather than PDF/UA-1
@@ -230,7 +245,9 @@ objects of its own: PDF/A describes the file Tincture writes, not the file
 after someone has filled it in (`set_pdf_a/2`).
 
 **Standards** — tagged PDF for accessibility, PDF/A archival output with a
-built-in sRGB output intent, and detached PKCS#7 digital signatures.
+built-in sRGB output intent, detached PKCS#7 digital signatures, file
+attachments, and Factur-X (ZUGFeRD) electronic invoices from XML the caller
+supplies.
 
 **Operations** — telemetry spans per document, per page and per embedded font,
 with `:telemetry` as an *optional* dependency so the zero-dependency position
@@ -260,6 +277,7 @@ mix examples
 | [`remote_links.exs`](https://github.com/thatsme/tincture/blob/main/examples/remote_links.exs) | A tagged report linking into an appendix in a separate file |
 | [`stamp.exs`](https://github.com/thatsme/tincture/blob/main/examples/stamp.exs) | An approval stamp drawn once as a form XObject and placed four times |
 | [`attached_files.exs`](https://github.com/thatsme/tincture/blob/main/examples/attached_files.exs) | A PDF/A-3 price list with its data attached as a CSV file |
+| [`facturx.exs`](https://github.com/thatsme/tincture/blob/main/examples/facturx.exs) | A Factur-X (ZUGFeRD) electronic invoice, tagged, at PDF/A-3a |
 | [`telemetry.exs`](https://github.com/thatsme/tincture/blob/main/examples/telemetry.exs) | The telemetry spans, printed as a document is built |
 
 ## What it does not do

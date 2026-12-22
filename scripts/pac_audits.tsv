@@ -6,6 +6,8 @@
 #   date     the day of the audit
 #   version  the PAC version that ran it
 #
+# A document PAC has not run on yet has "-" in the last three.
+#
 # A line changes only when PAC has run on the file and its result has been
 # recorded in the README, ROADMAP and examples/README.md.
 examples/output/compliant.pdf	7688995	2026-11-10	2026.1
@@ -16,3 +18,4 @@ examples/output/tagged_form.pdf	7688995	2026-11-10	2026.1
 examples/output/signed_archival.pdf	7688995	2026-11-10	2026.1
 examples/output/linked/Main-report.pdf	7688995	2026-11-10	2026.1
 examples/output/linked/Attached documents/Appendix-A.pdf	7688995	2026-11-10	2026.1
+examples/output/facturx.pdf	-	-	-

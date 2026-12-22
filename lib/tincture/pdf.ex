@@ -8,6 +8,7 @@ defmodule Tincture.PDF do
   alias Tincture.Font.TTF
   alias Tincture.PDF.Accessibility
   alias Tincture.PDF.Attachment
+  alias Tincture.PDF.Facturx
   alias Tincture.PDF.FigureBounds
   alias Tincture.PDF.Object
   alias Tincture.PDF.Ops
@@ -221,12 +222,13 @@ defmodule Tincture.PDF do
           | form_xobject_op()
 
   @type attachment :: %{
-          name: String.t(),
-          data: binary(),
-          mime_type: String.t(),
-          relationship: :source | :data | :alternative | :supplement | :unspecified,
-          description: String.t() | nil,
-          modified: DateTime.t() | nil
+          required(:name) => String.t(),
+          required(:data) => binary(),
+          required(:mime_type) => String.t(),
+          required(:relationship) => :source | :data | :alternative | :supplement | :unspecified,
+          required(:description) => String.t() | nil,
+          required(:modified) => DateTime.t() | nil,
+          optional(:facturx) => %{conformance_level: String.t(), version: String.t()}
         }
 
   @type t :: %__MODULE__{
@@ -807,14 +809,25 @@ defmodule Tincture.PDF do
   @spec attach_file(t(), String.t(), binary(), keyword(), String.t()) :: t()
   def attach_file(%__MODULE__{} = pdf, name, data, opts, caller) do
     refuse_in_form_xobject!(pdf, caller)
-    attachment = Attachment.new(name, data, opts, caller)
+    put_attachment(pdf, Attachment.new(name, data, opts, caller), caller)
+  end
 
+  @doc false
+  @spec attach_facturx(t(), binary(), keyword(), String.t()) :: t()
+  def attach_facturx(%__MODULE__{} = pdf, xml, opts, caller) do
+    refuse_in_form_xobject!(pdf, caller)
+    put_attachment(pdf, Facturx.attachment(xml, opts, caller), caller)
+  end
+
+  defp put_attachment(%__MODULE__{} = pdf, %{name: name} = attachment, caller) do
     # The name is the key a reader finds the file by.
     if Enum.any?(pdf.attachments, &(&1.name == name)) do
       raise ArgumentError, "#{caller}: a file named #{inspect(name)} is already attached"
     end
 
-    %__MODULE__{pdf | attachments: pdf.attachments ++ [attachment]}
+    attachments = pdf.attachments ++ [attachment]
+    Facturx.refuse_second_invoice!(attachments, caller)
+    %__MODULE__{pdf | attachments: attachments}
   end
 
   @doc """

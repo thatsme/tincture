@@ -138,7 +138,7 @@ on the file at `7688995`: passed.
     verapdf --flavour ua1 examples/output/accessible.pdf
 
 Of the other examples, `compliant.exs`, `archival.exs`, `archival_form.exs`,
-`tagged_form.exs`, `signed_archival.exs` and `remote_links.exs` are tagged and
+`tagged_form.exs`, `signed_archival.exs`, `facturx.exs` and `remote_links.exs` are tagged and
 validated below. `attached_files.exs` is not tagged and is validated at
 PDF/A-3. The rest are not tagged, claim no conformance, and are not validated.
 
@@ -495,3 +495,30 @@ reads both files back with pikepdf and PDFium
 
     verapdf --flavour 3b examples/output/attached_files.pdf
     verapdf --flavour 3u examples/output/attached_files.pdf
+
+## [`facturx.exs`](facturx.exs) → [`output/facturx.pdf`](output/facturx.pdf)
+
+An electronic invoice in the Factur-X format, called ZUGFeRD in Germany: one
+invoice in two forms in one file. A person reads the page, and accounting
+software reads the XML that `attach_facturx/3` embeds.
+
+- **The profile comes from the XML**, EN 16931 here, so the metadata that
+  announces the invoice cannot name another one.
+- **The page and the XML are made from the same data.** The standard requires
+  them to agree, and Tincture cannot see whether they do.
+- **Tincture does not produce or validate the XML.** The script writes it out
+  to stay in one file; in a real system it comes from accounting software or an
+  e-invoicing library.
+- **It is accessible.** The document is tagged and claims PDF/A-3a, the level
+  Factur-X recommends, and PDF/UA-1.
+
+The companies and their VAT numbers are invented.
+
+**Validated.** Passes veraPDF 1.30.2 in CI on every commit, at PDF/A-3b, 3u and
+3a and at PDF/UA-1: PDF/A-3a, 155 of 155 rules, 4389 of 4389 checks; PDF/UA-1, 106 of 106
+rules, 2725 of 2725 checks on the invoice. Mustang 2.27.0 accepts the whole file in CI, XML
+included, and rejects seven damaged copies of it. PAC has not been run on it.
+
+    verapdf --flavour 3a  examples/output/facturx.pdf
+    verapdf --flavour ua1 examples/output/facturx.pdf
+    python scripts/facturx_check.py

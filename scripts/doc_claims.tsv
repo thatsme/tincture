@@ -57,3 +57,11 @@ examples/README.md	1	signed_archival-2a	| PDF/A-2a | {rules} | {checks} |
 examples/README.md	1	signed_archival-ua1	| PDF/UA-1 | {rules} | {checks} |
 examples/README.md	1	attached_files-3b	PDF/A-3b, {rules} rules, {checks} checks
 examples/README.md	1	attached_files-3u	PDF/A-3u, {rules} rules, {checks} checks
+README.md	1	facturx-ua1	| `facturx.pdf` | {rules} rules, {checks} checks |
+README.md	1	facturx-3b	| `facturx.pdf` | {rules} rules, {checks} checks |
+README.md	1	facturx-3u	| `facturx.pdf` | {rules} rules, {checks} checks |
+README.md	1	facturx-3a	| `facturx.pdf` | {rules} rules, {checks} checks |
+README.md	1	attached_files-3b	| `attached_files.pdf` | {rules} rules, {checks} checks |
+README.md	1	attached_files-3u	| `attached_files.pdf` | {rules} rules, {checks} checks |
+examples/README.md	1	facturx-3a	PDF/A-3a, {rules} rules, {checks} checks
+examples/README.md	1	facturx-ua1	PDF/UA-1, {rules} rules, {checks} checks on the invoice

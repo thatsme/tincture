@@ -10,12 +10,13 @@
 #   JPEG in 0.5.0. Before that change, built with compress: false, it
 #   matched 0.4.1's 269,339 bytes, SHA-256
 #   20bc81cc2921eafc3691e92cf2b6d94fabf3a9d6925205ffee9b4b8f74e0665c.
-# - attached_files.pdf, which 0.4.2 did not have.
+# - attached_files.pdf and facturx.pdf, which 0.4.2 did not have.
 accessible.pdf	259122	98f6e4a90dd7c9ca4e9052c1f6575d20f806e17af5932bf88e97c6f44eca0115	-
 archival.pdf	277720	c03510a6961155cecf1d467dd43406d9b1749f901bd45813cd309edcfaed0f8f	-
 archival_form.pdf	549432	b91ad8afd4c3b1f3781f979e041ceeda3c88c35a98584f6d5029be120d8569ac	-
 attached_files.pdf	250864	6ea46db82fda365d52ef09102a4e288e09b54818582ca3db3ef1d56223bd8c6a	-
 compliant.pdf	274930	10becb09288d7d177bfc17f77a9deeaa8fd3daca2df943d70d4816e430eba1cf	-
+facturx.pdf	281056	970db00be220dffe5de5044de08ae3087344999b43ec4c5d99949f21bfb1fbe8	-
 form.pdf	266039	e04b4915319a01a867caf9e1191f35d9eecf9d40082d0a9414943cb7aef5d193	-
 gradient.pdf	253536	7b7c4dc55ec6fd58695900b1ad4fc02c915bfea131e05958ddd06290b21ae50a	-
 invoice.pdf	271710	72abd548bf137c05e6844c463b9fa118009400309ee4dc4e79b92526f9006516	-

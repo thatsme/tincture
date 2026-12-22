@@ -94,7 +94,8 @@ defmodule Tincture.MixProject do
         "run examples/telemetry.exs",
         "run examples/remote_links.exs",
         "run examples/stamp.exs",
-        "run examples/attached_files.exs"
+        "run examples/attached_files.exs",
+        "run examples/facturx.exs"
       ],
       check: [
         "format --check-formatted",

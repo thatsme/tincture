@@ -71,6 +71,7 @@ defmodule Tincture do
   alias Tincture.PDF
   alias Tincture.PDF.Accessibility
   alias Tincture.PDF.Archival
+  alias Tincture.PDF.Facturx
   alias Tincture.PDF.Ops
   alias Tincture.PDF.Serialize
   alias Tincture.PDF.Structure
@@ -2286,6 +2287,67 @@ defmodule Tincture do
   end
 
   @doc """
+  Attach an invoice's XML as Factur-X, called ZUGFeRD in Germany, requires.
+
+  A Factur-X file is one invoice in two forms: the page a person reads, and
+  the XML a machine reads, embedded in it.
+
+      pdf
+      |> Tincture.set_pdf_a(:a3a)
+      |> Tincture.attach_facturx(xml, modified: ~U[2026-12-22 09:00:00Z])
+
+  `xml` is the invoice in the UN/CEFACT Cross Industry Invoice syntax, as
+  UTF-8. It is embedded exactly as given, under the standard's file name, and
+  the document's metadata gains the properties that announce it.
+
+  ## Profiles
+
+  The profile is read from the XML, from its guideline identifier, so the
+  metadata cannot name another one:
+
+  | Profile | File name |
+  |---|---|
+  | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED | `factur-x.xml` |
+  | XRECHNUNG (XRechnung 3.0) | `xrechnung.xml` |
+
+  MINIMUM and BASIC WL do not hold a complete invoice, and do not meet
+  Germany's requirement for an electronic invoice.
+
+  ## Options
+
+    * `:modified` — required. A `DateTime`, the XML's modification date. It is
+      never taken from the clock.
+    * `:relationship` — what the XML is to the document. The default,
+      `:alternative`, is allowed in France and Germany. For BASIC, EN 16931
+      and EXTENDED, `:source` and `:data` are allowed too, in France only. For
+      MINIMUM and BASIC WL it is always `:data`.
+
+  Raises `ArgumentError` for XML that is not a Cross Industry Invoice, that
+  names no guideline or more than one, or names one not in the table; for a
+  document type declaration in the XML; and for a second invoice.
+
+  ## What stays with the caller
+
+  **Tincture does not validate the invoice**, and cannot see whether the page
+  and the XML agree. The standard requires that they do: every business fact
+  in the XML has to be on the page, with the same meaning, and nothing on the
+  page may contradict it. Tax authorities go by the XML. Validate the result,
+  XML included, with a Factur-X validator such as
+  [Mustang](https://www.mustangproject.org/commandline/).
+
+  ## The document
+
+  It has to be PDF/A-3, or `export/2` refuses it. `:a3a`, for a tagged
+  document, is the level the standard recommends. Supporting documents can be
+  added with `attach_file/4`; the standard limits their formats to PDF, TXT,
+  GIF, TIFF, JPG, CSV, XML, JSON, XLS, XLSX and ODS.
+  """
+  @spec attach_facturx(PDF.t(), binary(), keyword()) :: PDF.t()
+  def attach_facturx(%PDF{} = pdf, xml, opts) when is_list(opts) do
+    PDF.attach_facturx(pdf, xml, opts, "Tincture.attach_facturx/3")
+  end
+
+  @doc """
   Declare a PDF/A conformance level, for a document that has to outlive its
   software.
 
@@ -2455,6 +2517,7 @@ defmodule Tincture do
     Ops.refuse_unpainted_path(pdf, caller)
 
     pdf
+    |> check_facturx(enforce?)
     |> check_archival(enforce?)
     |> check_accessibility(enforce?)
     |> Serialize.export(compress?)
@@ -2500,6 +2563,20 @@ defmodule Tincture do
   end
 
   defp refuse_signed_and_encrypted!(%PDF{}, _caller), do: :ok
+
+  defp check_facturx(%PDF{} = pdf, enforce?) do
+    case {Facturx.violation(pdf), enforce?} do
+      {nil, _enforce} ->
+        pdf
+
+      {violation, true} ->
+        raise ArgumentError, violation <> " Pass enforce: false to export regardless."
+
+      {violation, false} ->
+        Logger.warning("exporting because enforce: false was given, although " <> violation)
+        pdf
+    end
+  end
 
   defp check_archival(%PDF{} = pdf, enforce?) do
     case {enforce?, Archival.violations(pdf)} do

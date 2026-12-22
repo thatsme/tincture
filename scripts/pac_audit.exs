@@ -32,7 +32,7 @@ defmodule Tincture.PacAudit do
     case list_problems(audits) ++ Enum.flat_map(audits, &commit_problems/1) do
       [] ->
         warn_uncommitted(audits)
-        collect(Enum.reject(audits, &(blob("HEAD", &1.file) == blob(&1.commit, &1.file))), audits)
+        collect(Enum.reject(audits, &as_audited?/1), audits)
 
       problems ->
         Enum.each(problems, &IO.puts(:stderr, &1))
@@ -64,11 +64,15 @@ defmodule Tincture.PacAudit do
       Enum.map(listed -- validated, &"#{&1}: in #{@audits}, not validated as PDF/UA-1 in CI")
   end
 
+  # A document no PAC audit has looked at yet has "-" for its commit.
   defp commit_problems(%{file: file, commit: commit}) do
-    for revision <- [commit, "HEAD"],
+    for revision <- [commit, "HEAD"] -- ["-"],
         blob(revision, file) == nil,
         do: "#{file}: cannot be read at #{revision}"
   end
+
+  defp as_audited?(%{commit: "-"}), do: false
+  defp as_audited?(audit), do: blob("HEAD", audit.file) == blob(audit.commit, audit.file)
 
   defp warn_uncommitted(audits) do
     case git(["status", "--porcelain", "--" | Enum.map(audits, & &1.file)]) do
@@ -86,7 +90,7 @@ defmodule Tincture.PacAudit do
     directory = Path.join("tmp/pac", String.trim(head))
     File.mkdir_p!(directory)
 
-    IO.puts("#{length(changed)} of #{length(audits)} documents changed since their audit:")
+    IO.puts("#{length(changed)} of #{length(audits)} documents have no audit of the file as it is:")
 
     for %{file: file} = audit <- changed do
       {bytes, 0} = git(["cat-file", "blob", blob("HEAD", file)])
@@ -95,7 +99,7 @@ defmodule Tincture.PacAudit do
 
       IO.puts("""
         #{Path.basename(file)}
-          last audit  #{audit.date}, PAC #{audit.version}, at #{audit.commit}
+          last audit  #{last_audit(audit)}
           sha256      #{sha256}\
       """)
     end
@@ -106,6 +110,9 @@ defmodule Tincture.PacAudit do
     Once the results are recorded in the docs, update #{@audits}.\
     """)
   end
+
+  defp last_audit(%{commit: "-"}), do: "never"
+  defp last_audit(audit), do: "#{audit.date}, PAC #{audit.version}, at #{audit.commit}"
 
   defp blob(revision, file) do
     case git(["rev-parse", "--verify", "--quiet", "#{revision}:#{file}"]) do

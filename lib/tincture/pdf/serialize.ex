@@ -30,6 +30,7 @@ defmodule Tincture.PDF.Serialize do
   alias Tincture.PDF.Appearance
   alias Tincture.PDF.Attachment
   alias Tincture.PDF.Encrypt
+  alias Tincture.PDF.Facturx
   alias Tincture.PDF.FontEmbed
   alias Tincture.PDF.ICC
   alias Tincture.PDF.Object
@@ -450,9 +451,18 @@ defmodule Tincture.PDF.Serialize do
      packet}
   end
 
+  @pdf_ua_schema %{
+    namespace: "http://www.aiim.org/pdfua/ns/id/",
+    prefix: "pdfuaid",
+    name: "PDF/UA identification schema",
+    properties: [{"part", "Integer", "internal", "Part of ISO 14289 standard"}]
+  }
+
   defp xmp_packet(%PDF{metadata: metadata} = pdf, struct_tree_ref) do
+    invoice = Facturx.find(pdf)
+
     if map_size(metadata) == 0 and is_nil(struct_tree_ref) and is_nil(pdf.language) and
-         is_nil(pdf.pdf_a) do
+         is_nil(pdf.pdf_a) and is_nil(invoice) do
       nil
     else
       # Claimed only for a tagged document: asserting PDF/UA on an untagged
@@ -471,7 +481,8 @@ defmodule Tincture.PDF.Serialize do
         <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
       #{pdf_a_identification(pdf.pdf_a)}\
       #{ua_id}\
-      #{pdf_ua_extension_schema(struct_tree_ref, pdf.pdf_a)}\
+      #{extension_schemas(struct_tree_ref, pdf.pdf_a, invoice)}\
+      #{Facturx.xmp_properties(invoice)}\
       #{dublin_core_description(metadata, pdf.language)}\
       #{pdf_description(metadata)}\
         </rdf:RDF>
@@ -494,36 +505,55 @@ defmodule Tincture.PDF.Serialize do
   # others itself. pdfuaid is not among the predefined set, so a document
   # claiming both PDF/A and PDF/UA must carry this description of it -
   # otherwise the very property asserting accessibility invalidates the
-  # archival claim.
-  defp pdf_ua_extension_schema(nil, _pdf_a), do: ""
-  defp pdf_ua_extension_schema(_struct_tree_ref, nil), do: ""
+  # archival claim. The Factur-X properties need one for the same reason.
+  # There is one pdfaExtension:schemas bag, however many schemas it holds.
+  defp extension_schemas(struct_tree_ref, pdf_a, invoice) do
+    ua = if struct_tree_ref && pdf_a, do: [@pdf_ua_schema], else: []
+    facturx = if invoice, do: [Facturx.extension_schema()], else: []
 
-  defp pdf_ua_extension_schema(_struct_tree_ref, _pdf_a) do
+    case ua ++ facturx do
+      [] ->
+        ""
+
+      schemas ->
+        """
+            <rdf:Description rdf:about=""
+                xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"
+                xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
+                xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+              <pdfaExtension:schemas>
+                <rdf:Bag>
+        #{Enum.map_join(schemas, &extension_schema/1)}\
+                </rdf:Bag>
+              </pdfaExtension:schemas>
+            </rdf:Description>
+        """
+    end
+  end
+
+  defp extension_schema(schema) do
     """
-        <rdf:Description rdf:about=""
-            xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"
-            xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
-            xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
-          <pdfaExtension:schemas>
-            <rdf:Bag>
               <rdf:li rdf:parseType="Resource">
-                <pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>
-                <pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>
-                <pdfaSchema:schema>PDF/UA identification schema</pdfaSchema:schema>
+                <pdfaSchema:namespaceURI>#{schema.namespace}</pdfaSchema:namespaceURI>
+                <pdfaSchema:prefix>#{schema.prefix}</pdfaSchema:prefix>
+                <pdfaSchema:schema>#{schema.name}</pdfaSchema:schema>
                 <pdfaSchema:property>
                   <rdf:Seq>
-                    <rdf:li rdf:parseType="Resource">
-                      <pdfaProperty:category>internal</pdfaProperty:category>
-                      <pdfaProperty:description>Part of ISO 14289 standard</pdfaProperty:description>
-                      <pdfaProperty:name>part</pdfaProperty:name>
-                      <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
-                    </rdf:li>
+    #{Enum.map_join(schema.properties, &extension_property/1)}\
                   </rdf:Seq>
                 </pdfaSchema:property>
               </rdf:li>
-            </rdf:Bag>
-          </pdfaExtension:schemas>
-        </rdf:Description>
+    """
+  end
+
+  defp extension_property({name, type, category, description}) do
+    """
+                    <rdf:li rdf:parseType="Resource">
+                      <pdfaProperty:category>#{category}</pdfaProperty:category>
+                      <pdfaProperty:description>#{description}</pdfaProperty:description>
+                      <pdfaProperty:name>#{name}</pdfaProperty:name>
+                      <pdfaProperty:valueType>#{type}</pdfaProperty:valueType>
+                    </rdf:li>
     """
   end
 

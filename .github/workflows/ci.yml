@@ -364,6 +364,10 @@ jobs:
           ua1 archival
           3b attached_files
           3u attached_files
+          3a facturx
+          3b facturx
+          3u facturx
+          ua1 facturx
           ua1 linked/Main-report
           ua1 linked/Attached documents/Appendix-A
           CLAIMS
@@ -477,6 +481,14 @@ jobs:
         run: |
           python -I scripts/attachment_check.py --self-test
           python -I scripts/attachment_check.py
+
+      # The electronic invoice as a whole: the metadata against the attached
+      # XML, and the XML against EN 16931's rules. Mustang runs in the
+      # container scripts/mustang/Dockerfile describes.
+      - name: Validate the electronic invoice with Mustang
+        run: |
+          python -I scripts/facturx_check.py --self-test
+          python -I scripts/facturx_check.py
 
       # Accessibility defects PAC has found and veraPDF passes. The self-test
       # requires each rule to fail when it should, and the calibration holds
