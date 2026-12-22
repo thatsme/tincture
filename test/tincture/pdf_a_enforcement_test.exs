@@ -231,7 +231,7 @@ defmodule Tincture.PDFAEnforcementTest do
 
       error = assert_raise ArgumentError, fn -> Tincture.export(pdf) end
 
-      for clause <- ["6.2.11.4.1", "6.1.3", "6.4.1", "6.8"] do
+      for clause <- ["6.2.11.4.1", "6.1.3", "6.4.1", "6.7.3.3"] do
         assert error.message =~ "ISO 19005-2 clause #{clause})"
       end
     end
