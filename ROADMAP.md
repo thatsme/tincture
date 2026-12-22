@@ -18,11 +18,11 @@ covered by the test suite only)
 
 | | |
 |---|---|
-| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.0: 106 of 106 rules on each of eight documents, three of them forms. PAC 2026.1 audit of all eight, 2026-11-10, on the files at `7688995`: passed on each, with two advisory Quality warnings on `compliant.pdf` ([the README](README.md#checked-against-real-validators) lists the files' hashes). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
+| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.0: 106 of 106 rules on each of nine documents, three of them forms. PAC 2026.1 audit of the eight that predate `facturx.pdf`, 2026-11-10, on the files at `7688995`: passed on each, with two advisory Quality warnings on `compliant.pdf` ([the README](README.md#checked-against-real-validators) lists the files' hashes). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
 | Archival — PDF/A-2b, 2u, 2a | passes veraPDF 1.30.2 in CI on every commit; at 0.5.0: up to 153 of 153 rules, on three documents: a report, a form and a signed document ([2](#2-archival--pdfa)) |
 | Digital signatures | SHA-256, SHA-384 and SHA-512 verified by an independent verifier in the test suite; `signed.pdf` and `signed_archival.pdf` pass `openssl cms -verify` in CI on every commit, for integrity only, since their certificates are self-signed ([3](#3-digital-signatures)) |
 | Forms | every field type with its own appearance, embedded fonts in fields, tagged and archival forms; validated by veraPDF at PDF/UA-1 and PDF/A-2a, 2b and 2u in CI ([6](#6-forms-completed)) |
-| Electronic invoices — Factur-X (ZUGFeRD) | after 0.5.0: `facturx.pdf` passes veraPDF 1.30.2 at PDF/A-3a, 3b and 3u and at PDF/UA-1, and Mustang 2.27.0, in CI on every commit. Attaching XML the caller supplies; producing or validating it is not covered ([guide](docs/guides/electronic-invoices.md), [design](https://github.com/thatsme/tincture/blob/main/docs/design/facturx.md)) |
+| Electronic invoices — Factur-X (ZUGFeRD) | `facturx.pdf` passes veraPDF 1.30.2 at PDF/A-3a, 3b and 3u and at PDF/UA-1, and Mustang 2.27.0, in CI on every commit. Attaching XML the caller supplies; producing or validating it is not covered ([guide](docs/guides/electronic-invoices.md), [design](https://github.com/thatsme/tincture/blob/main/docs/design/facturx.md)) |
 | Telemetry | covered by the test suite; no independent tool applies ([9](#9-operability)) |
 
 **Next, roughly in order**
@@ -89,8 +89,8 @@ GPOS kerning, GSUB ligatures), page templates with pagination, tables, JPEG and
 PNG images with alpha, interactive forms with every field type, AES-256
 encryption, tagged PDF for accessibility, PDF/A archival output, file
 attachments, Factur-X electronic invoices, digital signatures, links within and between documents, telemetry. No required runtime
-dependencies. At 0.5.0: 1,995 tests; coverage: CI fails below 80%, and
-measured 91.9% in CI at 0.5.0;
+dependencies. At 0.5.0: 2,043 tests; coverage: CI fails below 80%, and
+measured 92.2% in CI at 0.5.0;
 Credo `--strict` clean with pre-existing findings in `lib/` exempted inline one
 by one and `test/` and `scripts/` exempt from the structural checks, clean
 Dialyzer, CI on four Elixir versions.
@@ -192,7 +192,7 @@ publicly, and it should stay that way — that parser is the seed of
 profile) in CI on every commit; at 0.5.0: 106 of 106 rules, 1698 of 1698
 checks. PAC
 2026.1 audit, 2026-11-10, on the files at `7688995`: this document and the
-seven other PDF/UA examples passed, `compliant.pdf` with two advisory
+seven other PDF/UA examples of that time passed, `compliant.pdf` with two advisory
 Quality warnings on its footnote
 ([the README](README.md#checked-against-real-validators) gives the files'
 hashes).
@@ -286,10 +286,11 @@ What remains:
 
   PAC is a free Windows desktop application from axes4 with no command line
   and no Linux build, so it cannot join the automated set the way veraPDF has.
-  It is run by hand: on 2026-10-19 and 2026-11-05 on the files before 0.5.0,
+  It was run by hand: on 2026-10-19 and 2026-11-05 on the files before 0.5.0,
   and on 2026-11-10 on all eight, at `7688995`, after 0.5.0 compressed their
-  streams. A PAC result describes the files it was run on; the release
-  checklist keeps it from silently coming to describe others.
+  streams. A PAC result describes the files it was run on, and no others.
+  `scripts/ua_check.py` now looks for the same defects on every commit, and
+  for text contrast.
 - **A tag left open across a page change.** Calling `add_page/1` or
   `set_page/2` while a content tag or an `artifact/2` block is open would write
   a marked-content sequence that begins on one page and ends on another, which
@@ -535,7 +536,7 @@ which stays unfiltered so that tools which do not read PDF can still find it
 (ISO 32000-1 14.3.2). JPEG data is embedded as it is, DCT-encoded; a PNG
 image's data and soft mask, and a CIDToGIDMap, were Flate-compressed before
 0.5.0 and are unchanged. On the committed examples a file is 39%–53% of its
-uncompressed size, 45% over all fourteen. `compress: false` on `export/2`
+uncompressed size, 45% over all sixteen. `compress: false` on `export/2`
 and `save/3` writes the streams as 0.4.x did, byte for byte.
 
 Object streams and xref streams (PDF 1.5, 2001) would meaningfully shrink

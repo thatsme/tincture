@@ -1,19 +1,18 @@
 # An accessibility check beyond veraPDF
 
-Status: **stage 1 done**: rules 1 to 7, in `scripts/ua_check.py`. Rule 8, text
-contrast, is not started.
+Status: **implemented**: rules 1 to 8, in `scripts/ua_check.py`.
 
 ## The case
 
 veraPDF runs on every commit and checks the machine rules of PDF/UA-1. PAC, a
 second checker, has found defects veraPDF passes. PAC is a Windows desktop
-application with no command line, so it runs by hand, on a release's files, and
-a defect it would catch can sit in the tree until then. Its vendor sells the
+application with no command line, so it could only run by hand, on a release's
+files, and a defect it would catch could sit in the tree until then. Its vendor sells the
 same engine as a licensed service; this project does not use it.
 
 This is a check of our own, run in CI on every PDF/UA example, for the
-rules PAC has shown to matter and veraPDF does not cover. PAC then remains as
-an occasional independent audit instead of a step in most releases.
+rules PAC has shown to matter and veraPDF does not cover. It replaces the PAC
+run in the release checklist: every check a release depends on is automated.
 
 ## What PAC has found
 
@@ -70,15 +69,19 @@ Against PAC:
 | 5 | A `Note` contains a `Lbl` | advisory | all runs |
 | 6 | A `Note` is referenced from the text | advisory | all runs |
 | 7 | Marked content opens and closes within one content stream | error | built fault |
-| 8 | Text contrasts with what is behind it, by WCAG 2's 4.5:1 and 3:1 | to be measured | built fault |
+| 8 | Text contrasts with what is behind it, by WCAG 2's 4.5:1 and 3:1 | error | built fault |
 
 No PAC run in the project's history has failed rules 7 and 8. A broken copy of
 an example, made by the check's self-test, has to prove each one, and there is
 no PAC verdict to compare it with.
 
-Rule 8 is not settled. It needs each piece of text's colour and the pixels
-behind it, over gradients and images too. It is built last, and only if it
-gives no false finding on the examples.
+Rule 8 takes each character's colour from PDFium, and the pixels behind it from
+a rendering of the page with its text hidden, so gradients, images and
+transparency count. A character is held to the median contrast over its box:
+one that a rule or a border crosses is not a finding. The limit is 3:1 from 18
+points up and 4.5:1 below. WCAG 2 also allows 3:1 for bold from 14 points,
+which the rule does not, so it is stricter there. It gives no finding on the
+nine PDF/UA examples, nor on the files of the three PAC runs.
 
 A rule that proves itself here is a candidate for
 `Tincture.pdf_ua_violations/1`, which protects a caller's document where this
@@ -124,8 +127,8 @@ and PDFium.
   bytes, and stay. Their reader handles only files as Tincture writes them
   today; pikepdf also reads compressed streams, object streams, and files
   from other producers.
-- **The documents** are those in `scripts/pac_audits.tsv`, which must equal
-  the ones CI validates as PDF/UA-1.
+- **The documents** are the ones CI validates as PDF/UA-1, read from the
+  workflow, so a new one cannot be left out.
 - **An error** fails the job.
 - **An advisory** fails the job unless it is listed as known. A listed one
   that no longer occurs fails too, so the list cannot go stale. It starts with
@@ -145,23 +148,18 @@ and PDFium.
 
 A pass means the examples keep these rules. It does not mean PAC passes them,
 and the documentation never says so. The check finds only what is on the list,
-and PAC's worth is that somebody else wrote its list.
-
-So a PAC run is still needed:
-
-- when an example first emits a kind of construct no audited file has;
-- before a release whose documentation cites a new audit.
+and PAC's worth is that somebody else wrote its list. That is what a release
+without a PAC run gives up: a kind of defect nobody has yet seen here stays
+unseen until someone reports it.
 
 A PAC finding this check missed becomes a new rule, with the failing file as
-its calibration.
-
-`scripts/pac_audit.exs` keeps listing the documents that changed since their
-audit, and the documentation keeps citing each audit by the commit it ran on.
+its calibration. The documentation keeps citing each past audit by the commit
+it ran on.
 
 ## Stages
 
 1. ~~Rules 1 to 7, `--calibrate`, `--self-test`, and the CI step.~~ Done.
-2. Rule 8: measure it on the examples first, then decide.
+2. ~~Rule 8, measured on the examples first.~~ Done.
 
 The footnote in `compliant.pdf` is a separate change: giving `Note` a `Lbl`
 and a reference would clear both advisories, and needs a look at what the

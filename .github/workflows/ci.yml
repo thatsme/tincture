@@ -67,6 +67,12 @@ jobs:
       - name: Compile with warnings as errors
         run: mix compile --force --warnings-as-errors
 
+      # ex_doc is a dev dependency. A broken link is a warning.
+      - name: Build the documentation
+        env:
+          MIX_ENV: dev
+        run: mix docs --warnings-as-errors --output tmp/docs-check
+
       - name: Credo
         run: mix credo --strict
 
@@ -507,13 +513,11 @@ jobs:
           $CHECKS scripts/syntax_check.py --self-test
           $CHECKS scripts/syntax_check.py
 
-      # Accessibility defects PAC has found and veraPDF passes. The self-test
-      # requires each rule to fail when it should, and the calibration holds
-      # the rules to PAC's audits of three earlier commits. pac_audit.exs
-      # fails when its list of documents is not the PDF/UA-1 list above.
+      # Accessibility defects veraPDF passes, text contrast included. The
+      # self-test requires each rule to fail when it should, and the
+      # calibration holds the rules to PAC's audits of three earlier commits.
       - name: Check the PDF/UA examples for what veraPDF does not cover
         run: |
-          elixir scripts/pac_audit.exs
           $CHECKS scripts/ua_check.py --self-test
           $CHECKS scripts/ua_check.py --calibrate
           $CHECKS scripts/ua_check.py

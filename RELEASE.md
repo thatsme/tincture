@@ -122,37 +122,24 @@ gates, but a failure discovered after tagging costs a version number.
    corpus still pass" but **"does the corpus emit the new construct at all?"**
    If it does not, the rules covering it have never run.
 
-4. **The PAC claim still describes audited files.**
+4. **Accessibility and text, beyond veraPDF.**
 
-   The README, ROADMAP and `examples/README.md` cite each PAC audit by date
-   and by the commit whose files it ran on. `scripts/pac_audits.tsv` lists the
-   latest audit of each PDF/UA document, and this compares each with the
-   release commit:
+       docker compose -f scripts/compose.yaml run --rm checks scripts/ua_check.py
+       docker compose -f scripts/compose.yaml run --rm checks scripts/text_check.py
 
-       elixir scripts/pac_audit.exs
+   CI runs both on every push, so nothing here is checked by hand. The first
+   finds what veraPDF passes, text contrast included. The second reads the text
+   of every example in PDFium and pdf.js. Acrobat Reader rejects some font maps
+   both of those accept; `test/tincture/to_unicode_ranges_test.exs` holds every
+   example to the rule it applies.
 
-   Each document is compared with the commit of its own audit. The README also
-   lists each file's SHA-256.
-
-   The comparison is of committed files, so a regenerated
-   `signed_archival.pdf`, which differs only in its signature, does not
-   count. If none changed, the claim stands as written. The script copies any
-   that did to `tmp/pac/<commit>/`. For those, either run PAC on the copies,
-   save its reports beside them, and update the date and commit everywhere the
-   claim appears and in `scripts/pac_audits.tsv`, or leave the claim citing the
-   older commit exactly as it is, so it still names the files that were
-   audited. A PAC result must never come to describe files nobody ran it on.
-   veraPDF does not need this step: it runs on every commit.
-
-   Text extraction needs no manual step for most releases: CI checks the text
-   of every example in PDFium and pdf.js (`scripts/text_check.py`). Acrobat
-   Reader rejects some font maps both of those accept, so a release that
-   changes how fonts or form fields are written also has its text copied out
-   of Reader and compared with `test/expected_text/`.
+   The README cites PAC audits by date and by the commit whose files were
+   audited. They are a record: those lines keep their date and commit, and
+   never come to describe files PAC did not run on.
 
 5. **The docs build clean.**
 
-       mix docs --output tmp/docs-check
+       mix docs --warnings-as-errors --output tmp/docs-check
 
    The output goes to `tmp/` so `doc/` is never written: on a machine where
    `doc/` holds a checkout of the generated documentation, a plain `mix docs`
@@ -201,7 +188,7 @@ gates, but a failure discovered after tagging costs a version number.
      at.
    - Every verification claim names the tool that checks it, and that check is
      a CI step or a test, never a tool run once by hand. The one exception is
-     the PAC audit, which cites its date and the commit it ran on (step 4).
+     the record of PAC audits (step 4).
 
 9. **ROADMAP reflects what just shipped.** Move completed items out of "next"
    and strike them through in their section, as the existing entries do.

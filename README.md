@@ -88,8 +88,6 @@ are as measured at 0.5.0:
 | | `facturx.pdf` | 148 of 148 rules, 4024 of 4024 checks |
 | **PDF/A-3a** | `facturx.pdf` | 155 of 155 rules, 4389 of 4389 checks |
 
-`attached_files.pdf` and `facturx.pdf` were added after 0.5.0.
-
 ### Electronic invoices, checked with Mustang
 
 A valid PDF is not yet a valid invoice: veraPDF does not read the XML inside.
@@ -149,8 +147,13 @@ Earlier audits, of the files as they were before 0.5.0: on 2026-10-19, the
 five documents that predate 0.4.0, at `4a75f1e`; on 2026-11-05, the three
 form documents, at `8bc00fb` and `56bae06`.
 
-PAC is a Windows desktop application with no command line, so it is an audit
-at a point in time rather than a gate. What it found and what remains is in
+PAC is a Windows desktop application with no command line, so this is an audit
+at a point in time rather than a gate. The gate is
+[`scripts/ua_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/ua_check.py),
+which runs in CI on every PDF/UA document above, `facturx.pdf` included. It
+checks for the defects PAC found in earlier versions of these files, and for
+text contrast; a pass there is not a PAC result. What PAC found and what
+remains is in
 [ROADMAP.md](ROADMAP.md#1-accessibility--tagged-pdf-pdfua).
 
 ### Signatures and reports
@@ -248,7 +251,7 @@ and what to do.
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.0: 1,995 tests · coverage: CI fails below 80%; 91.9% in CI at 0.5.0
+At 0.5.0: 2,043 tests · coverage: CI fails below 80%; 92.2% in CI at 0.5.0
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir

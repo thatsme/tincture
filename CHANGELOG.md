@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-DD
+
 **Electronic invoices.** Tincture writes Factur-X files, called ZUGFeRD in
 Germany: one PDF holding the page a person reads and the XML that accounting
 software reads. CI validates the example with veraPDF and with Mustang, an
@@ -14,53 +16,13 @@ open-source validator for the format. The
 [guide](https://github.com/thatsme/tincture/blob/main/docs/guides/electronic-invoices.md)
 covers the whole path.
 
-Nothing existing changes: a document that attaches no file is written byte for
-byte as before.
-
-### Added
-
-- **File attachments: `attach_file/4`.** Embeds a file in the document, which a
-  reader lists, opens and saves.
-  - `:mime_type` and `:relationship` are required, and `:description` and
-    `:modified` optional. An unknown option raises `ArgumentError`.
-  - The file is reachable both from the catalog's name tree and as an
-    associated file, which PDF/A-3 requires.
-  - At PDF/A-2, `export/2` refuses an attachment (`:attached_file`, ISO 19005-2
-    clause 6.8): part 2 allows only files that are themselves PDF/A.
-- **Electronic invoices: `attach_facturx/3`.** Attaches invoice XML as
-  Factur-X 1.10 (ZUGFeRD 2.6) requires, and writes the metadata that announces
-  it.
-  - The profile, MINIMUM to EXTENDED or XRECHNUNG 3.0, is read from the XML's
-    guideline identifier. An unknown one raises.
-  - A French extended invoice goes in a PDF as EXTENDED, as XP Z12-012
-    version 1.5 (Annex A) requires. Its EXTENDED-CTC-FR identifier is for an
-    XML file sent on its own; the error for it names the one to use.
-  - `:modified` is required. `:relationship` defaults to `:alternative`, which
-    France and Germany both allow.
-  - `export/2` refuses the document unless it is PDF/A-3.
-  - Tincture does not produce or validate the XML, and cannot see whether it
-    agrees with the page.
-- **`facturx.exs`**, an accessible electronic invoice at PDF/A-3a and PDF/UA-1.
-  CI validates it with veraPDF and with Mustang 2.27.0.
-- **An invoice in every profile, validated in CI.** Mustang checks MINIMUM to
-  EXTENDED and XRechnung 3.0, with warnings as failures. A further check finds
-  what Mustang and veraPDF both accept: metadata that names another profile,
-  the wrong relationship, and a page that disagrees with the XML.
-- **qpdf reads every example PDF in CI**, those that claim no standard too.
-- **`attached_files.exs`**, the first example at PDF/A-3. CI validates it at 3b
-  and 3u, and reads the attached files back with pikepdf and PDFium.
-- **Two documents:** a guide to electronic invoices, whose code the tests run,
-  and an architecture document.
-
-## [0.5.0] — 2026-11-DD
-
 **Every stream is now Flate-compressed, except the XMP metadata.** Page
 content, form XObjects and form-field appearances, embedded font programs,
 ToUnicode maps and the ICC output profile were written uncompressed; the
 XMP stays readable to tools that do not parse PDF (ISO 32000-1 14.3.2).
 
-- **Size:** the fourteen committed example files total 1,902,552 bytes,
-  45% of the 4,214,942 they take uncompressed, from 39% to 53% each. A
+- **Size:** the sixteen committed example files total 2,124,401 bytes,
+  45% of the 4,747,114 they take uncompressed, from 39% to 53% each. A
   1,000-page document of text in two embedded fonts goes from 47.5 MB to
   9.5 MB.
 - **Cost**, measured on that document, three runs each on one machine:
@@ -98,6 +60,40 @@ test suite will see, and what to do.
 
 ### Added
 
+- **File attachments: `attach_file/4`.** Embeds a file in the document, which a
+  reader lists, opens and saves.
+  - `:mime_type` and `:relationship` are required, and `:description` and
+    `:modified` optional. An unknown option raises `ArgumentError`.
+  - The file is reachable both from the catalog's name tree and as an
+    associated file, which PDF/A-3 requires.
+  - At PDF/A-2, `export/2` refuses an attachment (`:attached_file`, ISO 19005-2
+    clause 6.8): part 2 allows only files that are themselves PDF/A.
+- **Electronic invoices: `attach_facturx/3`.** Attaches invoice XML as
+  Factur-X 1.10 (ZUGFeRD 2.6) requires, and writes the metadata that announces
+  it.
+  - The profile, MINIMUM to EXTENDED or XRECHNUNG 3.0, is read from the XML's
+    guideline identifier. An unknown one raises.
+  - A French extended invoice goes in a PDF as EXTENDED, as XP Z12-012
+    version 1.5 (Annex A) requires. Its EXTENDED-CTC-FR identifier is for an
+    XML file sent on its own; the error for it names the one to use.
+  - `:modified` is required. `:relationship` defaults to `:alternative`, which
+    France and Germany both allow.
+  - `export/2` refuses the document unless it is PDF/A-3.
+  - Tincture does not produce or validate the XML, and cannot see whether it
+    agrees with the page.
+- **`facturx.exs`**, an accessible electronic invoice at PDF/A-3a and PDF/UA-1.
+  CI validates it with veraPDF and with Mustang 2.27.0.
+- **An invoice in every profile, validated in CI.** Mustang checks MINIMUM to
+  EXTENDED and XRechnung 3.0, with warnings as failures. A further check finds
+  what Mustang and veraPDF both accept: metadata that names another profile,
+  the wrong relationship, and a page that disagrees with the XML.
+- **qpdf reads every example PDF in CI**, those that claim no standard too.
+- **Text contrast is checked in CI** on every PDF/UA example, against WCAG 2's
+  4.5:1 and 3:1, form fields included. veraPDF does not check it.
+- **`attached_files.exs`**, the first example at PDF/A-3. CI validates it at 3b
+  and 3u, and reads the attached files back with pikepdf and PDFium.
+- **Two documents:** a guide to electronic invoices, whose code the tests run,
+  and an architecture document.
 - **`compress:` on `export/2` and `save/3`**, `true` by default. `false`
   writes every stream uncompressed, byte for byte as 0.4.2 wrote it. Any
   value but `true` or `false` raises `ArgumentError`.

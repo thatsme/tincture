@@ -1,6 +1,6 @@
 # Electronic invoices: file attachments and Factur-X
 
-Status: **implemented**, for the release after 0.5.0. The values it gives were
+Status: **implemented**, in 0.5.0. The values it gives were
 read from the Factur-X 1.10 specification and checked against the sample
 invoices published with it.
 
@@ -203,5 +203,4 @@ list:
    `examples/facturx.exs`.
 4. ~~Documentation, and the README's claims, from the CI results.~~ Done.
 
-This targets the release after 0.5.0. It is new API, so it does not hold up
-0.5.0, and 0.5.0's stream compression has to be in place first.
+This ships in 0.5.0, together with stream compression, which it builds on.
