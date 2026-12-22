@@ -102,7 +102,8 @@ No single tool is enough. veraPDF judges the PDF and does not read the invoice
 in it; Mustang reads the invoice, and accepts metadata that names the wrong
 profile. So each tool is also given files it has to reject, and what they all
 accept wrongly gets a check in this repository: `ua_check.py` for
-accessibility, `invoice_check.py` for invoices. The README has the
+accessibility, `invoice_check.py` for invoices. What only a person can judge,
+such as reading order, is kept as a reviewed record, and a change to it fails. The README has the
 [results for invoices](../README.md#electronic-invoices-checked-with-mustang).
 
 A validator only judges what a file contains. The

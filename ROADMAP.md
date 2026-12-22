@@ -89,7 +89,7 @@ GPOS kerning, GSUB ligatures), page templates with pagination, tables, JPEG and
 PNG images with alpha, interactive forms with every field type, AES-256
 encryption, tagged PDF for accessibility, PDF/A archival output, file
 attachments, Factur-X electronic invoices, digital signatures, links within and between documents, telemetry. No required runtime
-dependencies. At 0.5.0: 2,043 tests; coverage: CI fails below 80%, and
+dependencies. At 0.5.0: 2,045 tests; coverage: CI fails below 80%, and
 measured 92.2% in CI at 0.5.0;
 Credo `--strict` clean with pre-existing findings in `lib/` exempted inline one
 by one and `test/` and `scripts/` exempt from the structural checks, clean
@@ -189,7 +189,7 @@ publicly, and it should stay that way — that parser is the seed of
 ## 1. Accessibility — tagged PDF (PDF/UA)
 
 **Status:** `examples/output/accessible.pdf` passes veraPDF 1.30.2 (PDF/UA-1
-profile) in CI on every commit; at 0.5.0: 106 of 106 rules, 1698 of 1698
+profile) in CI on every commit; at 0.5.0: 106 of 106 rules, 1686 of 1686
 checks. PAC
 2026.1 audit, 2026-11-10, on the files at `7688995`: this document and the
 seven other PDF/UA examples of that time passed, `compliant.pdf` with two advisory
@@ -290,7 +290,9 @@ What remains:
   and on 2026-11-10 on all eight, at `7688995`, after 0.5.0 compressed their
   streams. A PAC result describes the files it was run on, and no others.
   `scripts/ua_check.py` now looks for the same defects on every commit, and
-  for text contrast.
+  for text contrast. `scripts/matterhorn_check.sh` proves that each testable
+  condition of the Matterhorn Protocol, which PAC says it follows, is noticed
+  here.
 - **A tag left open across a page change.** Calling `add_page/1` or
   `set_page/2` while a content tag or an `artifact/2` block is open would write
   a marked-content sequence that begins on one page and ends on another, which

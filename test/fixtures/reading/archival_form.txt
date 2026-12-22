@@ -1,0 +1,46 @@
+title: Instrument loan record NGI-L-0219
+language: en-GB
+role map: <>
+Document
+  P
+    "Northgate Instruments Ltd Calibration and loan of measuring instruments"
+  H1
+    "Instrument loan record"
+  P
+    "Complete and keep with the instrument's calibration certificate."
+  P
+    "Borrower"
+    Form
+      (Widget annotation: Name of the person borrowing the instrument)
+  P
+    "Certificate (read-only)"
+    Form
+      (Widget annotation: Reference of the instrument's calibration certificate)
+  P
+    "Instrument"
+    Form
+      (Widget annotation: The instrument on loan)
+  P
+    "Purpose"
+    Form
+      (Widget annotation: What the instrument will be used for)
+  P
+    "Loan period One week One month One quarter"
+    Form
+      (Widget annotation: How long the instrument is lent for, option week)
+    Form
+      (Widget annotation: How long the instrument is lent for, option month)
+    Form
+      (Widget annotation: How long the instrument is lent for, option quarter)
+  P
+    "The instrument is returned before its calibration falls due."
+    Form
+      (Widget annotation: Return the instrument within its calibration interval)
+  P
+    "Notes"
+    Form
+      (Widget annotation: Anything the calibration desk should know)
+  P
+    "Borrower's signature"
+    Form
+      (Widget annotation: Signature of the borrower)

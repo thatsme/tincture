@@ -1,0 +1,90 @@
+title: Accessible document template
+language: en-GB
+role map: <>
+Document
+  H1
+    "Accessible document template"
+  P
+    "Conforming to PDF/UA-1 (ISO 14289-1)"
+  Sect
+    H2
+      "OVERVIEW"
+    P
+      "Everything on this page is reachable by a screen reader in a defined order. The headings below can be navigated directly, the list is announced as a list with a count, the table's cells know which headers govern them, and the chart carries a description of what it shows."
+  Sect
+    H2
+      "CHECKLIST"
+    L
+      LI
+        Lbl
+          "•"
+        LBody
+          "Tag every piece of content, or mark it as an artifact."
+      LI
+        Lbl
+          "•"
+        LBody
+          "Give figures alternative text describing what they convey."
+      LI
+        Lbl
+          "•"
+        LBody
+          "Give table header cells a scope, so cells can be related to them."
+      LI
+        Lbl
+          "•"
+        LBody
+          "Set the document language and title."
+  Sect
+    H2
+      "WHAT EACH RULE NEEDS"
+    Table
+      THead
+        TR
+          TH Scope=/Column
+            "Requirement"
+          TH Scope=/Column
+            "Clause"
+          TH Scope=/Column
+            "Satisfied by"
+      TBody
+        TR
+          TD
+            "Document language"
+          TD
+            "7.2"
+          TD
+            "set_language/2"
+        TR
+          TD
+            "Logical structure"
+          TD
+            "7.1"
+          TD
+            "tag/4"
+        TR
+          TD
+            "Alternative text"
+          TD
+            "7.3"
+          TD
+            ":alt on a figure"
+        TR
+          TD
+            "Table headers"
+          TD
+            "7.5"
+          TD
+            ":scope on a header cell"
+  Sect
+    H2
+      "AN EXAMPLE FIGURE"
+    Figure Alt='A row of four bars of increasing height, illustrating that each requirement in the checklist builds on the previous one.' BBox=[56 136 280 224] Placement=/Block
+      (drawing)
+    Caption
+      "Figure 1 — each requirement builds on the last."
+    Link Placement=/Block
+      "the PDF/UA specification"
+      (Link annotation: ISO 14289-1, the PDF/UA specification, at iso.org)
+    Note ID='note0001' Placement=/Block
+      "Note — clause numbers here are read from veraPDF's validation profiles."

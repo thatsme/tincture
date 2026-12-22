@@ -65,7 +65,7 @@ are as measured at 0.5.0:
 | Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.0 |
 |---|---|---|
 | **PDF/UA-1** (accessibility, ISO 14289-1) | `compliant.pdf` | 106 of 106 rules, 2864 of 2864 checks |
-| | `accessible.pdf` | 106 of 106 rules, 1698 of 1698 checks |
+| | `accessible.pdf` | 106 of 106 rules, 1686 of 1686 checks |
 | | `archival.pdf` | 106 of 106 rules, 2496 of 2496 checks |
 | | `archival_form.pdf` | 106 of 106 rules, 1401 of 1401 checks |
 | | `tagged_form.pdf` | 106 of 106 rules, 1411 of 1411 checks |
@@ -87,6 +87,47 @@ are as measured at 0.5.0:
 | **PDF/A-3u** | `attached_files.pdf` | 148 of 148 rules, 1305 of 1305 checks |
 | | `facturx.pdf` | 148 of 148 rules, 4024 of 4024 checks |
 | **PDF/A-3a** | `facturx.pdf` | 155 of 155 rules, 4389 of 4389 checks |
+
+### What "106 of 106" means
+
+It means that veraPDF found nothing wrong in these files with any of its
+PDF/UA-1 rules. It does not mean that every document made with Tincture
+conforms, and two things limit it even for these:
+
+- **Rules with nothing to check.** 88 of the 106 rules had something to check
+  in these nine documents. The other 18 had nothing to check: `7.1-5`, `7.2-7`, `7.2-26`, `7.2-27`, `7.2-28`,
+  `7.2-38`, `7.4.4-2`, `7.7-1`, `7.10-1`, `7.10-2`, `7.16-1`, `7.18.2-1`,
+  `7.18.6.2-1`, `7.18.6.2-2`, `7.18.8-1`, `7.21.3.3-2`, `7.21.3.3-3`,
+  `7.21.4.2-1`. A rule with nothing to check counts as passed, so for those 18
+  the table says nothing.
+- **What no program can judge.** Whether a tag suits its text, and whether the
+  reading order makes sense, takes a person.
+
+So the checks are checked too. The
+[Matterhorn Protocol](https://taggedpdfschool.pdfa.org/matterhorn), from the
+PDF Association, lists the 136 ways to fail PDF/UA-1: 87 a machine can judge,
+47 a person has to, and 2 that set no test. On every commit, CI makes at least
+one PDF with each of the 134 faults, and fails unless it is noticed:
+
+| Noticed by | Faults |
+|---|---|
+| veraPDF | 78 |
+| [`ua_check.py`](https://github.com/thatsme/tincture/blob/main/scripts/ua_check.py), for what veraPDF misses and what Tincture never writes | 22 |
+| [the reading records](https://github.com/thatsme/tincture/tree/main/test/fixtures/reading): each document's tags, in order, with their text, as a screen reader is given them | 34 |
+
+For the last 34, the record is reviewed when it is written, and CI fails when a
+document no longer reads as recorded. That shows a change. It does not show that the
+first judgement was right, which is why the records are public.
+
+Writing them found a fault every tool had passed: until 0.5.0, the running
+header and footer of a tagged document did not say that they were one (clause
+7.8).
+
+**To repeat it** takes Git and Docker. The first command runs only veraPDF, on
+a committed file; the second makes and checks the faulty ones:
+
+    docker compose -f scripts/compose.yaml run --rm verapdf --flavour ua1 examples/output/compliant.pdf
+    sh scripts/matterhorn_check.sh
 
 ### Electronic invoices, checked with Mustang
 
@@ -251,7 +292,7 @@ and what to do.
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.0: 2,043 tests · coverage: CI fails below 80%; 92.2% in CI at 0.5.0
+At 0.5.0: 2,045 tests · coverage: CI fails below 80%; 92.2% in CI at 0.5.0
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir

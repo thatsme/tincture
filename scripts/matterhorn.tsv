@@ -1,0 +1,151 @@
+# Every failure condition of the Matterhorn Protocol 1.1, the PDF
+# Association's list of ways to fail PDF/UA-1, and what fails here when a file
+# has it. The texts are at https://taggedpdfschool.pdfa.org/matterhorn.
+#
+# Three tab-separated fields: the condition; who can judge it by the protocol,
+# a machine or a human, or "none" where it sets no test; and the check:
+#
+#   verapdf <rules>  veraPDF fails one of these rules of its PDF/UA-1 profile
+#   verapdf unreadable  veraPDF gives an error and no verdict
+#   own <rule>       scripts/ua_check.py fails this rule
+#   record           scripts/reading_check.py finds the file reads differently
+#                    from its reviewed record
+#
+# scripts/matterhorn_check.py makes a file with each fault, and requires
+# exactly this check to notice it.
+01-001	human	record
+01-002	human	record
+01-003	machine	verapdf 7.1-1
+01-004	machine	verapdf 7.1-2
+01-005	machine	verapdf 7.1-3
+01-006	human	record
+02-001	machine	verapdf 7.1-5
+02-002	human	own construct
+02-003	machine	verapdf 7.1-6
+02-004	machine	verapdf 7.1-7
+03-001	human	own construct
+03-002	human	own construct
+03-003	human	own construct
+04-001	human	record
+05-001	human	own construct
+05-002	human	own construct
+05-003	human	own construct
+06-001	machine	verapdf 7.1-8
+06-002	machine	verapdf 5-1
+06-003	machine	verapdf 7.1-9
+06-004	human	record
+07-001	machine	verapdf 7.1-10
+07-002	machine	verapdf 7.1-10
+08-001	human	own construct
+08-002	human	own construct
+08-003	machine	verapdf 7.1-4
+09-001	human	record
+09-002	human	record
+09-003	human	record
+09-004	machine	verapdf 7.2-3 7.2-8
+09-005	machine	verapdf 7.2-19 7.2-20
+09-006	machine	verapdf 7.2-27 7.2-26
+09-007	machine	own construct
+09-008	machine	own construct
+10-001	machine	verapdf 7.21.7-1
+11-001	machine	verapdf 7.2-34
+11-002	machine	verapdf 7.2-22
+11-003	machine	verapdf 7.2-2
+11-004	machine	verapdf 7.2-24
+11-005	machine	verapdf 7.2-25
+11-006	machine	verapdf 7.2-33
+11-007	human	record
+12-001	human	record
+13-001	human	record
+13-002	human	record
+13-003	human	record
+13-004	machine	verapdf 7.3-1
+13-005	human	record
+13-006	human	record
+13-007	human	record
+14-001	human	record
+14-002	machine	verapdf 7.4.2-1
+14-003	machine	verapdf 7.4.2-1
+14-004	human	record
+14-005	human	record
+14-006	machine	verapdf 7.4.4-1
+14-007	machine	verapdf 7.4.4-3
+15-001	human	record
+15-002	human	record
+15-003	machine	verapdf 7.5-1
+15-004	human	record
+15-005	human	record
+16-001	human	record
+16-002	human	record
+16-003	human	record
+17-001	human	record
+17-002	machine	verapdf 7.7-1
+17-003	machine	verapdf 7.21.7-1
+18-001	human	record
+18-002	human	record
+19-001	human	record
+19-002	human	record
+19-003	machine	verapdf 7.9-1
+19-004	machine	verapdf 7.9-2
+20-001	machine	verapdf 7.10-1
+20-002	machine	verapdf 7.10-1
+20-003	machine	verapdf 7.10-2
+21-001	machine	verapdf 7.11-1
+22-001	human	own construct
+23-001	none	-
+24-001	human	record
+25-001	machine	verapdf 7.15-1
+26-001	machine	verapdf unreadable
+26-002	machine	verapdf 7.16-1
+27-001	none	-
+28-001	human	record
+28-002	machine	verapdf 7.18.1-1
+28-003	human	record
+28-004	machine	verapdf 7.18.1-2
+28-005	machine	verapdf 7.18.1-3
+28-006	machine	verapdf 7.18.1-1
+28-007	machine	verapdf 7.18.2-1
+28-008	machine	verapdf 7.18.3-1
+28-009	machine	verapdf 7.18.3-1
+28-010	machine	verapdf 7.18.4-1
+28-011	machine	verapdf 7.18.5-1
+28-012	machine	verapdf 7.18.5-2
+28-013	human	own construct
+28-014	machine	verapdf 7.18.6.2-1
+28-015	machine	verapdf 7.18.6.2-2
+28-016	machine	verapdf 7.11-1
+28-017	machine	verapdf 7.18.8-1
+28-018	machine	own construct
+29-001	human	own construct
+30-001	machine	verapdf 7.20-1
+30-002	machine	verapdf 7.20-2
+31-001	machine	verapdf 7.21.3.1-1
+31-002	machine	verapdf 7.21.3.1-1
+31-003	machine	own construct
+31-004	machine	verapdf 7.21.3.2-1
+31-005	machine	verapdf 7.21.3.2-1
+31-006	machine	verapdf 7.21.3.3-1
+31-007	machine	verapdf 7.21.3.3-2
+31-008	machine	own construct
+31-009	machine	verapdf 7.21.4.1-1
+31-010	human	own font
+31-011	machine	verapdf 7.21.4.1-2
+31-012	machine	own construct
+31-013	machine	own construct
+31-014	machine	verapdf 7.21.4.2-2
+31-015	machine	verapdf 7.21.4.2-2
+31-016	machine	verapdf 7.21.5-1
+31-017	machine	own font
+31-018	machine	own font
+31-019	machine	verapdf 7.21.6-2
+31-020	machine	verapdf 7.21.6-2
+31-021	machine	verapdf 7.21.6-2
+31-022	machine	verapdf 7.21.6-2
+31-023	machine	verapdf 7.21.6-2
+31-024	machine	verapdf 7.21.6-3
+31-025	machine	verapdf 7.21.6-4
+31-026	machine	verapdf 7.21.6-4
+31-027	machine	verapdf 7.21.7-1
+31-028	machine	verapdf 7.21.7-2
+31-029	machine	verapdf 7.21.7-2
+31-030	machine	verapdf 7.21.8-1

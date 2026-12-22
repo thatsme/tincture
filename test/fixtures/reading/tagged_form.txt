@@ -1,0 +1,56 @@
+title: Workshop registration
+language: en-GB
+role map: <>
+Document
+  P
+    "Northgate Instruments Ltd Calibration and loan of measuring instruments"
+  H1
+    "Workshop registration"
+  Sect
+    H2
+      "About you"
+    P
+      "Full name"
+      Form
+        (Widget annotation: Your full name)
+    P
+      "Role"
+      Form
+        (Widget annotation: Your role)
+  Sect
+    H2
+      "The workshop"
+    P
+      "Session"
+      Form
+        (Widget annotation: The session you will attend)
+    P
+      "Lunch Standard Vegetarian No lunch"
+      Form
+        (Widget annotation: Your lunch choice, option standard)
+      Form
+        (Widget annotation: Your lunch choice, option vegetarian)
+      Form
+        (Widget annotation: Your lunch choice, option none)
+  Sect
+    H2
+      "Notes"
+    P
+      "Anything the organisers should know"
+      Form
+        (Widget annotation: Access needs or other notes for the organisers)
+    P
+      "Send me the workshop newsletter."
+      Form
+        (Widget annotation: Receive the workshop newsletter)
+  Sect
+    H2
+      "Signature"
+    P
+      "Your signature"
+      Form
+        (Widget annotation: Your signature)
+    P
+      "Workshop terms"
+      Form
+        (Widget annotation: Open the workshop terms in a browser)

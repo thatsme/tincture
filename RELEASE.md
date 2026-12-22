@@ -125,10 +125,16 @@ gates, but a failure discovered after tagging costs a version number.
 4. **Accessibility and text, beyond veraPDF.**
 
        docker compose -f scripts/compose.yaml run --rm checks scripts/ua_check.py
+       docker compose -f scripts/compose.yaml run --rm checks scripts/reading_check.py
        docker compose -f scripts/compose.yaml run --rm checks scripts/text_check.py
+       sh scripts/matterhorn_check.sh
 
-   CI runs both on every push, so nothing here is checked by hand. The first
-   finds what veraPDF passes, text contrast included. The second reads the text
+   CI runs them on every push, so nothing here is checked by hand. The first
+   finds what veraPDF passes, text contrast included. The second compares how
+   each document reads with its record in `test/fixtures/reading/`; after an
+   intended change, `--update` writes the records again, and their diff is
+   what to review. The last proves that every fault in the Matterhorn Protocol
+   is noticed. `text_check.py` reads the text
    of every example in PDFium and pdf.js. Acrobat Reader rejects some font maps
    both of those accept; `test/tincture/to_unicode_ranges_test.exs` holds every
    example to the rule it applies.

@@ -83,6 +83,19 @@ points up and 4.5:1 below. WCAG 2 also allows 3:1 for bold from 14 points,
 which the rule does not, so it is stricter there. It gives no finding on the
 nine PDF/UA examples, nor on the files of the three PAC runs.
 
+Later rules cover what veraPDF was measured to miss, and are proven by
+`scripts/matterhorn_check.py`:
+
+- **Constructs Tincture does not write**, such as scripts, sounds, `Ruby` or a
+  CMap of its own. Each brings conditions no check here covers, so it fails
+  when it first appears.
+- **The way back through the parent tree** from marked content and annotations
+  to their own structure element.
+- **TrueType fonts** with no Unicode cmap, text without a glyph, or a licence
+  that forbids embedding.
+- **Descriptions of nothing but spaces**, and a `Note` inside a `P`. PAC's
+  release notes name both.
+
 A rule that proves itself here is a candidate for
 `Tincture.pdf_ua_violations/1`, which protects a caller's document where this
 check protects the examples.
@@ -143,6 +156,31 @@ and PDFium.
 - **A rule with nothing to match is reported**, not counted as a pass: the
   output names, per rule, how many elements it looked at across all
   documents, and zero fails the job.
+
+## Every condition of the Matterhorn Protocol
+
+PAC and veraPDF both say they follow the protocol, so its list is the measure
+of whether anything is left out. `scripts/matterhorn.tsv` names the check for
+each condition, and `scripts/matterhorn_check.sh` proves it with a faulty file.
+
+- **veraPDF 1.30.2** notices 78 of the 87 machine conditions. It has no rule
+  for `Ruby` and `Warichu` content, accepts a non-symbolic TrueType font whose
+  cmaps are all symbolic, and stops with an error on a CMap that uses an
+  unknown one. On 31-003 it holds the supplement numbers to the opposite order
+  from the protocol's text. Tincture writes none of these but the TrueType
+  font, whose cmap `ua_check.py` reads.
+- **The human conditions** are of two kinds. 13 concern things Tincture does
+  not write, or a font licence, which a program can find. For the other 34,
+  `scripts/reading_check.py` holds each document to a reviewed record.
+- **For a human condition the faulty file is one example of the fault**, not
+  all of them.
+- **Validators miss more than this list shows.** A
+  [study](https://arxiv.org/abs/2611.21628) damaged 23 files in five ways: PAC
+  noticed 4, veraPDF and Acrobat 5. The same five kinds of damage are among
+  the faults here, and all are noticed.
+- **The protocol is not all PAC checks.** Its Quality section goes further, and
+  its vendor publishes no complete list of it. Those its release notes name,
+  and that a program can decide, are covered above.
 
 ## What it may claim
 

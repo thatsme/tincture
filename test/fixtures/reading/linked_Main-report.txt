@@ -1,0 +1,22 @@
+title: Instrument calibration report
+language: en-GB
+role map: <>
+Document
+  H1
+    "Calibration report"
+  P
+    "Supporting detail is in Appendix A, which travels with this report."
+  Link Placement=/Block
+    "Calibration procedure — Appendix A, page 3"
+    (Link annotation: Appendix A, page 3: Calibration procedure)
+  Link Placement=/Block
+    "Measurement uncertainty — Appendix A, page 7"
+    (Link annotation: Appendix A, page 7: Measurement uncertainty)
+  Link Placement=/Block
+    "Traceability statement — Appendix A, page 11"
+    (Link annotation: Appendix A, page 11: Traceability statement)
+  Link Placement=/Block
+    "Open Appendix A from the beginning"
+    (Link annotation: Appendix A, opened at its first page)
+  P
+    "Links resolve relative to this file. Keep the pair together."

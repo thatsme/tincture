@@ -93,6 +93,11 @@ test suite will see, and what to do.
 - **qpdf reads every example PDF in CI**, those that claim no standard too.
 - **Text contrast is checked in CI** on every PDF/UA example, against WCAG 2's
   4.5:1 and 3:1, form fields included. veraPDF does not check it.
+- **Every testable way to fail PDF/UA-1 is tried in CI.** For each of the 134
+  such conditions of the Matterhorn Protocol 1.1, a PDF with that fault has to
+  be noticed: by veraPDF, by a check of the project's own, or by the record of
+  how each example reads. The README gives the numbers, and names the 18
+  veraPDF rules that have nothing to check in the examples.
 - **`attached_files.exs`**, the first example at PDF/A-3. CI validates it at 3b
   and 3u, and reads the attached files back with pikepdf and PDFium.
 - **Two documents:** a guide to electronic invoices, whose code the tests run,

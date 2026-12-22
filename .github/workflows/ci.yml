@@ -522,6 +522,16 @@ jobs:
           $CHECKS scripts/ua_check.py --calibrate
           $CHECKS scripts/ua_check.py
 
+      # What a screen reader is given, against the reviewed records.
+      - name: Check that the PDF/UA examples read as recorded
+        run: $CHECKS scripts/reading_check.py
+
+      # Every fault the Matterhorn Protocol lists, put into a file, has to be
+      # noticed. The README's count of the rules that had something to check
+      # is held to veraPDF's report here too.
+      - name: Prove that every PDF/UA fault is noticed
+        run: sh scripts/matterhorn_check.sh
+
       # No validator reads the connection between a widget and its Form
       # element as a whole: /OBJR one way, /StructParent and the parent tree
       # the other. This follows it in the bytes, and fails the job on any

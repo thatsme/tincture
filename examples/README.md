@@ -132,7 +132,7 @@ are marked with `Tincture.artifact/2`, so a reader skips them instead of
 announcing them as content.
 
 **Validated.** Passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit;
-at 0.5.0: 106 of 106 rules, 1698 of 1698 checks. PAC 2026.1 audit, 2026-11-10,
+at 0.5.0: 106 of 106 rules, 1686 of 1686 checks. PAC 2026.1 audit, 2026-11-10,
 on the file at `7688995`: passed.
 
     verapdf --flavour ua1 examples/output/accessible.pdf

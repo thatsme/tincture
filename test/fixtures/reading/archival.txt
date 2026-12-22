@@ -1,0 +1,73 @@
+title: Calibration certificate NGI-C-4471
+language: en-GB
+role map: <>
+Document
+  H1
+    "Calibration certificate"
+  P
+    "Northgate Instruments Ltd · NGI-C-4471"
+  Figure Alt='The Northgate Instruments calibration seal: a blue ring around a pale disc.' BBox=[483 718 539 774] Placement=/Block
+    (drawing)
+  Sect
+    H2
+      "STATEMENT OF TRACEABILITY"
+    P
+      "The instrument identified below was calibrated against standards traceable to national measurement standards. This certificate records the results as found and as left, and is retained for the period required by the quality management system. It may not be reproduced except in full."
+  Sect
+    H2
+      "INSTRUMENT AND CONDITIONS"
+    Table
+      THead
+        TR
+          TH Scope=/Column
+            "Field"
+          TH Scope=/Column
+            "Value"
+      TBody
+        TR
+          TD
+            "Certificate number"
+          TD
+            "NGI-C-4471"
+        TR
+          TD
+            "Instrument"
+          TD
+            "Flow meter FM-220, serial 88-41207"
+        TR
+          TD
+            "Calibrated on"
+          TD
+            "18 July 2026"
+        TR
+          TD
+            "Next due"
+          TD
+            "18 July 2027"
+        TR
+          TD
+            "Procedure"
+          TD
+            "NGI-WI-08 rev 4"
+        TR
+          TD
+            "Ambient"
+          TD
+            "20.4 °C, 44% RH"
+  Sect
+    H2
+      "DISPLAY CHECK"
+    P
+      "The display was checked against the colour-bar pattern."
+    Figure Alt="The SMPTE colour-bar test pattern as shown on the instrument's display: seven vertical bars from grey to blue above a greyscale ramp." BBox=[56 245 152 299] Placement=/Block
+      (drawing)
+  Sect
+    H2
+      "AUTHORISED BY"
+    P
+      "R. Aldiss, Calibration Engineer"
+    P
+      "Retained under ISO/IEC 17025. Archived as PDF/A-2a."
+    Link Placement=/Block
+      "See the accessibility checklist, page 1"
+      (Link annotation: compliant.pdf, the PDF/UA checklist archived alongside this report)

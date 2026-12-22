@@ -1,0 +1,86 @@
+title: Invoice NGI-2026-0418
+language: en-GB
+role map: <>
+Document
+  H1
+    "Invoice NGI-2026-0418"
+  P
+    "Issued 22 December 2026 · Delivered 18 December 2026"
+  H2
+    "FROM"
+  P
+    "Northgate Instruments GmbH Speicherweg 7 20457 Hamburg, Germany VAT ID DE123456789"
+  H2
+    "TO"
+  P
+    "Harlow Prozesstechnik GmbH Industriestraße 14 50735 Köln, Germany VAT ID DE987654321"
+  H2
+    "SERVICES"
+  Table
+    THead
+      TR
+        TH Scope=/Column
+          "Description"
+        TH Scope=/Column
+          "Quantity"
+        TH Scope=/Column
+          "Unit price EUR"
+        TH Scope=/Column
+          "Amount EUR"
+    TBody
+      TR
+        TD
+          "Calibration of flow meter FM-220"
+        TD
+          "2 pcs"
+        TD
+          "340.00"
+        TD
+          "680.00"
+      TR
+        TD
+          "Replacement sensor housing, stainless"
+        TD
+          "4 pcs"
+        TD
+          "112.50"
+        TD
+          "450.00"
+      TR
+        TD
+          "Engineer on site"
+        TD
+          "6 hours"
+        TD
+          "95.00"
+        TD
+          "570.00"
+  H2
+    "TOTALS"
+  Table
+    THead
+      TR
+        TH Scope=/Column
+          "Total"
+        TH Scope=/Column
+          "Amount EUR"
+    TBody
+      TR
+        TD
+          "Net total"
+        TD
+          "1700.00"
+      TR
+        TD
+          "VAT 19% on 1700.00"
+        TD
+          "323.00"
+      TR
+        TD
+          "Total due"
+        TD
+          "2023.00"
+  H2
+    "PAYMENT"
+  P
+    "Please pay 2023.00 EUR by 21 January 2027 by SEPA credit transfer. IBAN DE89370400440532013000"

@@ -1,0 +1,59 @@
+title: Regional performance, Q2 2026
+language: en-GB
+role map: <>
+Document
+  H1
+    "Regional performance"
+  P
+    "Second quarter, 2026 · Northgate Instruments Ltd"
+  Sect
+    H2
+      "SUMMARY"
+    P
+      "Revenue grew in three of four regions during the second quarter. Scotland returned the strongest growth following the Aberdeen service contract, while the South West declined slightly against a strong comparative period. The figures below exclude intra-group transfers and are stated before tax."
+  Sect
+    H2
+      "REVENUE BY REGION"
+    Table
+      THead
+        TR
+          TH Scope=/Column
+            "Region"
+          TH Scope=/Column
+            "Revenue (GBP)"
+          TH Scope=/Column
+            "Change"
+      TBody
+        TR
+          TD
+            "North"
+          TD
+            "1,204,880"
+          TD
+            "+9.2%"
+        TR
+          TD
+            "Midlands"
+          TD
+            "986,140"
+          TD
+            "+4.1%"
+        TR
+          TD
+            "South West"
+          TD
+            "742,300"
+          TD
+            "-1.8%"
+        TR
+          TD
+            "Scotland"
+          TD
+            "531,905"
+          TD
+            "+12.6%"
+  Sect
+    H2
+      "REVENUE, RELATIVE"
+    Figure Alt='Bar chart comparing quarterly revenue by region. North is highest at 1,204,880 pounds, followed by Midlands at 986,140, South West at 742,300 and Scotland at 531,905.' BBox=[50 224.125 312 360.0] Placement=/Block
+      "North Midlands South West Scotland"
