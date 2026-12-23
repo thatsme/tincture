@@ -607,21 +607,23 @@ currently holds everything at once. What that costs is measured in
   in export time at 1,000 pages, none measurable at 100. It does not reduce
   the peak: a 1,000-page export still adds about 0.9 GB to the VM, which is
   what a streaming export has to bound.
-- **Known limit: layout time on long input.** Laying out text grows faster
-  than linearly in the length of the input. Measured in 0.4.0, on the
-  machine above:
-  - `Layout.Template.render_document/4`, one page (`max_pages: 1`) from
-    1,100, 4,400 and 8,800 words of input: 0.05 s, 0.78 s and 5.9 s;
-  - the whole document: 5 pages from 5,500 words in 7.5 s, 10 pages from
-    11,000 words in 72.7 s, and 20 pages did not finish in 280 s;
-  - page by page, one `render/4` call on its own 1,000 words per page, as
-    the memory figures above were built: 10 pages in 0.92 s, 100 pages in
-    18–27 s and 1,000 pages in 337–342 s, so still superlinear in the page
-    count.
+- **Layout time on long text, since 0.5.3.** Through 0.5.2 the time to lay
+  out text grew faster than the text. The causes and the changes are in
+  [the design](docs/design/0.5.3-layout-time.md). On one machine:
 
-  A long document is built page by page today, and the build, not the
-  export, is what makes a thousand-page run slow. The cause has not been
-  diagnosed; that is the work planned for 0.5.3.
+  | | Before | 0.5.3 |
+  |---|---|---|
+  | `Layout.Template.render_document/4`, 8,000 words in Times-Roman | over 20 s (0.5.2) | 0.3 s |
+  | a paragraph of 2,000 words, `line_break: :optimal` | 8 s (0.5.2) | 0.2 s |
+  | 1,000 pages, one `render/4` call each, embedded font | 337–342 s (0.4.0) | 69 s |
+
+  CI checks that twice the text does not take three times the work or the
+  memory, in each function that lays out text.
+- **Known limits: page results and tables.** `render_document/4` returns, for
+  every page, all the text after it, so its memory grows with the square of
+  the page count; a document of many hundreds of pages is better built page by
+  page. `Layout.Table.render/6` takes more than twice as long for twice the
+  rows, when one call draws very many.
 
 ## 10. Reading PDFs
 

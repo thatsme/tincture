@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Long text is laid out in time that grows with its length.** Until now, twice
+the text could take four times as long or more. Nothing else changes: no
+function, option or result, and every document comes out as it did in 0.5.2.
+
+### Fixed
+
+- **`Layout.Template.render_document/4`** laid out all the remaining text again
+  on every page. A document of 8,000 words in Times-Roman takes 0.3 s; 0.5.2
+  had not finished it after 20 s.
+- **`line_break: :optimal`** takes 0.2 s for a paragraph of 2,000 words instead
+  of 8 s.
+- **Building a document page by page** no longer slows down as the document
+  grows. 1,000 pages of 945 words in an embedded font take 69 s; a similar
+  document took 337 s in 0.4.0.
+- `RichText`, `Typography.layout_paragraph/3`, `Tincture.text_paragraph/6`,
+  `Layout.Box` and `LineBreak.break_text/5` are faster on long text for the same
+  reasons ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.3-layout-time.md)).
+
+### Known limits
+
+- The result of `render_document/4` holds, for every page, all the text after
+  it, so its memory still grows with the square of the page count. For many
+  hundreds of pages, build page by page with `render/4`.
+- `Layout.Table.render/6` still takes more than twice as long for twice the
+  rows, when one call draws very many.
+
 ## [0.5.2] — 2026-12-23
 
 **Characters missing from a TrueType subset, variants, and field text cut

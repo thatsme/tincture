@@ -42,6 +42,7 @@ defmodule Tincture.Layout.Box do
   """
 
   alias Tincture.Font.Context
+  alias Tincture.Layout.Flow
   alias Tincture.PDF
   alias Tincture.PDF.Ops
   alias Tincture.Typography
@@ -49,7 +50,6 @@ defmodule Tincture.Layout.Box do
   alias Tincture.Typography.Line
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Break
-  alias Tincture.Typography.RichText.Run
   alias Tincture.Typography.RichText.Space
   alias Tincture.Typography.RichText.Word
 
@@ -109,11 +109,16 @@ defmodule Tincture.Layout.Box do
       when is_number(x) and is_number(y) and is_number(width) and width > 0 and is_number(height) and
              height > 0 and is_list(opts) do
     Tincture.Options.warn_unknown(opts, "Tincture.Layout.Box.flow_text/7", flow_options())
-    Ops.check_missing_glyphs(fn -> draw_flow_text(pdf, x, y, width, height, rich_text, opts) end)
+
+    Ops.check_missing_glyphs(fn ->
+      flow = Flow.new(rich_text, Context.from_pdf(pdf))
+      {next_pdf, result, _rest} = draw_box(pdf, {x, y, width, height}, flow, opts)
+      {next_pdf, result}
+    end)
   end
 
   # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(CyclomaticComplexity|FunctionArity)$/
-  defp draw_flow_text(pdf, x, y, width, height, rich_text, opts) do
+  defp draw_box(pdf, {x, y, width, height}, flow, opts) do
     rotate = Keyword.get(opts, :rotate)
 
     if not is_nil(rotate) and not is_number(rotate) do
@@ -124,31 +129,14 @@ defmodule Tincture.Layout.Box do
     tag = Keyword.get(opts, :tag_as, :p)
     layout_opts = Tincture.Options.known(opts, Typography.layout_options())
 
-    # Widths were measured when the rich text was built, which may have been
-    # before this document existed - and embedded font metrics live on the
-    # document. Re-measuring here is what lets an embedded font be laid out.
-    rich_text = RichText.remeasure(rich_text, Context.from_pdf(pdf))
-    line_height = resolve_line_height(rich_text, layout_opts)
+    line_height = resolve_line_height(flow, layout_opts)
     max_lines = floor(height / line_height)
-
-    result =
-      if max_lines < 1 do
-        spill = Typography.layout_paragraph(rich_text, width, layout_opts)
-
-        %LayoutResult{
-          lines: [],
-          spill_lines: spill,
-          spill_text: Enum.map_join(spill, "\n", & &1.text),
-          overflow?: spill != []
-        }
-      else
-        Typography.layout_paragraph_with_spill(rich_text, width, max_lines, layout_opts)
-      end
+    {result, rest} = Flow.layout(flow, width, max_lines, layout_opts)
 
     rendered_pdf =
       maybe_tag(pdf, tagging?, tag, fn acc -> render_lines(acc, x, y, result.lines, rotate) end)
 
-    {rendered_pdf, result}
+    {rendered_pdf, result, rest}
   end
 
   # Defaults to tagging only when the caller is already tagging, as
@@ -193,71 +181,54 @@ defmodule Tincture.Layout.Box do
       when is_list(boxes) and is_list(opts) do
     Tincture.Options.warn_unknown(opts, "Tincture.Layout.Box.flow_across_boxes/4", flow_options())
     opts = Tincture.Options.known(opts, flow_options())
-    Ops.check_missing_glyphs(fn -> draw_flow_across_boxes(pdf, rich_text, boxes, opts) end)
+
+    Ops.check_missing_glyphs(fn ->
+      flow = Flow.new(rich_text, Context.from_pdf(pdf))
+      {next_pdf, result, _rest} = draw_across_boxes(pdf, flow, boxes, opts)
+      {next_pdf, result}
+    end)
   end
 
-  # credo:disable-for-next-line Credo.Check.Refactor.ABCSize
-  defp draw_flow_across_boxes(pdf, rich_text, boxes, opts) do
-    {final_pdf, final_rich, box_results, boxes_used} =
-      Enum.reduce_while(boxes, {pdf, rich_text, [], 0}, fn box,
-                                                           {acc_pdf, current_rich, results, used} ->
-        if rich_blank?(current_rich) do
-          {:halt, {acc_pdf, current_rich, results, used}}
-        else
-          {x, y, width, height} = validate_box(box)
-          {next_pdf, result} = flow_text(acc_pdf, x, y, width, height, current_rich, opts)
-
-          next_results = results ++ [result]
-          next_used = used + 1
-
-          # credo:disable-for-next-line Credo.Check.Refactor.Nesting
-          if result.overflow? do
-            next_rich = rich_from_spill_lines(result.spill_lines)
-            {:cont, {next_pdf, next_rich, next_results, next_used}}
-          else
-            {:halt, {next_pdf, empty_rich_text(), next_results, next_used}}
-          end
-        end
+  # Draws the text on, for flow_across_boxes/4 and, page after page, for
+  # Tincture.Layout.Template. Returns the text left over as well.
+  @doc false
+  @spec draw_across_boxes(PDF.t(), Flow.t(), [box()], [option()]) ::
+          {PDF.t(), FlowResult.t(), Flow.t() | nil}
+  def draw_across_boxes(pdf, flow, boxes, opts) do
+    {pdf, rest, results} =
+      Enum.reduce_while(boxes, {pdf, flow, []}, fn box, {pdf, flow, results} ->
+        if Flow.blank?(flow),
+          do: {:halt, {pdf, flow, results}},
+          else: pdf |> draw_box(validate_box(box), flow, opts) |> next_box(results)
       end)
 
-    spill_text = rich_to_text(final_rich)
+    spill_text = if rest, do: Flow.text(rest), else: ""
 
-    flow_result = %FlowResult{
-      box_results: box_results,
-      boxes_used: boxes_used,
+    result = %FlowResult{
+      box_results: Enum.reverse(results),
+      boxes_used: length(results),
       overflow?: spill_text != "",
       spill_text: spill_text
     }
 
-    {final_pdf, flow_result}
+    {pdf, result, rest}
   end
 
-  defp resolve_line_height(%RichText{} = rich_text, opts) do
+  defp next_box({pdf, %{overflow?: true} = result, rest}, results),
+    do: {:cont, {pdf, rest, [result | results]}}
+
+  defp next_box({pdf, result, _rest}, results), do: {:halt, {pdf, nil, [result | results]}}
+
+  defp resolve_line_height(flow, opts) do
     case Keyword.get(opts, :line_height) do
-      value when is_number(value) and value > 0 ->
-        value * 1.0
-
-      nil ->
-        rich_text
-        |> max_run_size()
-        |> Kernel.*(1.2)
-
-      _ ->
-        raise ArgumentError, "line_height must be a positive number"
+      value when is_number(value) and value > 0 -> value * 1.0
+      nil -> Flow.size(flow) * 1.2
+      _ -> raise ArgumentError, "line_height must be a positive number"
     end
   end
 
-  defp max_run_size(%RichText{} = rich_text) do
-    max_size =
-      Enum.reduce(rich_text.runs, 0, fn run, acc ->
-        max(acc, Map.get(run, :size, 0))
-      end)
-
-    if max_size > 0, do: max_size, else: 12
-  end
-
   defp render_lines(pdf, base_x, base_y, lines, rotate) do
-    Enum.reduce(lines, pdf, fn %Line{} = line, acc_pdf ->
+    PDF.append_each(pdf, lines, fn %Line{} = line, acc_pdf ->
       render_line(acc_pdf, base_x + line.x, base_y + line.y, line.tokens, rotate)
     end)
   end
@@ -304,48 +275,5 @@ defmodule Tincture.Layout.Box do
 
   defp validate_box(other) do
     raise ArgumentError, "invalid box tuple: #{inspect(other)}"
-  end
-
-  defp rich_from_spill_lines([]), do: empty_rich_text()
-
-  defp rich_from_spill_lines(lines) do
-    last_index = length(lines) - 1
-
-    tokens =
-      lines
-      |> Enum.with_index()
-      |> Enum.flat_map(fn {%Line{} = line, idx} ->
-        if idx < last_index do
-          line.tokens ++ [%Break{}]
-        else
-          line.tokens
-        end
-      end)
-
-    case tokens do
-      [] -> empty_rich_text()
-      _ -> RichText.from_tokens(tokens)
-    end
-  end
-
-  defp rich_blank?(%RichText{} = rich) do
-    String.trim(rich_to_text(rich)) == ""
-  end
-
-  defp rich_to_text(%RichText{} = rich) do
-    case rich.tokens do
-      [] ->
-        Enum.map_join(rich.runs, "", fn %Run{text: text} -> text end)
-
-      tokens ->
-        Enum.map_join(tokens, "", fn
-          %Break{} -> "\n"
-          token -> Map.get(token, :text, "")
-        end)
-    end
-  end
-
-  defp empty_rich_text do
-    %RichText{runs: [], tokens: []}
   end
 end

@@ -33,8 +33,10 @@ defmodule Tincture.Layout.Template do
       </document>
   """
 
+  alias Tincture.Font.Context
   alias Tincture.Layout.Box
   alias Tincture.Layout.Box.FlowResult
+  alias Tincture.Layout.Flow
   alias Tincture.PDF
   alias Tincture.PDF.Ops
   alias Tincture.PDF.Page
@@ -290,11 +292,16 @@ defmodule Tincture.Layout.Template do
   def render(%PDF{} = pdf, %__MODULE__{} = template, %RichText{} = rich_text, opts \\ [])
       when is_list(opts) do
     Tincture.Options.warn_unknown(opts, "Tincture.Layout.Template.render/4", render_options())
-    Ops.check_missing_glyphs(fn -> draw_page(pdf, template, rich_text, opts) end)
+
+    Ops.check_missing_glyphs(fn ->
+      flow = Flow.new(rich_text, Context.from_pdf(pdf))
+      {next_pdf, result, _rest} = draw_page(pdf, template, flow, opts)
+      {next_pdf, result}
+    end)
   end
 
   # credo:disable-for-next-line Credo.Check.Refactor.ABCSize
-  defp draw_page(pdf, template, rich_text, opts) do
+  defp draw_page(pdf, template, flow, opts) do
     page_number = normalize_positive_integer(Keyword.get(opts, :page_number, 1), :page_number)
 
     page_total =
@@ -346,8 +353,8 @@ defmodule Tincture.Layout.Template do
           end)
       end
 
-    {rendered_pdf, flow_result} =
-      Box.flow_across_boxes(with_footer, rich_text, template.body_boxes, flow_opts)
+    {rendered_pdf, flow_result, rest} =
+      Box.draw_across_boxes(with_footer, flow, template.body_boxes, flow_opts)
 
     result = %RenderResult{
       body_flow: flow_result,
@@ -355,7 +362,7 @@ defmodule Tincture.Layout.Template do
       spill_text: flow_result.spill_text
     }
 
-    {rendered_pdf, result}
+    {rendered_pdf, result, rest}
   end
 
   # Mirrors `Tincture.Layout.Box` and `Tincture.Layout.Table`: mark up only when
@@ -418,34 +425,32 @@ defmodule Tincture.Layout.Template do
     page_total = Keyword.get(opts, :page_total)
     _ = page_total
 
-    {final_pdf, final_rich, page_results} =
-      Enum.reduce_while(0..(max_pages - 1), {pdf, rich_text, []}, fn idx,
-                                                                     {acc_pdf, current_rich,
-                                                                      results} ->
-        current_pdf = if idx == 0, do: acc_pdf, else: Tincture.add_page(acc_pdf)
+    flow = Flow.new(rich_text, Context.from_pdf(pdf))
+    flow_opts = Tincture.Options.known(opts, Box.flow_options())
+
+    {final_pdf, rest, page_results} =
+      Enum.reduce_while(0..(max_pages - 1), {pdf, flow, []}, fn idx, {pdf, flow, results} ->
+        {pdf, flow} =
+          if idx == 0, do: {pdf, flow}, else: {Tincture.add_page(pdf), Flow.restyle(flow)}
+
         page_number = page_number_start + idx
 
-        render_opts =
-          opts
-          |> Tincture.Options.known(Box.flow_options())
+        page_opts =
+          flow_opts
           |> Keyword.put(:page_number, page_number)
           |> Keyword.put(:page_total, normalize_page_total(page_total, page_number))
 
-        {next_pdf, page_result} = render(current_pdf, template, current_rich, render_opts)
-        next_results = results ++ [page_result]
+        {pdf, result, rest} = draw_page(pdf, template, flow, page_opts)
 
-        if page_result.overflow? do
-          next_rich = rich_from_spill(page_result.spill_text, current_rich)
-          {:cont, {next_pdf, next_rich, next_results}}
-        else
-          {:halt, {next_pdf, empty_rich_text(), next_results}}
-        end
+        if result.overflow?,
+          do: {:cont, {pdf, rest, [result | results]}},
+          else: {:halt, {pdf, nil, [result | results]}}
       end)
 
-    spill_text = rich_to_text(final_rich)
+    spill_text = if rest, do: Flow.text(rest), else: ""
 
     result = %DocumentResult{
-      page_results: page_results,
+      page_results: Enum.reverse(page_results),
       pages_used: length(page_results),
       overflow?: spill_text != "",
       spill_text: spill_text
@@ -566,35 +571,6 @@ defmodule Tincture.Layout.Template do
 
   defp normalize_page_total(value, _page_number) do
     normalize_positive_integer(value, :page_total)
-  end
-
-  defp rich_from_spill("", _template_rich), do: empty_rich_text()
-
-  defp rich_from_spill(spill_text, %RichText{} = template_rich) do
-    case template_rich.runs do
-      [first | _] ->
-        RichText.from_plain(spill_text, font: first.font, size: first.size, style: first.style)
-
-      [] ->
-        RichText.from_plain(spill_text)
-    end
-  end
-
-  defp rich_to_text(%RichText{} = rich) do
-    case rich.tokens do
-      [] ->
-        Enum.map_join(rich.runs, "", & &1.text)
-
-      tokens ->
-        Enum.map_join(tokens, "", fn
-          %{kind: :line} -> "\n"
-          token -> Map.get(token, :text, "")
-        end)
-    end
-  end
-
-  defp empty_rich_text do
-    %RichText{runs: [], tokens: []}
   end
 
   defp parse_xml_doc(xml) do

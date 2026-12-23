@@ -36,10 +36,8 @@ defmodule Tincture.Typography.LineBreak do
         add_word(word, acc_lines, acc_current, font_name, font_size, max_width, opts, context)
       end)
 
-    case current do
-      "" -> lines
-      _ -> lines ++ [current]
-    end
+    # The lines are collected last first.
+    Enum.reverse(if current == "", do: lines, else: [current | lines])
   end
 
   # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
@@ -48,11 +46,9 @@ defmodule Tincture.Typography.LineBreak do
       [] ->
         {lines, ""}
 
-      [single] ->
-        {lines, single}
-
-      many ->
-        {lines ++ Enum.slice(many, 0, length(many) - 1), List.last(many)}
+      parts ->
+        [last | full] = Enum.reverse(parts)
+        {full ++ lines, last}
     end
   end
 
@@ -63,7 +59,7 @@ defmodule Tincture.Typography.LineBreak do
     if fits?(candidate, font_name, font_size, max_width, context) do
       {lines, candidate}
     else
-      add_word(word, lines ++ [current], "", font_name, font_size, max_width, opts, context)
+      add_word(word, [current | lines], "", font_name, font_size, max_width, opts, context)
     end
   end
 
@@ -128,14 +124,11 @@ defmodule Tincture.Typography.LineBreak do
       if current == "" or fits?(candidate, font_name, font_size, max_width, context) do
         {parts, candidate}
       else
-        {parts ++ [current], grapheme}
+        {[current | parts], grapheme}
       end
     end)
     |> then(fn {parts, current} ->
-      case current do
-        "" -> parts
-        _ -> parts ++ [current]
-      end
+      Enum.reverse(if current == "", do: parts, else: [current | parts])
     end)
   end
 

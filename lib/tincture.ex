@@ -2774,7 +2774,7 @@ defmodule Tincture do
     lines = Typography.layout_paragraph(rich_text, max_width, layout_opts)
 
     Ops.check_missing_glyphs(fn ->
-      Enum.reduce(lines, pdf, fn %Line{} = line, acc_pdf ->
+      PDF.append_each(pdf, lines, fn %Line{} = line, acc_pdf ->
         render_line(
           acc_pdf,
           x + line.x,

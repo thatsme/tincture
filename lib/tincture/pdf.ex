@@ -346,24 +346,20 @@ defmodule Tincture.PDF do
 
   # The one place operations are written into the document. `operations`
   # mirrors the current stream's, so it is kept in step here.
-  defp append_to_stream(%__MODULE__{} = pdf, {:page, page_number} = key, ops) do
-    updated_ops = stream_operations(pdf, key) ++ ops
-    pages = Map.put(pdf.pages, page_number, updated_ops)
+  defp append_to_stream(%__MODULE__{} = pdf, key, ops),
+    do: put_stream(pdf, key, stream_operations(pdf, key) ++ ops)
 
-    operations =
-      if key == current_stream(pdf), do: updated_ops, else: pdf.operations
+  defp put_stream(%__MODULE__{} = pdf, key, ops) do
+    pdf = if key == current_stream(pdf), do: %__MODULE__{pdf | operations: ops}, else: pdf
 
-    %__MODULE__{pdf | pages: pages, operations: operations}
-  end
+    case key do
+      {:page, number} ->
+        %__MODULE__{pdf | pages: Map.put(pdf.pages, number, ops)}
 
-  defp append_to_stream(%__MODULE__{} = pdf, {:xobject, name} = key, ops) do
-    updated_ops = stream_operations(pdf, key) ++ ops
-    xobjects = Map.update!(pdf.form_xobjects, name, &%{&1 | operations: updated_ops})
-
-    operations =
-      if key == current_stream(pdf), do: updated_ops, else: pdf.operations
-
-    %__MODULE__{pdf | form_xobjects: xobjects, operations: operations}
+      {:xobject, name} ->
+        xobjects = Map.update!(pdf.form_xobjects, name, &%{&1 | operations: ops})
+        %__MODULE__{pdf | form_xobjects: xobjects}
+    end
   end
 
   # The other writer of `operations`: when the current stream changes, the
@@ -451,6 +447,30 @@ defmodule Tincture.PDF do
   @spec append_current_op(t(), op()) :: t()
   def append_current_op(%__MODULE__{} = pdf, op) do
     append_to_stream(pdf, current_stream(pdf), [op])
+  end
+
+  # Draws each of `items` with `fun` and appends it all in one step. Appending
+  # copies the operations already there, and drawing text searches them for an
+  # open path, so a text drawn word by word on the page itself would cost more
+  # for each word already on it. With a path open, `fun` draws on the page as it
+  # is, and is refused there.
+  @doc false
+  @spec append_each(t(), [item], (item, t() -> t())) :: t() when item: term()
+  def append_each(%__MODULE__{} = pdf, items, fun) do
+    key = current_stream(pdf)
+    before = stream_operations(pdf, key)
+
+    if Tincture.PDF.Ops.path_open?(before) do
+      Enum.reduce(items, pdf, fun)
+    else
+      {drawn, pdf} =
+        Enum.map_reduce(items, pdf, fn item, pdf ->
+          pdf = fun.(item, put_stream(pdf, key, []))
+          {stream_operations(pdf, key), pdf}
+        end)
+
+      put_stream(pdf, key, Enum.concat([before | drawn]))
+    end
   end
 
   ## Form XObjects

@@ -122,8 +122,10 @@ defmodule Tincture.Typography do
   # paragraph, so an unresolved font is an error here rather than a guess.
   # Embedded fonts are unresolvable until a document is known, which is why
   # `Tincture.text_paragraph/6` re-measures before it gets this far.
-  defp ensure_measured!(%RichText{} = rich) do
-    case RichText.unmeasured_fonts(rich) do
+  @doc false
+  @spec ensure_measured!([String.t()]) :: :ok
+  def ensure_measured!(fonts) do
+    case fonts do
       [] ->
         :ok
 
@@ -185,34 +187,53 @@ defmodule Tincture.Typography do
       @layout_options
     )
 
-    ensure_measured!(rich)
-    align = Keyword.get(opts, :align, :left)
+    rich |> RichText.unmeasured_fonts() |> ensure_measured!()
+    settings = line_settings(opts)
+    lines = break_lines(rich.tokens, max_width, settings)
+    last_index = length(lines) - 1
+
+    lines
+    |> Enum.with_index(&align_line(&1, max_width, settings, &2 == last_index))
+    |> place_lines(settings)
+  end
+
+  # Layout in its steps, for Tincture.Layout.Flow, which keeps the lines that
+  # it has already broken: the options read and checked, the lines broken, a
+  # line justified, and the lines placed.
+  @doc false
+  @spec line_settings([option()]) :: map()
+  def line_settings(opts) do
     line_break = normalize_line_break(Keyword.get(opts, :line_break, :greedy))
 
-    justify_space_tuning = %{
-      max_multiplier:
-        normalize_justify_max_space_multiplier(
-          Keyword.get(opts, :justify_max_space_multiplier, :infinity)
-        ),
-      min_multiplier:
-        normalize_justify_min_space_multiplier(
-          Keyword.get(opts, :justify_min_space_multiplier, 1.0)
-        )
+    %{
+      align: Keyword.get(opts, :align, :left),
+      line_break: line_break,
+      line_height: Keyword.get(opts, :line_height),
+      tuning: %{
+        max_multiplier:
+          normalize_justify_max_space_multiplier(
+            Keyword.get(opts, :justify_max_space_multiplier, :infinity)
+          ),
+        min_multiplier:
+          normalize_justify_min_space_multiplier(
+            Keyword.get(opts, :justify_min_space_multiplier, 1.0)
+          )
+      },
+      penalties: if(line_break == :optimal, do: optimal_penalties(opts))
     }
+  end
 
-    lines =
-      case line_break do
-        :greedy -> greedy_lines(rich.tokens, max_width, align, justify_space_tuning)
-        :optimal -> optimal_lines(rich.tokens, max_width, align, opts, justify_space_tuning)
-      end
+  @doc false
+  @spec break_lines([RichText.token()], number(), map()) :: [Line.t()]
+  def break_lines(tokens, max_width, %{line_break: :greedy} = settings),
+    do: greedy_lines(tokens, max_width, settings.align, settings.tuning)
 
-    lines =
-      case align do
-        :justified -> justify_lines(lines, max_width, justify_space_tuning)
-        _ -> lines
-      end
-
-    place_lines(lines, opts)
+  def break_lines(tokens, max_width, %{line_break: :optimal} = settings) do
+    tokens
+    |> split_paragraph_tokens()
+    |> Enum.flat_map(
+      &optimal_paragraph_lines(&1, max_width, settings.align, settings.penalties, settings.tuning)
+    )
   end
 
   defp normalize_line_break(:greedy), do: :greedy
@@ -237,34 +258,16 @@ defmodule Tincture.Typography do
   defp normalize_justify_min_space_multiplier(_other),
     do: raise(ArgumentError, "justify_min_space_multiplier must be > 0 and <= 1.0")
 
+  # The line being filled: its tokens, last first, and their running totals.
+  @empty_line %{tokens: [], width: 0.0, space_count: 0, space_width: 0.0}
+
   defp greedy_lines(tokens, max_width, align, justify_space_tuning) do
-    {lines, current_tokens, _current_width} =
-      Enum.reduce(tokens, {[], [], 0.0}, fn token, {acc_lines, acc_tokens, acc_width} ->
-        reduce_token(
-          token,
-          max_width,
-          align,
-          justify_space_tuning,
-          acc_lines,
-          acc_tokens,
-          acc_width
-        )
+    {lines, current} =
+      Enum.reduce(tokens, {[], @empty_line}, fn token, {lines, current} ->
+        reduce_token(token, max_width, align, justify_space_tuning, lines, current)
       end)
 
-    case emit_line(current_tokens, max_width, align) do
-      nil -> lines
-      line -> lines ++ [line]
-    end
-  end
-
-  defp optimal_lines(tokens, max_width, align, opts, justify_space_tuning) do
-    penalties = optimal_penalties(opts)
-
-    tokens
-    |> split_paragraph_tokens()
-    |> Enum.flat_map(fn paragraph_tokens ->
-      optimal_paragraph_lines(paragraph_tokens, max_width, align, penalties, justify_space_tuning)
-    end)
+    current |> emit_line(max_width, align, lines) |> Enum.reverse()
   end
 
   defp optimal_penalties(opts) do
@@ -292,7 +295,10 @@ defmodule Tincture.Typography do
   defp normalize_optimal_cost_model(_other),
     do: raise(ArgumentError, "optimal_cost_model must be :quadratic or :box_glue")
 
-  defp split_paragraph_tokens(tokens) do
+  # The tokens between line breaks. Two breaks in a row add nothing.
+  @doc false
+  @spec split_paragraph_tokens([RichText.token()]) :: [[RichText.token()]]
+  def split_paragraph_tokens(tokens) do
     {paragraphs_rev, current_rev} =
       Enum.reduce(tokens, {[], []}, fn
         %Break{}, {acc_paragraphs, []} ->
@@ -363,6 +369,21 @@ defmodule Tincture.Typography do
       Enum.reduce((n - 1)..0//-1, {base_costs, %{}}, fn idx, {cost_acc, next_acc} ->
         start_idx = skip_leading_spaces_index(line_index, idx)
 
+        # The same for every state, so found once.
+        candidates =
+          if start_idx == idx,
+            do:
+              line_candidates(
+                line_index,
+                idx,
+                cost_acc,
+                max_width,
+                align,
+                penalties,
+                justify_space_tuning
+              ),
+            else: []
+
         Enum.reduce(fitness_classes, {cost_acc, next_acc}, fn prev_cls, {cost_acc2, next_acc2} ->
           Enum.reduce(hyphen_states, {cost_acc2, next_acc2}, fn prev_hyphen,
                                                                 {cost_acc3, next_acc3} ->
@@ -388,94 +409,6 @@ defmodule Tincture.Typography do
                 }
 
               true ->
-                candidates =
-                  Enum.reduce((start_idx + 1)..n, [], fn end_idx, acc ->
-                    trimmed_end_idx = trim_trailing_spaces_index(line_index, start_idx, end_idx)
-
-                    if trimmed_end_idx <= start_idx do
-                      acc
-                    else
-                      width = range_width(line_index, start_idx, trimmed_end_idx)
-                      line_hyphen = line_ends_with_hyphen_index?(line_index, trimmed_end_idx)
-                      next_idx = skip_leading_spaces_index(line_index, end_idx)
-                      last_line? = next_idx >= n
-
-                      space_count = range_space_count(line_index, start_idx, trimmed_end_idx)
-
-                      space_total_width =
-                        range_space_width(line_index, start_idx, trimmed_end_idx)
-
-                      adjustment =
-                        line_adjustment_from_space_stats(
-                          width,
-                          max_width,
-                          align,
-                          justify_space_tuning,
-                          last_line?,
-                          space_count,
-                          space_total_width
-                        )
-
-                      if adjustment.fits? do
-                        adjusted_width = adjustment.adjusted_width
-                        line_cls = line_fitness_class(adjusted_width, max_width)
-
-                        case line_break_cost_from_space_stats(
-                               width,
-                               adjusted_width,
-                               max_width,
-                               align,
-                               last_line?,
-                               justify_space_tuning,
-                               penalties.cost_model,
-                               space_count,
-                               space_total_width
-                             ) do
-                          :infeasible ->
-                            acc
-
-                          line_cost ->
-                            remaining_cost =
-                              Map.get(cost_acc3, {next_idx, line_cls, line_hyphen}, :infinity)
-
-                            if remaining_cost == :infinity do
-                              acc
-                            else
-                              token_count =
-                                range_non_space_count(line_index, start_idx, trimmed_end_idx)
-
-                              base_penalty =
-                                line_cost +
-                                  if(next_idx >= n and start_idx > 0 and token_count == 1,
-                                    do: penalties.widow,
-                                    else: 0.0
-                                  ) +
-                                  if(start_idx == 0 and next_idx < n and token_count == 1,
-                                    do: penalties.orphan,
-                                    else: 0.0
-                                  ) +
-                                  if next_idx < n and line_hyphen,
-                                    do: penalties.hyphen,
-                                    else: 0.0
-
-                              [
-                                %{
-                                  next_idx: next_idx,
-                                  line_cls: line_cls,
-                                  line_hyphen: line_hyphen,
-                                  base_penalty: base_penalty,
-                                  remaining_cost: remaining_cost
-                                }
-                                | acc
-                              ]
-                            end
-                        end
-                      else
-                        acc
-                      end
-                    end
-                  end)
-
                 {best_cost, best_next_idx, best_line_cls, best_line_hyphen} =
                   Enum.reduce(candidates, {:infinity, nil, nil, nil}, fn candidate,
                                                                          {acc_cost, acc_next,
@@ -525,7 +458,120 @@ defmodule Tincture.Typography do
       end)
 
     _ = costs
-    build_spans(tokens, next_break, 0, :none, false, [])
+    build_spans(line_index, next_break, 0, :none, false, [])
+  end
+
+  # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(FunctionArity|CyclomaticComplexity|Nesting)$/
+  defp line_candidates(
+         %{n: n} = line_index,
+         start_idx,
+         costs,
+         max_width,
+         align,
+         penalties,
+         justify_space_tuning
+       ) do
+    line_index
+    |> possible_line_ends(start_idx, max_width)
+    |> Enum.reduce([], fn end_idx, acc ->
+      trimmed_end_idx = trim_trailing_spaces_index(line_index, start_idx, end_idx)
+
+      if trimmed_end_idx <= start_idx do
+        acc
+      else
+        width = range_width(line_index, start_idx, trimmed_end_idx)
+        line_hyphen = line_ends_with_hyphen_index?(line_index, trimmed_end_idx)
+        next_idx = skip_leading_spaces_index(line_index, end_idx)
+        last_line? = next_idx >= n
+
+        space_count = range_space_count(line_index, start_idx, trimmed_end_idx)
+
+        space_total_width =
+          range_space_width(line_index, start_idx, trimmed_end_idx)
+
+        adjustment =
+          line_adjustment_from_space_stats(
+            width,
+            max_width,
+            align,
+            justify_space_tuning,
+            last_line?,
+            space_count,
+            space_total_width
+          )
+
+        if adjustment.fits? do
+          adjusted_width = adjustment.adjusted_width
+          line_cls = line_fitness_class(adjusted_width, max_width)
+
+          case line_break_cost_from_space_stats(
+                 width,
+                 adjusted_width,
+                 max_width,
+                 align,
+                 last_line?,
+                 justify_space_tuning,
+                 penalties.cost_model,
+                 space_count,
+                 space_total_width
+               ) do
+            :infeasible ->
+              acc
+
+            line_cost ->
+              remaining_cost =
+                Map.get(costs, {next_idx, line_cls, line_hyphen}, :infinity)
+
+              if remaining_cost == :infinity do
+                acc
+              else
+                token_count =
+                  range_non_space_count(line_index, start_idx, trimmed_end_idx)
+
+                base_penalty =
+                  line_cost +
+                    if(next_idx >= n and start_idx > 0 and token_count == 1,
+                      do: penalties.widow,
+                      else: 0.0
+                    ) +
+                    if(start_idx == 0 and next_idx < n and token_count == 1,
+                      do: penalties.orphan,
+                      else: 0.0
+                    ) +
+                    if next_idx < n and line_hyphen,
+                      do: penalties.hyphen,
+                      else: 0.0
+
+                [
+                  %{
+                    next_idx: next_idx,
+                    line_cls: line_cls,
+                    line_hyphen: line_hyphen,
+                    base_penalty: base_penalty,
+                    remaining_cost: remaining_cost
+                  }
+                  | acc
+                ]
+              end
+          end
+        else
+          acc
+        end
+      end
+    end)
+  end
+
+  # Where a line from `start_idx` can end. A line cannot be narrower than its
+  # words, so the search stops once they alone are wider than the line. The
+  # point to spare is far above any rounding, so no end that fits is missed.
+  defp possible_line_ends(%{n: n, widths_add_up?: false}, start_idx, _max_width),
+    do: (start_idx + 1)..n//1
+
+  defp possible_line_ends(%{n: n} = line_index, start_idx, max_width) do
+    Enum.take_while((start_idx + 1)..n//1, fn end_idx ->
+      range_width(line_index, start_idx, end_idx) -
+        range_space_width(line_index, start_idx, end_idx) <= max_width + 1.0
+    end)
   end
 
   defp build_line_index(tokens) do
@@ -593,6 +639,7 @@ defmodule Tincture.Typography do
 
     %{
       n: n,
+      widths_add_up?: Enum.all?(tokens, &(&1.width >= 0)),
       prefix_width: prefix_width,
       prefix_space_count: prefix_space_count,
       prefix_space_width: prefix_space_width,
@@ -642,11 +689,10 @@ defmodule Tincture.Typography do
     elem(prefix_non_space_count, end_idx) - elem(prefix_non_space_count, start_idx)
   end
 
-  defp build_spans(tokens, next_break, idx, prev_cls, prev_hyphen, spans_acc) do
-    n = length(tokens)
-    start_idx = skip_leading_spaces(tokens, idx)
+  defp build_spans(line_index, next_break, idx, prev_cls, prev_hyphen, spans_acc) do
+    start_idx = skip_leading_spaces_index(line_index, idx)
 
-    if start_idx >= n do
+    if start_idx >= line_index.n do
       Enum.reverse(spans_acc)
     else
       case Map.get(next_break, {start_idx, prev_cls, prev_hyphen}) do
@@ -654,7 +700,7 @@ defmodule Tincture.Typography do
           nil
 
         {end_idx, line_cls, line_hyphen} when is_integer(end_idx) and end_idx > start_idx ->
-          build_spans(tokens, next_break, end_idx, line_cls, line_hyphen, [
+          build_spans(line_index, next_break, end_idx, line_cls, line_hyphen, [
             {start_idx, end_idx} | spans_acc
           ])
 
@@ -662,23 +708,6 @@ defmodule Tincture.Typography do
           nil
       end
     end
-  end
-
-  defp skip_leading_spaces(tokens, idx) do
-    n = length(tokens)
-
-    Enum.reduce_while(idx..n, idx, fn current_idx, _acc ->
-      cond do
-        current_idx >= n ->
-          {:halt, n}
-
-        match?(%Space{}, Enum.at(tokens, current_idx)) ->
-          {:cont, current_idx + 1}
-
-        true ->
-          {:halt, current_idx}
-      end
-    end)
   end
 
   defp has_oversized_non_space_token?(tokens, max_width) do
@@ -730,78 +759,53 @@ defmodule Tincture.Typography do
     }
   end
 
-  defp reduce_token(
-         %Break{},
-         max_width,
-         align,
-         _justify_space_tuning,
-         acc_lines,
-         acc_tokens,
-         _acc_width
-       ) do
-    case emit_line(acc_tokens, max_width, align) do
-      nil -> {acc_lines, [], 0.0}
-      line -> {acc_lines ++ [line], [], 0.0}
-    end
+  defp reduce_token(%Break{}, max_width, align, _tuning, lines, current) do
+    {emit_line(current, max_width, align, lines), @empty_line}
   end
 
-  defp reduce_token(
-         %Space{} = token,
-         _max_width,
-         _align,
-         _justify_space_tuning,
-         acc_lines,
-         [],
-         _acc_width
-       ) do
-    # Skip leading spaces on a new line.
-    _ = token
-    {acc_lines, [], 0.0}
+  # Skip leading spaces on a new line.
+  defp reduce_token(%Space{}, _max_width, _align, _tuning, lines, %{tokens: []} = current) do
+    {lines, current}
   end
 
-  defp reduce_token(
-         token,
-         max_width,
-         align,
-         justify_space_tuning,
-         acc_lines,
-         acc_tokens,
-         acc_width
-       ) do
-    token_width = token.width
-    candidate_tokens = acc_tokens ++ [token]
+  defp reduce_token(token, max_width, align, tuning, lines, current) do
+    candidate = add_to_line(current, token)
 
     cond do
-      acc_tokens == [] and token_width > max_width ->
+      current.tokens == [] and token.width > max_width ->
         # Keep oversized tokens on their own line to preserve content.
-        line = build_line([token], max_width, align)
-        {acc_lines ++ [line], [], 0.0}
+        {[build_line([token], max_width, align) | lines], @empty_line}
 
-      line_can_fit?(candidate_tokens, max_width, align, justify_space_tuning) ->
-        {acc_lines, candidate_tokens, acc_width + token_width}
+      line_can_fit?(candidate, max_width, align, tuning) ->
+        {lines, candidate}
 
       true ->
-        line = emit_line(acc_tokens, max_width, align)
+        lines = emit_line(current, max_width, align, lines)
 
         case token do
-          %Space{} ->
-            {acc_lines ++ List.wrap(line), [], 0.0}
-
-          _ ->
-            {acc_lines ++ List.wrap(line), [token], token_width}
+          %Space{} -> {lines, @empty_line}
+          _ -> {lines, add_to_line(@empty_line, token)}
         end
     end
   end
 
-  defp emit_line(tokens, max_width, align) do
-    trimmed = trim_trailing_spaces(tokens)
+  defp add_to_line(line, %Space{} = space) do
+    %{
+      tokens: [space | line.tokens],
+      width: line.width + space.width,
+      space_count: line.space_count + 1,
+      space_width: line.space_width + space.width
+    }
+  end
 
-    case trimmed do
-      [] ->
-        nil
+  defp add_to_line(line, token) do
+    %{line | tokens: [token | line.tokens], width: line.width + token.width}
+  end
 
-      _ ->
-        build_line(trimmed, max_width, align)
+  defp emit_line(%{tokens: tokens}, max_width, align, lines) do
+    case Enum.drop_while(tokens, &match?(%Space{}, &1)) do
+      [] -> lines
+      trimmed -> [trimmed |> Enum.reverse() |> build_line(max_width, align) | lines]
     end
   end
 
@@ -842,53 +846,40 @@ defmodule Tincture.Typography do
   defp line_x(width, max_width, :right), do: max(max_width - width, 0.0)
   defp line_x(_width, _max_width, _), do: 0.0
 
-  defp justify_lines([] = lines, _max_width, _justify_space_tuning), do: lines
+  @doc false
+  @spec align_line(Line.t(), number(), map(), boolean()) :: Line.t()
+  def align_line(%Line{} = line, max_width, %{align: :justified, tuning: tuning}, last?) do
+    space_count = Enum.count(line.tokens, &match?(%Space{}, &1))
 
-  defp justify_lines(lines, max_width, justify_space_tuning) do
-    last_index = length(lines) - 1
+    if space_count > 0 do
+      adjustment = line_adjustment(line.tokens, line.width, max_width, :justified, tuning, last?)
+      applied_delta = adjustment.adjusted_width - line.width
+      delta_per_space = applied_delta / space_count
 
-    Enum.with_index(lines)
-    |> Enum.map(fn {%Line{} = line, idx} ->
-      is_last_line = idx == last_index
-      space_count = Enum.count(line.tokens, &match?(%Space{}, &1))
+      adjusted_tokens =
+        Enum.map(line.tokens, fn
+          %Space{} = space -> %{space | width: space.width + delta_per_space}
+          token -> token
+        end)
 
-      if space_count > 0 do
-        adjustment =
-          line_adjustment(
-            line.tokens,
-            line.width,
-            max_width,
-            :justified,
-            justify_space_tuning,
-            is_last_line
-          )
-
-        applied_delta = adjustment.adjusted_width - line.width
-        delta_per_space = applied_delta / space_count
-
-        adjusted_tokens =
-          Enum.map(line.tokens, fn
-            %Space{} = space ->
-              %{space | width: space.width + delta_per_space}
-
-            token ->
-              token
-          end)
-
-        %{line | tokens: adjusted_tokens, width: line.width + applied_delta, x: 0.0}
-      else
-        line
-      end
-    end)
+      %{line | tokens: adjusted_tokens, width: line.width + applied_delta, x: 0.0}
+    else
+      line
+    end
   end
 
-  defp line_can_fit?(tokens, max_width, align, justify_space_tuning) do
-    width = line_width(tokens)
+  def align_line(%Line{} = line, _max_width, _settings, _last?), do: line
 
-    case line_adjustment(tokens, width, max_width, align, justify_space_tuning, false) do
-      %{fits?: true} -> true
-      _ -> false
-    end
+  defp line_can_fit?(line, max_width, align, tuning) do
+    line_adjustment_from_space_stats(
+      line.width,
+      max_width,
+      align,
+      tuning,
+      false,
+      line.space_count,
+      line.space_width
+    ).fits?
   end
 
   defp line_adjustment(tokens, width, max_width, align, justify_space_tuning, last_line?) do
@@ -1088,10 +1079,10 @@ defmodule Tincture.Typography do
     end)
   end
 
-  defp place_lines(lines, opts) do
-    line_height = Keyword.get(opts, :line_height)
-
-    case line_height do
+  @doc false
+  @spec place_lines([Line.t()], map()) :: [Line.t()]
+  def place_lines(lines, settings) do
+    case settings.line_height do
       value when is_number(value) and value > 0 ->
         Enum.with_index(lines)
         |> Enum.map(fn {%Line{} = line, idx} ->
@@ -1102,10 +1093,10 @@ defmodule Tincture.Typography do
         {positioned, _cursor} =
           Enum.reduce(lines, {[], 0.0}, fn %Line{} = line, {acc, y_cursor} ->
             height = default_line_height(line)
-            {acc ++ [%{line | y: y_cursor}], y_cursor - height}
+            {[%{line | y: y_cursor} | acc], y_cursor - height}
           end)
 
-        positioned
+        Enum.reverse(positioned)
     end
   end
 

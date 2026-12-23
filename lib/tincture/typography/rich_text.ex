@@ -263,7 +263,7 @@ defmodule Tincture.Typography.RichText do
         tokenize_run(run, acc_tokens, acc_word, context)
       end)
 
-    maybe_emit_word(tokens, current_word)
+    tokens |> maybe_emit_word(current_word, context) |> Enum.reverse()
   end
 
   defp tokens_to_runs(tokens) do
@@ -272,7 +272,7 @@ defmodule Tincture.Typography.RichText do
         token_to_runs(token, acc_runs, acc_current)
       end)
 
-    maybe_emit_run(runs, current_run)
+    runs |> maybe_emit_run(current_run) |> Enum.reverse()
   end
 
   defp token_to_runs(%Break{}, runs, nil) do
@@ -302,13 +302,15 @@ defmodule Tincture.Typography.RichText do
       {runs, %Run{current_run | text: current_run.text <> token.text}}
     else
       new_run = %Run{text: token.text, font: token.font, size: token.size, style: token.style}
-      {runs ++ [current_run], new_run}
+      {[current_run | runs], new_run}
     end
   end
 
   defp maybe_emit_run(runs, nil), do: runs
-  defp maybe_emit_run(runs, %Run{} = run), do: runs ++ [run]
+  defp maybe_emit_run(runs, %Run{} = run), do: [run | runs]
 
+  # Tokens are collected last first, and a word is measured once, when it is
+  # complete: both keep the work proportional to the text.
   # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(ABCSize|CyclomaticComplexity)$/
   defp tokenize_run(%Run{} = run, tokens, current_word, context) do
     run.text
@@ -316,50 +318,40 @@ defmodule Tincture.Typography.RichText do
     |> Enum.reduce({tokens, current_word}, fn ch, {acc_tokens, acc_word} ->
       cond do
         ch == ?\n ->
-          tokens_with_word = maybe_emit_word(acc_tokens, acc_word)
-          {tokens_with_word ++ [%Break{}], nil}
+          {[%Break{} | maybe_emit_word(acc_tokens, acc_word, context)], nil}
 
         ch == ?\s or ch == ?\t ->
-          tokens_with_word = maybe_emit_word(acc_tokens, acc_word)
-          space_text = <<ch::utf8>>
-          {tokens_with_word ++ [space_token(space_text, run, context)], nil}
+          space = space_token(<<ch::utf8>>, run, context)
+          {[space | maybe_emit_word(acc_tokens, acc_word, context)], nil}
 
         true ->
-          part = <<ch::utf8>>
-
           case acc_word do
             nil ->
-              {acc_tokens, word_token(part, run, context)}
+              {acc_tokens, word_token(ch, run)}
 
             %Word{} = word ->
               # credo:disable-for-next-line Credo.Check.Refactor.Nesting
               if same_style?(word, run) do
-                grown = word.text <> part
-                {grown_width, measured?} = width(grown, run, context)
-
-                {acc_tokens, %Word{word | text: grown, width: grown_width, measured?: measured?}}
+                {acc_tokens, %Word{word | text: [ch | word.text]}}
               else
-                {acc_tokens ++ [word], word_token(part, run, context)}
+                {maybe_emit_word(acc_tokens, word, context), word_token(ch, run)}
               end
           end
       end
     end)
   end
 
-  defp maybe_emit_word(tokens, nil), do: tokens
-  defp maybe_emit_word(tokens, %Word{} = word), do: tokens ++ [word]
+  defp maybe_emit_word(tokens, nil, _context), do: tokens
 
-  defp word_token(text, %Run{} = run, context) do
-    {width, measured?} = width(text, run, context)
+  defp maybe_emit_word(tokens, %Word{text: reversed} = word, context) do
+    text = reversed |> Enum.reverse() |> List.to_string()
+    [remeasure_token(%Word{word | text: text}, context) | tokens]
+  end
 
-    %Word{
-      text: text,
-      font: run.font,
-      size: run.size,
-      style: run.style,
-      width: width,
-      measured?: measured?
-    }
+  # The word being read holds its characters last first; maybe_emit_word/3
+  # makes the string.
+  defp word_token(ch, %Run{} = run) do
+    %Word{text: [ch], font: run.font, size: run.size, style: run.style}
   end
 
   defp space_token(text, %Run{} = run, context) do
