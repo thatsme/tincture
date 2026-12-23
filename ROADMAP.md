@@ -33,7 +33,7 @@ covered by the test suite only)
 
 This is the order of work, with no dates promised. Electronic invoices were
 0.5.0's subject, and nothing below was left out of them. Known defects come
-before other work, and four releases of them are done.
+before other work, and five releases of them are done.
 0.5.1: text in an OpenType font, and characters above U+FFFF in a TrueType
 font, are drawn with the right glyphs, on the page and in form fields.
 0.5.2: a TrueType subset holds every glyph the text draws, a character with a
@@ -45,6 +45,8 @@ its font's line height
 0.5.4: words are hyphenated in the right places, for code that calls the
 hyphenation itself
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.4-hyphenation.md)).
+0.5.5: a line does not end inside a word that changes style
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.5-words-of-two-styles.md)).
 
 **Everything else, roughly in order**
 

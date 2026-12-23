@@ -20,6 +20,10 @@ defmodule Tincture.Typography do
   candidate breaks on fitness class, lines that end in a hyphen, and widows and
   orphans — all tunable per call.
 
+  Neither ends a line inside a word, also where the style changes within it or
+  between it and the punctuation after it. Only a word wider than the line can
+  be broken there.
+
   ## Hyphenation
 
   Paragraphs are not hyphenated: a line ends at a space, or after a word that is
@@ -48,6 +52,7 @@ defmodule Tincture.Typography do
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Break
   alias Tincture.Typography.RichText.Space
+  alias Tincture.Typography.RichText.Word
 
   # The keys layout_paragraph/3 reads; any other warns (W11). The penalties and
   # the cost model are read only when line_break is :optimal.
@@ -269,12 +274,34 @@ defmodule Tincture.Typography do
 
   defp greedy_lines(tokens, max_width, align, justify_space_tuning) do
     {lines, current} =
-      Enum.reduce(tokens, {[], @empty_line}, fn token, {lines, current} ->
-        reduce_token(token, max_width, align, justify_space_tuning, lines, current)
+      tokens
+      |> words(max_width)
+      |> Enum.reduce({[], @empty_line}, fn
+        [token], {lines, current} ->
+          reduce_token(token, max_width, align, justify_space_tuning, lines, current)
+
+        word, {lines, current} ->
+          reduce_word(word, max_width, align, justify_space_tuning, lines, current)
       end)
 
     current |> emit_line(max_width, align, lines) |> Enum.reverse()
   end
+
+  # The tokens in the groups that no line ends inside. A word that changes
+  # style is a token for each part, and one group. Where such a word is wider
+  # than the line, each part is a group, so that the line can end between them.
+  defp words(tokens, max_width) do
+    tokens
+    |> Enum.chunk_while([], &chunk_word/2, &{:cont, Enum.reverse(&1), []})
+    |> Enum.flat_map(fn
+      [] -> []
+      [_token] = word -> [word]
+      parts -> if line_width(parts) <= max_width, do: [parts], else: Enum.map(parts, &[&1])
+    end)
+  end
+
+  defp chunk_word(%Word{} = part, [%Word{} | _] = word), do: {:cont, [part | word]}
+  defp chunk_word(token, word), do: {:cont, Enum.reverse(word), [token]}
 
   defp optimal_penalties(opts) do
     %{
@@ -359,7 +386,7 @@ defmodule Tincture.Typography do
   end
 
   defp optimal_spans(tokens, max_width, penalties, align, justify_space_tuning) do
-    line_index = build_line_index(tokens)
+    line_index = build_line_index(tokens, max_width)
     n = line_index.n
     fitness_classes = [:none, 0, 1, 2, 3]
     hyphen_states = [false, true]
@@ -570,25 +597,38 @@ defmodule Tincture.Typography do
   # Where a line from `start_idx` can end. A line cannot be narrower than its
   # words, so the search stops once they alone are wider than the line. The
   # point to spare is far above any rounding, so no end that fits is missed.
-  defp possible_line_ends(%{n: n, widths_add_up?: false}, start_idx, _max_width),
-    do: (start_idx + 1)..n//1
+  defp possible_line_ends(%{n: n, widths_add_up?: false} = line_index, start_idx, _max_width),
+    do: Enum.reject((start_idx + 1)..n//1, &inside_word?(line_index, &1))
 
   defp possible_line_ends(%{n: n} = line_index, start_idx, max_width) do
-    Enum.take_while((start_idx + 1)..n//1, fn end_idx ->
+    (start_idx + 1)..n//1
+    |> Enum.take_while(fn end_idx ->
       range_width(line_index, start_idx, end_idx) -
         range_space_width(line_index, start_idx, end_idx) <= max_width + 1.0
     end)
+    |> Enum.reject(&inside_word?(line_index, &1))
   end
 
-  defp build_line_index(tokens) do
+  defp inside_word?(%{n: n}, n), do: false
+  defp inside_word?(%{inside_word: inside_word}, idx), do: elem(inside_word, idx)
+
+  defp build_line_index(tokens, max_width) do
     n = length(tokens)
+
+    # Whether each token goes on with the word of the token before it.
+    inside_word =
+      tokens
+      |> words(max_width)
+      |> Enum.flat_map(fn [_first | rest] -> [false | Enum.map(rest, fn _part -> true end)] end)
 
     {prefix_width_rev, prefix_space_count_rev, prefix_space_width_rev, prefix_non_space_count_rev,
      hyphen_flags_rev, _width, _space_count, _space_width, _non_space_count} =
-      Enum.reduce(
+      Enum.zip_reduce(
         tokens,
+        inside_word,
         {[0.0], [0], [0.0], [0], [], 0.0, 0, 0.0, 0},
         fn token,
+           inside_word?,
            {prefix_width_acc, prefix_space_count_acc, prefix_space_width_acc,
             prefix_non_space_count_acc, hyphen_flags_acc, width_acc, space_count_acc,
             space_width_acc, non_space_count_acc} ->
@@ -600,7 +640,7 @@ defmodule Tincture.Typography do
           next_space_width = if is_space, do: space_width_acc + token_width, else: space_width_acc
 
           next_non_space_count =
-            if is_space, do: non_space_count_acc, else: non_space_count_acc + 1
+            if is_space or inside_word?, do: non_space_count_acc, else: non_space_count_acc + 1
 
           hyphen? =
             case token do
@@ -652,6 +692,7 @@ defmodule Tincture.Typography do
       prefix_non_space_count: prefix_non_space_count,
       prev_non_space_before: prev_non_space_before,
       next_non_space: next_non_space,
+      inside_word: List.to_tuple(inside_word),
       hyphen_flags: hyphen_flags
     }
   end
@@ -792,6 +833,18 @@ defmodule Tincture.Typography do
           %Space{} -> {lines, @empty_line}
           _ -> {lines, add_to_line(@empty_line, token)}
         end
+    end
+  end
+
+  # A word of several tokens, which is no wider than a line.
+  defp reduce_word(word, max_width, align, tuning, lines, current) do
+    candidate = Enum.reduce(word, current, &add_to_line(&2, &1))
+
+    if line_can_fit?(candidate, max_width, align, tuning) do
+      {lines, candidate}
+    else
+      {emit_line(current, max_width, align, lines),
+       Enum.reduce(word, @empty_line, &add_to_line(&2, &1))}
     end
   end
 

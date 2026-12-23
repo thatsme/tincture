@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**A line no longer ends inside a word that changes style.** Text such as
+"see the **contract**, which" could be broken before the comma, and a word with
+a part in italics in the middle.
+
+<a id="upgrading-from-054"></a>
+
+### Upgrading from 0.5.4
+
+Lines can end in other places, and so can boxes and pages, in rich text where the
+style changes inside a word or between a word and its punctuation. Text in one
+style, and text whose style changes only at spaces, comes out as it did.
+
+### Fixed
+
+- **A word in several styles is one word** in `Tincture.text_paragraph/6`,
+  `Typography.layout_paragraph/3`, `Layout.Box` and `Layout.Template`, with
+  `line_break: :greedy` and `:optimal`. Of 160 generated paragraphs with bold
+  words before commas, 29 had a line that started with a comma. A word wider
+  than its line is still broken where the style changes, so that no text runs
+  over the edge that did not before
+  ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.5-words-of-two-styles.md)).
+- `:widow_penalty` and `:orphan_penalty` count such a word as one.
+
 ## [0.5.4] — 2026-12-23
 
 **Hyphenation breaks words in the right places.** `Typography.Hyphen.hyphenate/3`
