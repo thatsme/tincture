@@ -12,6 +12,8 @@ data: the Hex package does not contain them.
 | `cid_keyed.otf` | Noto Sans JP | CFF outlines, glyphs found by CID; variation selectors |
 | `cid_keyed_2048.otf` | the file above | 2048 units per em, and no `FontMatrix` in the CFF |
 | `truetype.ttf` | Shippori Mincho | TrueType outlines |
+| `sequences.otf` | Noto Sans JP | variants of a character, each also mapped from U+E000 to U+E003; a bounding box much taller than a line |
+| `sequences.ttf` | the file above | the same with TrueType outlines |
 
 `cid_keyed.otf` and `truetype.ttf` have characters above U+FFFF, two of which
 share their first UTF-16 unit (U+20BB7 and U+20B9F), and two characters that
@@ -32,7 +34,7 @@ source. The same sources give the same bytes.
     mkdir -p tmp/fonts && cd tmp/fonts
     curl -LO https://raw.githubusercontent.com/adobe-fonts/source-serif/release/OTF/SourceSerif4-Regular.otf
     curl -LO https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf
-    curl -LO https://raw.githubusercontent.com/fontdasu/ShipporiMincho/master/fonts/ttf/ShipporiMincho-Regular.ttf
+    curl -LO https://raw.githubusercontent.com/google/fonts/main/ofl/shipporimincho/ShipporiMincho-Regular.ttf
     cd ../..
     pip install fonttools==4.60.1
     python test/fixtures/fonts/make.py tmp/fonts

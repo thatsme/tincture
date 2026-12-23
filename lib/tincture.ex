@@ -596,7 +596,9 @@ defmodule Tincture do
   Otherwise the call raises `ArgumentError`. A whole font covers every
   character in it, and page text in the same font then carries the whole
   program too. One font can hold 2,048 characters above U+FFFF, such as rare
-  Chinese and Japanese ones. In a font with more, those the document draws
+  Chinese and Japanese ones, and each different pair of a character and a
+  variation selector that the document draws counts as one of them. In a font
+  with more, those the document draws
   come first and then the lowest-numbered; a viewer that types with the field's
   font cannot draw the rest. Characters up to U+FFFF are all covered. The
   font's licence must also allow editable embedding: an
@@ -1043,8 +1045,9 @@ defmodule Tincture do
 
       * `:used_text` — embed only the glyphs the document actually draws.
         Typically cuts an embedded font by 70-90%.
-      * `:ascii_basic` — embed the printable ASCII range (32..126). Useful when
-        you intend to edit the text later with an external tool.
+      * `:ascii_basic` — embed the printable ASCII range (32..126) and the
+        glyphs the document draws. Useful when you intend to edit the text
+        later with an external tool.
       * `:none` — embed the font verbatim.
 
       Subsetted fonts carry the six-letter `/BaseFont` tag the PDF

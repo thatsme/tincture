@@ -14,7 +14,8 @@ document per line of scripts/glyph_cases.tsv.
 1. The drawn page. Each character is compared with the same character drawn
    from the same font file by FreeType, through Pillow, which shares no code
    with Tincture. It must have the same shape at the same place, and nothing
-   may be drawn anywhere else on the page.
+   may be drawn anywhere else on the page. A character with variants must also
+   be closer to the one its selector names than to any other.
 2. The copied text. Each engine must give back exactly the characters written.
    For text in a form field, the field's saved value must be that text.
 3. Text typed into a field. Each engine types it, saves the file, and the
@@ -50,6 +51,15 @@ SCALE = 2  # what pdfjs.mjs renders at
 PAGE = (640 * SCALE, 120 * SCALE)
 SIZE, LEFT, BASELINE = 40 * SCALE, 30 * SCALE, (120 - 45) * SCALE
 SELECTORS = range(0xE0100, 0xE01F0)
+# The sequences with a glyph of their own in sequences.otf and sequences.ttf,
+# and the private-use character make.py gave that glyph: Pillow draws no
+# sequences without a shaping library.
+SEQUENCES = {
+    "\u845b\U000e0100": "\ue000",
+    "\u3402\U000e0101": "\ue001",
+    "\u3402\U000e0102": "\ue002",
+    "\u8fbb\U000e0100": "\ue003",
+}
 
 # Engines smooth and place edges differently. The same glyph overlaps by more
 # than this and another one by less: see the figures each run prints.
@@ -76,17 +86,25 @@ def ink(image):
 
 
 def reference(font_file, text):
-    """Each character alone on a page: [(character, ink)]."""
+    """Each character alone on a page, a selector with the one before it:
+    [(character, ink, [ink of each other variant])]."""
     font = ImageFont.truetype(str(FONTS / font_file), SIZE, layout_engine=ImageFont.Layout.BASIC)
-    x, drawn = float(LEFT), []
-    for character in text:
+    named = SEQUENCES if font_file.startswith("sequences.") else {}
+
+    def draw(glyph, x):
         page = Image.new("L", PAGE, 255)
-        if ord(character) not in SELECTORS:
-            ImageDraw.Draw(page).text((x, BASELINE), character, font=font, fill=0, anchor="ls")
-            # Pillow measures in whole pixels at this size, so ask at a size
-            # that is a whole number of units.
-            x += font.font_variant(size=2000).getlength(character) * SIZE / 2000
-        drawn.append((character, ink(page)))
+        ImageDraw.Draw(page).text((x, BASELINE), glyph, font=font, fill=0, anchor="ls")
+        return ink(page)
+
+    x, drawn = float(LEFT), []
+    for unit in re.findall("[^\U000e0100-\U000e01ef][\U000e0100-\U000e01ef]?", text):
+        base = unit[0]
+        glyph = named.get(unit, base)
+        variants = {base, *(named[each] for each in named if each[0] == base)}
+        drawn.append((unit, draw(glyph, x), [draw(v, x) for v in variants - {glyph}]))
+        # Pillow measures in whole pixels at this size, so ask at a size
+        # that is a whole number of units.
+        x += font.font_variant(size=2000).getlength(glyph) * SIZE / 2000
     return drawn
 
 
@@ -102,6 +120,10 @@ def overlap(a, b):
     return best
 
 
+def numbers(unit):
+    return " ".join(f"U+{ord(character):04X}" for character in unit)
+
+
 def corner(image):
     return (image.getbbox() or (0, 0))[:2]
 
@@ -115,12 +137,19 @@ def compare(render, expected, where):
         # Each engine places a field's text by its own rule, so it is compared
         # from where its ink starts.
         together = Image.new("L", PAGE, 0)
-        for _character, glyph in expected:
+        for _unit, glyph, _others in expected:
             together = ImageChops.lighter(together, glyph)
         (x, y), (from_x, from_y) = corner(page), corner(together)
-        expected = [(c, ImageChops.offset(g, x - from_x, y - from_y)) for c, g in expected]
+
+        def moved(glyph):
+            return ImageChops.offset(glyph, x - from_x, y - from_y)
+
+        expected = [
+            (unit, moved(glyph), [moved(other) for other in others])
+            for unit, glyph, others in expected
+        ]
     wrong, lowest, anywhere = [], 1.0, Image.new("L", PAGE, 0)
-    for character, glyph in expected:
+    for unit, glyph, others in expected:
         anywhere = ImageChops.lighter(anywhere, glyph)
         box = glyph.getbbox()
         if box is None:
@@ -128,12 +157,15 @@ def compare(render, expected, where):
         area = (box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2)
         # A neighbour may reach into the area, in both pictures alike.
         whole = Image.new("L", PAGE, 0)
-        for _other, other in expected:
+        for _unit, other, _others in expected:
             whole = ImageChops.lighter(whole, other)
         same = overlap(page.crop(area), whole.crop(area))
         lowest = min(lowest, same)
         if same < SAME:
-            wrong.append(f"U+{ord(character):04X} overlaps {same:.2f}")
+            wrong.append(f"{numbers(unit)} overlaps {same:.2f}")
+        closest = max((overlap(page.crop(area), other.crop(area)) for other in others), default=0)
+        if same >= SAME and closest >= same:
+            wrong.append(f"{numbers(unit)} is drawn as another variant, {closest:.2f} to {same:.2f}")
     # Ink more than two pixels from any expected ink.
     near = anywhere
     for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (1, -1), (-1, 1), (-1, -1), (1, 0), (0, 1)):

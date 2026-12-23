@@ -554,4 +554,73 @@ defmodule Tincture.FieldAppearanceTest do
       assert outline?(binary, gid(binary, ?Z))
     end
   end
+
+  # docs/design/0.5.2-subsets-and-field-lines.md. sequences.ttf has a bounding
+  # box from -1.048 to 1.808 em, and lines from -0.288 to 1.16 em.
+  describe "the lines of an embedded font" do
+    @line 1.448
+    @descent 0.288
+
+    defp appearances(field, change \\ & &1) do
+      Tincture.new()
+      |> Tincture.register_ttf_font("Tall", "test/fixtures/fonts/sequences.ttf")
+      |> then(&update_in(&1.embedded_fonts["Tall"].ttf_metrics, change))
+      |> field.()
+      |> Tincture.PDF.Appearance.build_all()
+      |> Map.fetch!("f")
+    end
+
+    defp baselines(appearance), do: for({:text_at, _, y, _, _} <- appearance.content, do: y)
+
+    defp text(opts, height \\ 22) do
+      opts = [font: "Tall", read_only: true] ++ opts
+      &Tincture.text_field(&1, 0, 0, 200, height, "f", opts)
+    end
+
+    test "centre a single line by the font's line height, not its bounding box" do
+      assert [y] = [value: "Ag", size: 12] |> text() |> appearances() |> baselines()
+      assert_in_delta y, (22 - @line * 12) / 2 + @descent * 12, 0.001
+    end
+
+    test "give an automatic size that fills the field" do
+      appearance = [value: "Ag"] |> text() |> appearances()
+      assert_in_delta appearance.size, 22 / (@line + 2 * 0.0968), 0.001
+    end
+
+    test "set the lines of a multiline field and the rows of a list" do
+      multiline = [value: "A\nB", size: 12, multiline: true] |> text(60) |> appearances()
+      assert [first, second] = baselines(multiline)
+      assert_in_delta first, 60 - @line * 12, 0.001
+      assert_in_delta first - second, @line * 12, 0.001
+
+      list =
+        appearances(
+          &Tincture.choice_field(&1, 0, 0, 200, 60, "f",
+            font: "Tall",
+            size: 12,
+            options: ["A", "B"],
+            dropdown: false,
+            read_only: true
+          )
+        )
+
+      assert [first, second] = baselines(list)
+      assert_in_delta first, 60 - @line * 12 + @descent * 12, 0.001
+      assert_in_delta first - second, @line * 12, 0.001
+    end
+
+    test "have half the line gap above the text and half below" do
+      gap = &%{&1 | hhea_line_gap: 200}
+      assert [y] = [value: "Ag", size: 12] |> text() |> appearances(gap) |> baselines()
+      assert_in_delta y, (22 - @line * 12) / 2 + @descent * 12, 0.001
+      auto = [value: "Ag"] |> text() |> appearances(gap)
+      assert_in_delta auto.size, 22 / (@line + 0.2 + 2 * 0.0968), 0.001
+    end
+
+    test "are its bounding box when hhea gives no height" do
+      none = &%{&1 | hhea_ascender: 0, hhea_descender: 0}
+      auto = [value: "Ag"] |> text() |> appearances(none)
+      assert_in_delta auto.size, 22 / (2.856 + 2 * 0.0968), 0.001
+    end
+  end
 end

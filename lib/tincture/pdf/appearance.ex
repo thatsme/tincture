@@ -33,6 +33,12 @@ defmodule Tincture.PDF.Appearance do
   #     filled across the full width in Acrobat's colour, 0.600006 0.756866
   #     0.854904.
   #
+  # An embedded font's line box is its own line height instead: the ascender,
+  # descender and line gap of its hhea table, half the gap above the text and
+  # half below. Its bounding box holds the tallest glyph of the font, not a
+  # usual line: 2.86 em in Noto Sans JP, whose lines are 1.45 em. Centring that
+  # put the text below the field (docs/design/0.5.2-subsets-and-field-lines.md).
+  #
   # Acrobat writes no clip and no q/Q, and neither does this. The text is
   # still clipped, by the form XObject's /BBox.
   #
@@ -136,8 +142,9 @@ defmodule Tincture.PDF.Appearance do
       else: options
   end
 
-  # The font's line box (bounding-box height) and descender, in ems: from the
-  # AFM for a standard font, from head and OS/2 (or hhea) for an embedded one.
+  # The font's line box and how far above its bottom the baseline is, in ems:
+  # from the AFM's bounding box and descender for a standard font, from hhea
+  # for an embedded one.
   defp metrics(pdf, font) do
     case Standard.fetch_metrics(font) do
       {:ok, %{font_bbox: {_, y_min, _, y_max}, descender: descender}} ->
@@ -148,10 +155,23 @@ defmodule Tincture.PDF.Appearance do
     end
   end
 
-  defp embedded_metrics(%{ttf_metrics: %{units_per_em: em, head_bbox: {_, y_min, _, y_max}} = m}) do
-    descender = Map.get(m, :typo_descender) || Map.get(m, :hhea_descender, y_min)
-    %{line: (y_max - y_min) / em, descent: abs(descender) / em}
+  defp embedded_metrics(%{
+         ttf_metrics: %{
+           units_per_em: em,
+           hhea_ascender: ascender,
+           hhea_descender: descender,
+           hhea_line_gap: gap
+         }
+       })
+       when ascender > descender do
+    gap = max(gap, 0)
+    %{line: (ascender - descender + gap) / em, descent: (gap / 2 - descender) / em}
   end
+
+  # A font whose hhea gives no line height.
+  defp embedded_metrics(%{ttf_metrics: %{units_per_em: em, head_bbox: {_, y_min, _, y_max}}})
+       when y_max > y_min,
+       do: %{line: (y_max - y_min) / em, descent: -y_min / em}
 
   defp embedded_metrics(_font), do: @fallback_metrics
 

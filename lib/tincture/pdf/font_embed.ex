@@ -67,8 +67,7 @@ defmodule Tincture.PDF.FontEmbed do
     compress? = Keyword.get(opts, :compress, false)
 
     used_char_codes_by_font = used_char_codes_by_font(streams)
-    scalar_codepoints_by_font = scalar_codepoints_by_font(streams)
-    variation_sequences_by_font = variation_sequences_by_font(streams)
+    texts_by_font = texts_by_font(streams)
 
     unicode_text_by_font =
       Enum.reduce(
@@ -90,8 +89,7 @@ defmodule Tincture.PDF.FontEmbed do
         fn font_name, {acc_refs, acc_objects, acc_modes, next_id} ->
           embedded_font = Map.fetch!(pdf.embedded_fonts, font_name)
           used_char_codes = Map.get(used_char_codes_by_font, font_name, [])
-          scalar_codepoints = Map.get(scalar_codepoints_by_font, font_name, [])
-          variation_sequences = Map.get(variation_sequences_by_font, font_name, [])
+          texts = Map.get(texts_by_font, font_name, [])
           unicode_text? = Map.get(unicode_text_by_font, font_name, false)
           use_type0? = use_type0_embedded_font?(embedded_font, unicode_text?)
 
@@ -113,10 +111,8 @@ defmodule Tincture.PDF.FontEmbed do
                   build_coded_font_objects(
                     embedded_font,
                     next_id,
-                    used_char_codes,
-                    scalar_codepoints,
-                    other_characters,
-                    variation_sequences
+                    drawn_units(embedded_font, texts),
+                    other_characters
                   )
                 else
                   build_simple_font_objects(embedded_font, next_id, used_char_codes)
@@ -194,18 +190,71 @@ defmodule Tincture.PDF.FontEmbed do
   # tested on a hand-built stream list.
 
   # Text as a content stream shows it. Beyond the modes of Object.format_text/2,
-  # {:identity_h, codes} gives the one code of each character above U+FFFF.
+  # {:identity_h, codes} gives the one code of each character above U+FFFF, and
+  # of each {character, selector} that is drawn as one glyph.
   @doc false
   def format_text(text, {:identity_h, codes}) do
     encoded =
-      for <<character::utf8 <- text>>,
-        into: <<>>,
-        do: <<Map.get(codes, character, character)::16>>
+      for unit <- units(String.to_charlist(text), &is_map_key(codes, &1)),
+          into: <<>>,
+          do: <<Map.get(codes, unit, unit)::16>>
 
     "<" <> Base.encode16(encoded) <> ">"
   end
 
   def format_text(text, text_mode), do: Object.format_text(text, text_mode)
+
+  # Characters, with those pairs `one?` accepts taken together, left to right,
+  # as Tincture.Font.Context measures them.
+  defp units([base, selector | rest], one?) do
+    if Unicode.variation_selector_codepoint?(selector) and one?.({base, selector}),
+      do: [{base, selector} | units(rest, one?)],
+      else: [base | units([selector | rest], one?)]
+  end
+
+  defp units(characters, _one?), do: characters
+
+  # What the texts draw in this font: characters, and sequences.
+  defp drawn_units(embedded_font, texts) do
+    one? = &(sequence_glyph(embedded_font, &1) != nil)
+
+    texts
+    |> Enum.uniq()
+    |> Enum.flat_map(&units(String.to_charlist(&1), one?))
+    |> Enum.uniq()
+  end
+
+  # The one glyph that draws a character and the selector after it: the font's
+  # own glyph for the sequence. Failing that, in a TrueType font, the
+  # character's usual one, because there a selector drawn by itself would be
+  # the missing glyph; a rebuilt CFF font has an empty glyph for it.
+  defp sequence_glyph(%{format: format, ttf_metrics: metrics}, {base, _selector} = sequence) do
+    case Map.get(metrics, :cmap_non_default_uvs, %{}) do
+      %{^sequence => glyph} -> glyph
+      _ when format == :ttf -> mapped_cmap_glyph_id_or_nil(metrics.cmap_by_code, base)
+      _ -> nil
+    end
+  end
+
+  @doc false
+  def texts_by_font(streams) do
+    texts =
+      for {_key, operations} <- streams, operation <- operations, reduce: [] do
+        acc ->
+          case operation do
+            {:text_at, _x, _y, text, {font_name, _size}} ->
+              [{font_name, text} | acc]
+
+            {:text_at_rotated, _x, _y, _angle, text, {font_name, _size}} ->
+              [{font_name, text} | acc]
+
+            _ ->
+              acc
+          end
+      end
+
+    Enum.group_by(texts, &elem(&1, 0), &elem(&1, 1))
+  end
 
   @doc false
   def used_char_codes_by_font(streams) do
@@ -269,79 +318,14 @@ defmodule Tincture.PDF.FontEmbed do
     end
   end
 
-  @doc false
-  def scalar_codepoints_by_font(streams) do
-    streams
-    |> Enum.flat_map(fn {_key, operations} -> operations end)
-    |> Enum.reduce(%{}, fn
-      {:text_at, _x, _y, text, {font_name, _size}}, acc ->
-        merge_scalar_codepoints(acc, font_name, text)
-
-      {:text_at_rotated, _x, _y, _angle_degrees, text, {font_name, _size}}, acc ->
-        merge_scalar_codepoints(acc, font_name, text)
-
-      _op, acc ->
-        acc
-    end)
-    |> Enum.into(%{}, fn {font_name, set} -> {font_name, set |> Enum.sort()} end)
-  end
-
-  @doc false
-  def variation_sequences_by_font(streams) do
-    streams
-    |> Enum.flat_map(fn {_key, operations} -> operations end)
-    |> Enum.reduce(%{}, fn
-      {:text_at, _x, _y, text, {font_name, _size}}, acc ->
-        merge_variation_sequences(acc, font_name, text)
-
-      {:text_at_rotated, _x, _y, _angle_degrees, text, {font_name, _size}}, acc ->
-        merge_variation_sequences(acc, font_name, text)
-
-      _op, acc ->
-        acc
-    end)
-    |> Enum.into(%{}, fn {font_name, set} -> {font_name, set |> Enum.sort()} end)
-  end
-
-  defp merge_variation_sequences(acc, font_name, text) do
-    sequences =
-      text
-      |> String.to_charlist()
-      |> Enum.filter(&(&1 >= 0 and &1 <= 0x10FFFF))
-      |> Enum.chunk_every(2, 1, :discard)
-      |> Enum.reduce(MapSet.new(), fn
-        [base, selector], set ->
-          if Unicode.variation_selector_codepoint?(selector) do
-            MapSet.put(set, {base, selector})
-          else
-            set
-          end
-
-        _other, set ->
-          set
-      end)
-
-    Map.update(acc, font_name, sequences, fn existing ->
-      MapSet.union(existing, sequences)
-    end)
-  end
-
-  defp merge_scalar_codepoints(acc, font_name, text) do
-    codepoints =
-      text
-      |> String.to_charlist()
-      |> Enum.filter(&(&1 >= 0 and &1 <= 0x10FFFF))
-
-    Map.update(acc, font_name, MapSet.new(codepoints), fn existing ->
-      Enum.reduce(codepoints, existing, &MapSet.put(&2, &1))
-    end)
-  end
-
   # The font program as it will be embedded - a subset, or the whole font
   # when subsetting is off or fell back - and the font marked accordingly, so
   # that its name carries a subset tag only when the program is a subset.
-  defp with_font_program(embedded_font, used_char_codes, scalar_codepoints) do
-    data = maybe_subset_ttf_font_data(embedded_font, used_char_codes, scalar_codepoints)
+  #
+  # `drawn` is the glyphs the document draws: a subset holds those, whatever
+  # rule adds others to them.
+  defp with_font_program(embedded_font, drawn) do
+    data = maybe_subset_ttf_font_data(embedded_font, drawn)
     {Map.put(embedded_font, :subset_program?, data != Map.fetch!(embedded_font, :data)), data}
   end
 
@@ -356,7 +340,7 @@ defmodule Tincture.PDF.FontEmbed do
     {:stream, "<< /Length #{length} /Length1 #{length1}#{filter} >>\nstream\n", data}
   end
 
-  defp maybe_subset_ttf_font_data(embedded_font, used_char_codes, scalar_codepoints) do
+  defp maybe_subset_ttf_font_data(embedded_font, drawn) do
     data = Map.fetch!(embedded_font, :data)
     subset_mode = Map.get(embedded_font, :subset, :none)
     ttf_metrics = Map.get(embedded_font, :ttf_metrics, %{})
@@ -376,10 +360,13 @@ defmodule Tincture.PDF.FontEmbed do
           when is_map(cmap_by_code) and is_list(glyph_offsets) and
                  glyph_offsets != [] and is_integer(num_glyphs) and num_glyphs > 0 and
                  index_to_loc_format in [0, 1] ->
-            codepoints =
-              subset_mode_codepoints(mode, used_char_codes, scalar_codepoints)
+            always = if mode == :ascii_basic, do: Enum.to_list(32..126), else: []
 
-            used_glyph_ids = subset_glyph_ids(codepoints, cmap_by_code, num_glyphs)
+            used_glyph_ids =
+              for glyph <- drawn,
+                  glyph in 0..(num_glyphs - 1)//1,
+                  into: subset_glyph_ids(always, cmap_by_code, num_glyphs),
+                  do: glyph
 
             case subset_ttf_font_data(data, metrics, used_glyph_ids) do
               {:ok, subset_data} when byte_size(subset_data) < byte_size(data) ->
@@ -411,19 +398,6 @@ defmodule Tincture.PDF.FontEmbed do
         data
     end
   end
-
-  defp subset_mode_codepoints(:ascii_basic, _used_char_codes, _scalar_codepoints) do
-    Enum.to_list(32..126)
-  end
-
-  defp subset_mode_codepoints(:used_text, used_char_codes, scalar_codepoints) do
-    (List.wrap(used_char_codes) ++ List.wrap(scalar_codepoints))
-    |> Enum.filter(&(is_integer(&1) and &1 >= 0 and &1 <= 0x10FFFF))
-    |> Enum.uniq()
-    |> Enum.sort()
-  end
-
-  defp subset_mode_codepoints(_mode, _used_char_codes, _scalar_codepoints), do: []
 
   defp subset_glyph_ids(codepoints, cmap_by_code, num_glyphs)
        when is_list(codepoints) and is_map(cmap_by_code) and is_integer(num_glyphs) and
@@ -1008,7 +982,9 @@ defmodule Tincture.PDF.FontEmbed do
 
   # A TrueType font whose text is all ASCII: one byte per character.
   defp build_simple_font_objects(embedded_font, next_id, used_char_codes) do
-    {embedded_font, program} = with_font_program(embedded_font, used_char_codes, [])
+    cmap = Map.get(embedded_font.ttf_metrics, :cmap_by_code, %{})
+    glyphs = Enum.map(used_char_codes, &mapped_cmap_glyph_id(cmap, &1))
+    {embedded_font, program} = with_font_program(embedded_font, glyphs)
 
     font_file_id = next_id
     descriptor_id = next_id + 1
@@ -1027,20 +1003,16 @@ defmodule Tincture.PDF.FontEmbed do
   # number up to U+FFFF, and a code from D800 to DFFF, which no character has,
   # above it. Each code is also the CID. A TrueType font maps it to its glyph
   # with /CIDToGIDMap; an OpenType font is rebuilt so that its charset does.
-  # The design, and what was measured, is docs/design/0.5.1-glyph-mapping.md.
-  defp build_coded_font_objects(
-         embedded_font,
-         next_id,
-         used_char_codes,
-         characters,
-         other_characters,
-         variation_sequences
-       ) do
-    codes = character_codes!(embedded_font, characters, other_characters)
-    drawn = drawn_glyphs(embedded_font, codes, variation_sequences)
+  # A character and the variation selector after it, drawn as one glyph, have
+  # one code between them, from the same range. The designs, and what was
+  # measured, are docs/design/0.5.1-glyph-mapping.md and
+  # docs/design/0.5.2-subsets-and-field-lines.md.
+  defp build_coded_font_objects(embedded_font, next_id, units, other_characters) do
+    codes = character_codes!(embedded_font, units, other_characters)
+    drawn = drawn_glyphs(embedded_font, codes)
 
     {embedded_font, font_file, map_object} =
-      coded_font_program(embedded_font, codes, drawn, used_char_codes, characters)
+      coded_font_program(embedded_font, codes, drawn, units)
 
     font_file_id = next_id
     descriptor_id = next_id + 1
@@ -1056,8 +1028,8 @@ defmodule Tincture.PDF.FontEmbed do
       |> Enum.join(" ")
 
     to_unicode =
-      Enum.map(codes, fn {character, code} ->
-        {Base.encode16(<<code::16>>), codepoint_to_utf16_hex(character)}
+      Enum.map(codes, fn {unit, code} ->
+        {Base.encode16(<<code::16>>), unit |> unit_characters() |> utf16_hex()}
       end)
 
     objects =
@@ -1071,7 +1043,7 @@ defmodule Tincture.PDF.FontEmbed do
       ]
       |> Enum.reject(&is_nil/1)
 
-    above = for {character, code} <- codes, character > 0xFFFF, into: %{}, do: {character, code}
+    above = for {unit, code} <- codes, unit != code, into: %{}, do: {unit, code}
     text_mode = if above == %{}, do: :identity_h, else: {:identity_h, above}
 
     {type0_font_id, objects, type0_font_id + 1, text_mode}
@@ -1079,24 +1051,28 @@ defmodule Tincture.PDF.FontEmbed do
 
   @codes_above_ffff 0xE000 - 0xD800
 
-  # The characters the document draws get their codes first. `others`, which
-  # someone may type into a field, take what is left above U+FFFF; past that a
-  # character has no code, and is not in the map, the widths or /ToUnicode.
-  defp character_codes!(embedded_font, characters, others) do
+  # What the document draws gets its codes first: characters above U+FFFF, then
+  # sequences. `others`, which someone may type into a field, take what is left
+  # above U+FFFF; past that a character has no code, and is not in the map, the
+  # widths or /ToUnicode.
+  defp character_codes!(embedded_font, units, others) do
+    {sequences, characters} = Enum.split_with(units, &is_tuple/1)
     {below, above} = Enum.split_with(characters, &(&1 <= 0xFFFF))
     {others_below, others_above} = Enum.split_with(others, &(&1 <= 0xFFFF))
+    count = length(above) + length(sequences)
 
-    if length(above) > @codes_above_ffff do
+    if count > @codes_above_ffff do
       raise ArgumentError,
-            "font #{inspect(embedded_font.name)} draws #{length(above)} different characters " <>
-              "above U+FFFF, and one font can draw at most #{@codes_above_ffff}. Register the " <>
+            "font #{inspect(embedded_font.name)} draws #{count} different characters " <>
+              "above U+FFFF#{if sequences != [], do: " and variation sequences"}, and one font " <>
+              "can draw at most #{@codes_above_ffff}. Register the " <>
               "font under a second name, and draw part of the text with that."
     end
 
     drawn = MapSet.new(above)
     others_above = others_above |> Enum.reject(&(&1 in drawn)) |> Enum.sort()
 
-    (Enum.sort(above) ++ others_above)
+    (Enum.sort(above) ++ Enum.sort(sequences) ++ others_above)
     |> Enum.take(@codes_above_ffff)
     |> Enum.with_index(0xD800)
     |> Map.new()
@@ -1105,22 +1081,23 @@ defmodule Tincture.PDF.FontEmbed do
 
   # [{code, {glyph, width}}], in code order. `:empty` is a glyph that draws
   # nothing, which only a rebuilt font has.
-  defp drawn_glyphs(embedded_font, codes, variation_sequences) do
+  defp drawn_glyphs(embedded_font, codes) do
     %{cmap_by_code: cmap, advance_widths: widths, units_per_em: units_per_em} =
       Map.fetch!(embedded_font, :ttf_metrics)
 
-    varied = varied_glyphs(embedded_font, variation_sequences)
-
     codes
-    |> Enum.map(fn {character, code} ->
-      glyph = Map.get(varied, character) || mapped_cmap_glyph_id_or_nil(cmap, character)
+    |> Enum.map(fn {unit, code} ->
+      character = unit |> unit_characters() |> hd()
+
+      glyph =
+        if is_tuple(unit),
+          do: sequence_glyph(embedded_font, unit),
+          else: mapped_cmap_glyph_id_or_nil(cmap, character)
+
       width = &width_for_glyph_id(widths, &1, units_per_em)
 
       drawn =
         cond do
-          glyph == :selector ->
-            {0, 0}
-
           glyph != nil ->
             {glyph, width.(glyph)}
 
@@ -1142,36 +1119,16 @@ defmodule Tincture.PDF.FontEmbed do
     |> Enum.sort()
   end
 
-  # In a TrueType font, a character followed by a selector the font has a glyph
-  # for is drawn with that glyph, wherever it stands. A character that would
-  # need two glyphs keeps its usual one.
-  defp varied_glyphs(%{format: :ttf} = embedded_font, variation_sequences) do
-    glyphs = Map.get(embedded_font.ttf_metrics, :cmap_non_default_uvs, %{})
-
-    varied =
-      for {base, selector} = sequence <- variation_sequences,
-          glyph = Map.get(glyphs, sequence),
-          do: {base, selector, glyph}
-
-    bases =
-      varied
-      |> Enum.group_by(&elem(&1, 0), &elem(&1, 2))
-      |> Enum.flat_map(fn {base, glyphs} ->
-        case Enum.uniq(glyphs) do
-          [glyph] when base <= 0xFFFF -> [{base, glyph}]
-          _ -> []
-        end
-      end)
-
-    Map.new(bases ++ Enum.map(varied, &{elem(&1, 1), :selector}))
-  end
-
-  defp varied_glyphs(_embedded_font, _variation_sequences), do: %{}
+  defp unit_characters({base, selector}), do: [base, selector]
+  defp unit_characters(character), do: [character]
 
   # {font, font file object, /CIDToGIDMap object or nil}
-  defp coded_font_program(%{format: :ttf} = embedded_font, _codes, drawn, char_codes, characters) do
-    {embedded_font, program} = with_font_program(embedded_font, char_codes, characters)
+  defp coded_font_program(%{format: :ttf} = embedded_font, codes, drawn, units) do
     glyphs = Map.new(drawn, fn {code, {glyph, _width}} -> {code, glyph} end)
+
+    {embedded_font, program} =
+      with_font_program(embedded_font, Enum.map(units, &glyphs[codes[&1]]))
+
     {last, _} = List.last(drawn, {0, nil})
 
     map =
@@ -1184,7 +1141,7 @@ defmodule Tincture.PDF.FontEmbed do
     {embedded_font, embedded_font_file_object(embedded_font, program), cid_to_gid_map_object(map)}
   end
 
-  defp coded_font_program(%{format: :otf} = embedded_font, codes, drawn, _char_codes, _characters) do
+  defp coded_font_program(%{format: :otf} = embedded_font, codes, drawn, _units) do
     %{cmap_by_code: cmap, units_per_em: units_per_em} = embedded_font.ttf_metrics
     entries = Map.new(drawn, fn {code, {glyph, _width}} -> {code, glyph} end)
 
@@ -1248,9 +1205,13 @@ defmodule Tincture.PDF.FontEmbed do
 
   defp refusal({:composite, glyph}, codes, entries) do
     drawn =
-      Enum.find_value(codes, "one of its glyphs", fn {character, code} ->
+      Enum.find_value(codes, "one of its glyphs", fn {unit, code} ->
+        characters = unit_characters(unit)
+
         if entries[code] == glyph,
-          do: "its glyph for #{inspect(<<character::utf8>>)} (U+#{hex4(character)})"
+          do:
+            "its glyph for #{inspect(List.to_string(characters))} " <>
+              "(#{Enum.map_join(characters, " ", &"U+#{hex4(&1)}")})"
       end)
 
     "#{drawn} is built from other glyphs in a way that cannot be followed. Use a newer version " <>
@@ -1386,7 +1347,7 @@ defmodule Tincture.PDF.FontEmbed do
     |> List.wrap()
     |> Enum.filter(fn
       {source_hex, destination_hex} when is_binary(source_hex) and is_binary(destination_hex) ->
-        byte_size(source_hex) in [4, 8] and byte_size(destination_hex) in [4, 8]
+        byte_size(source_hex) in [4, 8] and byte_size(destination_hex) in [4, 8, 12, 16]
 
       _ ->
         false
@@ -1500,8 +1461,8 @@ defmodule Tincture.PDF.FontEmbed do
     end
   end
 
-  defp codepoint_to_utf16_hex(codepoint) when codepoint >= 0 and codepoint <= 0x10FFFF do
-    <<codepoint::utf8>>
+  defp utf16_hex(characters) do
+    characters
     |> :unicode.characters_to_binary(:utf8, {:utf16, :big})
     |> Base.encode16(case: :upper)
   end

@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Characters missing from a TrueType subset, variants, and field text cut
+off.** Some characters were drawn blank, and a form field's text could sit too
+low in its box. The text itself was right, so searching or copying from a file
+did not show it.
+
+<a id="upgrading-from-051"></a>
+
+### Upgrading from 0.5.1
+
+- **Text in a form field with an embedded font moves**, usually up, and an
+  automatic size changes: the field now uses the font's line height instead of
+  its bounding box. Arial in a 22-point field goes from 14.1 to 16.4 points,
+  where Adobe Acrobat Reader gives Helvetica 16.3. The lines of a multiline
+  field and the rows of a list are spaced by the line height too. To keep a
+  size, pass `:size`. This applies to text and choice fields and to a
+  signature's label. Fields in a standard font such as Helvetica do not change.
+- **Text with a variation selector changes**, and so does text above U+007E in
+  a TrueType font registered with `subset: :ascii_basic`. A test that compares
+  the bytes of such a document needs a new expected value. All other documents
+  are byte-identical.
+- **The limit of 2,048 characters above U+FFFF in one font** now also counts
+  each different pair of a character and a variation selector it draws. Text
+  over the limit raises `ArgumentError`; register the font under a second name,
+  and draw part of the text with that.
+
+### Fixed
+
+| What was wrong | Since | What a reader saw |
+|---|---|---|
+| a character above U+007E in a TrueType font with `subset: :ascii_basic` | 0.1.0 | a blank |
+| a character with a variation selector that has its own glyph, in a TrueType font | 0.1.0 | a blank, also where the character stands without the selector; with `subset: :none`, the variant in both places |
+| the same in an `.otf` font | 0.1.0 | a blank through 0.5.0, and in 0.5.1 the usual glyph instead of the variant |
+| a variation selector that asks for the usual glyph, in a TrueType font | 0.1.0 | a gap after the character |
+| text in a form field, in a font with a tall bounding box | 0.4.0 | text too low; in Noto Sans JP, cut off |
+
+A character and its variation selector are now drawn as one glyph, and copied
+text keeps both. One document can hold several variants of a character
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.2-subsets-and-field-lines.md)).
+
+### Added
+
+- 22 more documents in `scripts/glyph_check.py`, for the above. On 0.5.1, 83
+  of its 115 checks pass.
+
 ## [0.5.1] — 2026-12-22
 
 **The right glyphs in embedded fonts.** Text in an OpenType (`.otf`) font could

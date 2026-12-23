@@ -8,8 +8,10 @@ import sys
 from pathlib import Path
 
 from fontTools import subset
+from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.boundsPen import BoundsPen
-from fontTools.ttLib import TTFont
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont, newTable
 from fontTools.ttLib.scaleUpem import scale_upem
 
 HERE = Path(__file__).parent
@@ -17,6 +19,16 @@ SOURCE = Path(sys.argv[1])
 ASCII = "".join(map(chr, range(0x20, 0x7F)))
 CJK = "日本野家る葛飾\u6af8\U000237f1\U00020bb7\U00020b9f\u02bb\u2018é"
 SELECTORS = "\U000e0100"
+
+# Characters with a glyph of their own when a selector follows, and the
+# private-use character that names the same glyph in the font made here, so
+# that a program that knows nothing of selectors can draw it.
+SEQUENCES = {
+    (0x845B, 0xE0100): 0xE000,
+    (0x3402, 0xE0101): 0xE001,
+    (0x3402, 0xE0102): 0xE002,
+    (0x8FBB, 0xE0100): 0xE003,
+}
 
 SOURCES = {
     "SourceSerif4-Regular.otf": "edf160d0d584deee8a3bb2c3371b2a7624ca63580fbe02c57c1f4c91e84d8787",
@@ -110,6 +122,65 @@ def composite():
     save(font, "composite.otf")
 
 
+def sequences():
+    """Noto Sans JP's variants, in both formats, with the bounding box of the
+    whole font: from -1.048 em to 1.808 em, where its lines are 1.448 em."""
+    font = source("NotoSansJP-Regular.otf")
+    box = {key: getattr(font["head"], key) for key in ("xMin", "yMin", "xMax", "yMax")}
+    glyphs = {}
+    for table in font["cmap"].tables:
+        if table.format == 14:
+            for selector, entries in table.uvsDict.items():
+                glyphs |= {(base, selector): glyph for base, glyph in entries if glyph}
+    for table in font["cmap"].tables:
+        if table.isUnicode() and table.format in (4, 12):
+            table.cmap |= {named: glyphs[pair] for pair, named in SEQUENCES.items()}
+    text = ASCII + "葛飾\u3402\u8fbb\u845b\U00020bb7é" + "".join(map(chr, SEQUENCES.values()))
+    text += "".join(sorted({chr(selector) for _base, selector in SEQUENCES}))
+    font = cut(font, text, "Glyph Test Sequences")
+    font.recalcBBoxes = False
+    for key, value in box.items():
+        setattr(font["head"], key, value)
+    save(font, "sequences.otf")
+    save(truetype(reload("sequences.otf"), box), "sequences.ttf")
+
+
+def truetype(font, box):
+    """The same font with its outlines as TrueType ones."""
+    glyphs, order = font.getGlyphSet(), font.getGlyphOrder()
+    glyf = newTable("glyf")
+    glyf.glyphOrder, glyf.glyphs = order, {}
+    for name in order:
+        pen = TTGlyphPen(None)
+        glyphs[name].draw(Cu2QuPen(pen, 1.0, reverse_direction=True))
+        glyf.glyphs[name] = pen.glyph()
+    for name in order:
+        glyf.glyphs[name].recalcBounds(glyf)
+        width, _ = font["hmtx"][name]
+        font["hmtx"][name] = (width, getattr(glyf.glyphs[name], "xMin", 0))
+    font["loca"], font["glyf"] = newTable("loca"), glyf
+    maxp = font["maxp"]
+    maxp.tableVersion = 0x00010000
+    for key in (
+        "maxTwilightPoints maxStorage maxFunctionDefs maxInstructionDefs maxStackElements "
+        "maxSizeOfInstructions maxPoints maxContours maxCompositePoints maxCompositeContours "
+        "maxComponentElements maxComponentDepth"
+    ).split():
+        setattr(maxp, key, 0)
+    maxp.maxZones = 1
+    maxp.recalc(font)
+    del font["CFF "]
+    if "VORG" in font:
+        del font["VORG"]
+    font["post"].formatType = 3.0
+    font.sfntVersion = "\x00\x01\x00\x00"
+    font.recalcBBoxes = False
+    for key, value in box.items():
+        setattr(font["head"], key, value)
+    rename(font, "Glyph Test Sequences TrueType")
+    return font
+
+
 serif = source("SourceSerif4-Regular.otf")
 save(cut(serif, ASCII + "éÉèŻżłćóï—€´\u02bb\u2018", "Glyph Test Serif"), "name_keyed.otf")
 save(cut(source("NotoSansJP-Regular.otf"), ASCII + CJK + SELECTORS, "Glyph Test Gothic"), "cid_keyed.otf")
@@ -120,3 +191,4 @@ save(
 scaled("name_keyed.otf", "name_keyed_2048.otf", "Glyph Test Serif 2048")
 scaled("cid_keyed.otf", "cid_keyed_2048.otf", "Glyph Test Gothic 2048")
 composite()
+sequences()

@@ -29,9 +29,8 @@ defmodule Tincture.PDF.FontStreamsTest do
   describe "the *_by_font collectors over a stream list that includes an XObject" do
     test "a font used only in the XObject stream is discovered, with its characters" do
       assert FontEmbed.used_char_codes_by_font(@streams)["OnlyInXObject"] == [?Q]
-      assert FontEmbed.scalar_codepoints_by_font(@streams)["OnlyInXObject"] == [?Q]
+      assert FontEmbed.texts_by_font(@streams)["OnlyInXObject"] == ["Q"]
       assert FontEmbed.unicode_text_by_font(@streams)["OnlyInXObject"] == false
-      assert FontEmbed.variation_sequences_by_font(@streams)["OnlyInXObject"] == []
     end
 
     test "a font used in pages and the XObject is counted once, with every character" do
@@ -39,7 +38,7 @@ defmodule Tincture.PDF.FontStreamsTest do
 
       assert Map.keys(used) |> Enum.sort() == ["OnlyInXObject", "Shared"]
       assert used["Shared"] == [?a, ?b, ?c]
-      assert FontEmbed.scalar_codepoints_by_font(@streams)["Shared"] == [?a, ?b, ?c]
+      assert Enum.sort(FontEmbed.texts_by_font(@streams)["Shared"]) == ["a", "ab", "bc"]
     end
 
     test "dropping the XObject stream drops the font only it used" do

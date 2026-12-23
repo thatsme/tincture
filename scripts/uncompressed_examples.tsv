@@ -14,9 +14,12 @@
 # - accessible.pdf, since the labels under its chart became part of the
 #   figure instead of its caption, and Appendix-A.pdf, since its running
 #   header says that it is one. Both changed in 0.5.0.
+# - archival_form.pdf, tagged_form.pdf and signed_archival.pdf, since text in
+#   a field with an embedded font is placed by the font's line height. That
+#   changed in 0.5.2.
 accessible.pdf	258982	14664bbedbc871bd8016a82d07999171e5f1159300a1175819da3fa0b4a0918f	-
 archival.pdf	277720	c03510a6961155cecf1d467dd43406d9b1749f901bd45813cd309edcfaed0f8f	-
-archival_form.pdf	549432	b91ad8afd4c3b1f3781f979e041ceeda3c88c35a98584f6d5029be120d8569ac	-
+archival_form.pdf	549430	e203fca463d735503adfa67dfd163dd4224570b0b928f0b9b59a2275c1edd7bf	-
 attached_files.pdf	250864	6ea46db82fda365d52ef09102a4e288e09b54818582ca3db3ef1d56223bd8c6a	-
 compliant.pdf	274930	10becb09288d7d177bfc17f77a9deeaa8fd3daca2df943d70d4816e430eba1cf	-
 facturx.pdf	281056	970db00be220dffe5de5044de08ae3087344999b43ec4c5d99949f21bfb1fbe8	-
@@ -26,7 +29,7 @@ invoice.pdf	271710	72abd548bf137c05e6844c463b9fa118009400309ee4dc4e79b92526f9006
 linked/Attached documents/Appendix-A.pdf	275940	23d5e852443f870fb908aec567dba1241b2621eedb5b912df6a03f8c9e6cef83	-
 linked/Main-report.pdf	249587	6850b805898933f2274d3911b5c867ef6ff05f1888533d50f773c0a4de2868cc	-
 signed.pdf	282028	d78e68fe7937910f08ff60230f15f0c73744c82a3eeeaacdd9481593358f580c	247147-279915
-signed_archival.pdf	288066	244ecbd77ac8a29338922d12913800566e73628322ac14d21c82737d7417503c	247281-280049
+signed_archival.pdf	288066	79d66c4bb8267701e575707f2cf398402720f6129b547022be239d6afba979d7	247281-280049
 stamp.pdf	248059	ac1669d42844df2b7d2564ef765f1e8084b6463f117aead0b88623a478f8aeea	-
-tagged_form.pdf	604622	8e12171d71a9fd1685b459fcfa23c265e040f01a20216a2552e90637bd1d605d	-
+tagged_form.pdf	604619	1163ddb6b0f4d54ae2acb42ae54e871eba04a8af3969dc67f00ab3ba5ffa0931	-
 telemetry.pdf	114871	5d8537e743c054ce17b24d03b0b77c049ffa405d911aac2548ac3e48d5976eb9	-

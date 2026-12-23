@@ -21,7 +21,7 @@ cid-mixed	cid_keyed.otf	used_text	page	Hamburg \u{65E5}\u{672C}\u{E9}
 cid-one	cid_keyed.otf	used_text	page	\u{E9}
 cid-above-ffff	cid_keyed.otf	used_text	page	a\u{20BB7}\u{91CE}\u{20B9F}\u{308B}
 cid-shared-glyph	cid_keyed.otf	used_text	page	a\u{6AF8}\u{237F1}\u{2BB}\u{2018}b
-cid-selector	cid_keyed.otf	used_text	page	\u{845B}\u{E0100}\u{98FE}
+cid-selector	cid_keyed.otf	used_text	page	\u{98FE}\u{E0100}\u{845B}
 cid-whole	cid_keyed.otf	none	page	Hamburg \u{65E5}\u{20BB7}\u{91CE}
 cid-2048	cid_keyed_2048.otf	used_text	page	Hamburg \u{65E5}\u{20BB7}\u{91CE}
 ttf-ascii	truetype.ttf	used_text	page	Hamburg 0123
@@ -45,3 +45,25 @@ ttf-field	truetype.ttf	none	field	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
 ttf-typed	truetype.ttf	none	typed	Ham \u{20BB7}\u{91CE}\u{20B9F}\u{308B}
 ttf-typed-latin	truetype.ttf	none	typed	Hamburg \u{E9}
 ttf-beside-ascii	truetype.ttf	none	beside	Hamburg 0123
+ttf-ascii-basic	truetype.ttf	ascii_basic	page	Hamburg \u{65E5}\u{672C}\u{20BB7}\u{E9}
+ttf-ascii-basic-field	truetype.ttf	ascii_basic	field	Ham \u{65E5}\u{672C}\u{20BB7}\u{E9}
+sequence-otf-own	sequences.otf	used_text	page	a\u{845B}\u{E0100}\u{98FE}
+sequence-otf-both	sequences.otf	used_text	page	\u{845B}\u{845B}\u{E0100}\u{8FBB}\u{8FBB}\u{E0100}b
+sequence-otf-two	sequences.otf	used_text	page	\u{3402}\u{E0101}\u{3402}\u{E0102}\u{3402}b
+sequence-otf-usual	sequences.otf	used_text	page	\u{845B}\u{E0101}\u{98FE}
+sequence-otf-basic	sequences.otf	ascii_basic	page	\u{8FBB}\u{8FBB}\u{E0100}b
+sequence-otf-whole	sequences.otf	none	page	\u{8FBB}\u{8FBB}\u{E0100}\u{20BB7}b
+sequence-otf-beside	sequences.otf	none	beside	\u{8FBB}\u{8FBB}\u{E0100}\u{20BB7}b
+sequence-otf-field	sequences.otf	none	field	\u{8FBB}\u{8FBB}\u{E0100}\u{20BB7}b
+sequence-otf-typed	sequences.otf	none	typed	Ham \u{845B}\u{20BB7}\u{98FE}
+sequence-otf-typed-latin	sequences.otf	none	typed	Hamburg \u{E9}
+sequence-ttf-own	sequences.ttf	used_text	page	a\u{845B}\u{E0100}\u{98FE}
+sequence-ttf-both	sequences.ttf	used_text	page	\u{845B}\u{845B}\u{E0100}\u{8FBB}\u{8FBB}\u{E0100}b
+sequence-ttf-two	sequences.ttf	used_text	page	\u{3402}\u{E0101}\u{3402}\u{E0102}\u{3402}b
+sequence-ttf-usual	sequences.ttf	used_text	page	\u{845B}\u{E0101}\u{98FE}
+sequence-ttf-basic	sequences.ttf	ascii_basic	page	\u{8FBB}\u{8FBB}\u{E0100}b
+sequence-ttf-whole	sequences.ttf	none	page	\u{8FBB}\u{8FBB}\u{E0100}\u{20BB7}b
+sequence-ttf-beside	sequences.ttf	none	beside	\u{8FBB}\u{8FBB}\u{E0100}\u{20BB7}b
+sequence-ttf-field	sequences.ttf	none	field	\u{8FBB}\u{8FBB}\u{E0100}\u{20BB7}b
+sequence-ttf-typed	sequences.ttf	none	typed	Ham \u{845B}\u{20BB7}\u{98FE}
+sequence-ttf-typed-latin	sequences.ttf	none	typed	Hamburg \u{E9}

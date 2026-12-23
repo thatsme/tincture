@@ -1552,7 +1552,9 @@ defmodule TinctureTest do
       |> Tincture.text_at(50, 700, "☃️")
       |> Tincture.export()
 
-    assert decoded(pdf_binary) =~ "/W [9731 [650] 65039 [0]]"
+    # The sequence is one code, with the width of its own glyph.
+    assert decoded(pdf_binary) =~ "/W [55296 [650]]"
+    assert decoded(pdf_binary) =~ "<D800> <2603FE0F>"
 
     File.rm(path)
   end
@@ -1568,8 +1570,10 @@ defmodule TinctureTest do
       |> Tincture.export()
 
     refute decoded(pdf_binary) =~ "/CIDToGIDMap /Identity"
-    assert extract_cid_to_gid_value(pdf_binary, 9731) == 2
-    assert extract_cid_to_gid_value(pdf_binary, 65_039) == 0
+    assert decoded(pdf_binary) =~ "<D800> Tj"
+    assert extract_cid_to_gid_value(pdf_binary, 0xD800) == 2
+    # The character alone keeps its usual glyph.
+    assert extract_cid_to_gid_value(pdf_binary, 9731) == 1
 
     File.rm(path)
   end
