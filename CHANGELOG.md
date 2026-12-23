@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.5] — 2026-12-23
+
 **A line no longer ends inside a word that changes style.** Text such as
 "see the **contract**, which" could be broken before the comma, and a word with
 a part in italics in the middle.
@@ -1902,7 +1904,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.4...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.5...HEAD
+[0.5.5]: https://github.com/thatsme/tincture/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/thatsme/tincture/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/thatsme/tincture/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/thatsme/tincture/compare/v0.5.1...v0.5.2

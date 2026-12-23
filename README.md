@@ -62,9 +62,9 @@ measured on.
 [veraPDF](https://verapdf.org) 1.30.2 runs in CI on every commit, against
 these documents as the examples regenerate them; the same job fails if any of
 them differs from its committed bytes. Each passes on every commit; the counts
-are as measured at 0.5.4:
+are as measured at 0.5.5:
 
-| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.4 |
+| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.5 |
 |---|---|---|
 | **PDF/UA-1** (accessibility, ISO 14289-1) | `compliant.pdf` | 106 of 106 rules, 2864 of 2864 checks |
 | | `accessible.pdf` | 106 of 106 rules, 1686 of 1686 checks |
@@ -268,7 +268,7 @@ shrink.
 
 ```elixir
 # mix.exs
-{:tincture, "~> 0.5.4"}
+{:tincture, "~> 0.5.5"}
 ```
 
 Upgrading from 0.3.x: 0.4.0 turns the 0.3.x deprecation warnings into
@@ -294,7 +294,7 @@ automatic size changes, because the field now uses the font's line height. The
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.4: 2,113 tests · coverage: CI fails below 80%; 93.0% in CI at 0.5.4
+At 0.5.5: 2,119 tests · coverage: CI fails below 80%; 93.0% in CI at 0.5.5
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir
