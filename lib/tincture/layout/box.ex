@@ -53,7 +53,11 @@ defmodule Tincture.Layout.Box do
   alias Tincture.Typography.RichText.Space
   alias Tincture.Typography.RichText.Word
 
-  @type option :: Typography.option() | {:rotate, number()}
+  @type option ::
+          Typography.option()
+          | {:rotate, number()}
+          | {:tag, boolean() | :auto}
+          | {:tag_as, atom()}
   @type box :: {number(), number(), number(), number()}
 
   defmodule FlowResult do

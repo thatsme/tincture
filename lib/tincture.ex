@@ -22,9 +22,10 @@ defmodule Tincture do
   ## Text
 
   `text_at/4` draws a single string at a point. For anything that needs to
-  wrap, use `text_paragraph/6`, which runs the typography engine: TeX
-  hyphenation and Knuth-Plass line breaking, the same global optimisation TeX
-  uses, rather than greedy first-fit.
+  wrap, use `text_paragraph/6`, which runs the typography engine. With
+  `line_break: :optimal` it breaks lines as TeX does, by the Knuth-Plass
+  algorithm, over the paragraph as a whole rather than line by line. Words are
+  not hyphenated.
 
       rich = Tincture.Typography.RichText.from_plain(body, font: "Times-Roman", size: 11)
 
@@ -58,7 +59,7 @@ defmodule Tincture do
   flowchart TD
       A["Tincture<br/>drawing, text, links, images, forms,<br/>tagging, attachments, signing"] --> B
       B["Tincture.Layout<br/>boxes, tables, page templates"] --> C
-      C["Tincture.Typography<br/>hyphenation, line breaking, kerning"] --> D
+      C["Tincture.Typography<br/>line breaking, justification, kerning"] --> D
       D["Tincture.PDF<br/>document state, fonts, serialisation"] --> E
       E["Tincture.Font<br/>TrueType, OpenType, CFF parsing"]
   ```

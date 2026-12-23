@@ -29,11 +29,6 @@
   # is present; Dialyzer only ever analyses the build in front of it.
   {"lib/tincture/telemetry.ex", :extra_range},
 
-  # Catch-all raise for an unsupported hyphenation locale. Reachable only if a
-  # caller passes a locale outside the supported set; the public API normalises
-  # before dispatch, so Dialyzer sees it as dead.
-  {"lib/tincture/typography/hyphen.ex", :pattern_match_cov},
-
   # CFF / cmap / loca / glyf parser fallbacks. Each guards a malformed-font path
   # where preceding clauses already cover every shape Dialyzer can infer from
   # the parse pipeline. Font files are untrusted input, so these stay.

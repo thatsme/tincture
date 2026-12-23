@@ -486,6 +486,13 @@ jobs:
       - name: Check the field appearances in PDFium and pdf.js
         run: $CHECKS scripts/viewer_check.py tmp/viewer examples/output/form.pdf tmp/viewer/fields.pdf
 
+      # Every hyphenation pattern in use, against pyphen with the same patterns.
+      - name: Check the hyphenation against pyphen
+        run: |
+          mix run scripts/hyphen_words.exs tmp/hyphen/words.txt
+          $CHECKS scripts/hyphen_check.py tmp/hyphen/words.txt --self-test
+          $CHECKS scripts/hyphen_check.py tmp/hyphen/words.txt
+
       # Text in real OpenType and TrueType fonts, against the same characters
       # drawn from the same font files by FreeType. The self-test changes one
       # character of each document and requires every change to be seen.

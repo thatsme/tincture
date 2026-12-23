@@ -57,6 +57,7 @@ defmodule Tincture.Layout.Table do
           | {:row_height, number()}
           | {:table_width, number()}
           | {:min_col_width, number()}
+          | {:tag, boolean() | :auto}
 
   defmodule RenderResult do
     @moduledoc """

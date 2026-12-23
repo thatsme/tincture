@@ -2,7 +2,7 @@ defmodule Tincture.Typography.Hyphen do
   @moduledoc """
   TeX hyphenation.
 
-  Splits a word into the points where a line break may fall, using Liang's
+  Splits a word at the points where a line break may fall, using Liang's
   pattern algorithm — the same approach TeX uses, with the same pattern files.
 
       Hyphen.hyphenate("typography", :en_gb)
@@ -12,27 +12,34 @@ defmodule Tincture.Typography.Hyphen do
   pattern files are bundled under `priv/hyphen/`; see `NOTICE` for their
   provenance.
 
-  The line breaker uses this to find candidate breaks inside long words, which
-  is what lets justified text avoid the rivers of whitespace that greedy
-  breaking without hyphenation produces in narrow columns.
+  Paragraph layout does not call this: `Tincture.Typography` breaks lines at
+  spaces, and never inside a word.
   """
 
   @type locale :: :en_gb | :da_dk | :fi_fi | :nb_no | :sv_se
   @type option :: {:left_min, pos_integer()} | {:right_min, pos_integer()}
 
+  # A word this short is left whole.
+  @short 4
+
   @doc """
   Split a word at the points where it may be hyphenated.
 
-  Returns the word's parts in order. A word with no permitted break comes back
-  as a one-element list, as does a word of four bytes or fewer and a word
-  containing any non-ASCII character — accented letters included, in every
-  locale.
+  Returns the word's parts in order; put together, they are the word as it was
+  given. A word with no permitted break comes back as a one-element list, as
+  does a word of four letters or fewer.
+
+  Each run of letters is hyphenated as a word of its own: "well-known" is two
+  words, and punctuation beside a word is not part of it. An accent is part of
+  its letter, whether it is one character or two. A letter that the locale's
+  patterns do not have, such as "é" in `:en_gb`, gives no break of its own, and
+  the rest of the word is hyphenated around it.
 
   ## Options
 
-    * `:left_min` — the fewest characters allowed before the first break.
+    * `:left_min` — the fewest letters allowed before the first break.
       Defaults to `2`.
-    * `:right_min` — the fewest characters allowed after the last break.
+    * `:right_min` — the fewest letters allowed after the last break.
       Defaults to `2`.
 
   Pattern files are loaded on first use per locale and cached for the life of
@@ -50,31 +57,22 @@ defmodule Tincture.Typography.Hyphen do
   end
 
   defp do_hyphenate(word, _locale, _opts) when not is_binary(word), do: [word]
-  defp do_hyphenate(word, _locale, _opts) when byte_size(word) <= 4, do: [word]
+  defp do_hyphenate(word, _locale, _opts) when byte_size(word) <= @short, do: [word]
 
   defp do_hyphenate(_word, _locale, opts) when not is_list(opts),
     do: raise(ArgumentError, "hyphen options must be a keyword list")
 
   defp do_hyphenate(word, locale, opts) do
-    left_min =
-      normalize_hyphen_min(Keyword.get(opts, :left_min, default_left_min(locale)), :left_min)
+    left_min = normalize_hyphen_min(Keyword.get(opts, :left_min, 2), :left_min)
+    right_min = normalize_hyphen_min(Keyword.get(opts, :right_min, 2), :right_min)
+    rules = rules(locale)
 
-    right_min =
-      normalize_hyphen_min(Keyword.get(opts, :right_min, default_right_min(locale)), :right_min)
-
-    if String.match?(word, ~r/^[[:ascii:]]+$/) do
-      lowercase = String.downcase(word)
-      rules = rules(locale)
-
-      hyphenated =
-        case Map.get(rules.exceptions, lowercase) do
-          nil -> hyphenate_with_rules(word, lowercase, rules)
-          exception -> exception
-        end
-
-      hyphenated
-      |> String.split("-")
-      |> apply_hyphen_minima(left_min, right_min)
+    if String.valid?(word) do
+      word
+      |> String.graphemes()
+      |> Enum.chunk_by(&letter?/1)
+      |> Enum.map(&hyphenate_run(&1, rules, left_min, right_min))
+      |> join_runs()
     else
       [word]
     end
@@ -85,134 +83,96 @@ defmodule Tincture.Typography.Hyphen do
   defp normalize_hyphen_min(_value, field),
     do: raise(ArgumentError, "#{field} must be a positive integer")
 
-  defp default_left_min(:en_gb), do: 2
-  defp default_left_min(:da_dk), do: 2
-  defp default_left_min(:fi_fi), do: 2
-  defp default_left_min(:nb_no), do: 2
-  defp default_left_min(:sv_se), do: 2
+  defp letter?(grapheme), do: String.match?(grapheme, ~r/^\p{L}/u)
 
-  defp default_right_min(:en_gb), do: 2
-  defp default_right_min(:da_dk), do: 2
-  defp default_right_min(:fi_fi), do: 2
-  defp default_right_min(:nb_no), do: 2
-  defp default_right_min(:sv_se), do: 2
+  # One run of letters, or of anything else, as its parts.
+  defp hyphenate_run([first | _] = run, rules, left_min, right_min) do
+    count = length(run)
 
-  defp apply_hyphen_minima(parts, _left_min, _right_min) when length(parts) <= 1, do: parts
+    if count > @short and letter?(first) do
+      run
+      |> breaks(rules)
+      |> Enum.filter(&(&1 >= left_min and count - &1 >= right_min))
+      |> split_at(run)
+    else
+      [Enum.join(run)]
+    end
+  end
 
-  # credo:disable-for-next-line Credo.Check.Refactor.ABCSize
-  defp apply_hyphen_minima(parts, left_min, right_min) do
-    lengths = Enum.map(parts, &byte_size/1)
-    total_len = Enum.sum(lengths)
+  # Two runs meet without a break between them.
+  defp join_runs(runs) do
+    Enum.reduce(runs, fn [first | rest], parts ->
+      {before, [last]} = Enum.split(parts, -1)
+      before ++ [last <> first | rest]
+    end)
+  end
 
-    valid_breakpoints =
-      lengths
-      |> Enum.drop(-1)
-      |> Enum.with_index(1)
-      |> Enum.reduce({MapSet.new(), 0}, fn {len, idx}, {set, prefix} ->
-        prefix_len = prefix + len
-        suffix_len = total_len - prefix_len
-
-        updated =
-          if prefix_len >= left_min and suffix_len >= right_min,
-            do: MapSet.put(set, idx),
-            else: set
-
-        {updated, prefix_len}
+  defp split_at(breaks, run) do
+    {parts, rest, _from} =
+      Enum.reduce(breaks, {[], run, 0}, fn break, {parts, rest, from} ->
+        {part, rest} = Enum.split(rest, break - from)
+        {[Enum.join(part) | parts], rest, break}
       end)
-      |> elem(0)
 
-    parts
+    Enum.reverse([Enum.join(rest) | parts])
+  end
+
+  # How many letters stand before each break, in order.
+  defp breaks(run, rules) do
+    letters = Enum.map(run, &normal_form/1)
+
+    case rules.exceptions do
+      %{^letters => breaks} -> breaks
+      _none -> pattern_breaks(letters, rules)
+    end
+  end
+
+  # As the patterns write a letter: small, and one character with its accent.
+  defp normal_form(grapheme), do: grapheme |> String.normalize(:nfc) |> String.downcase()
+
+  # Liang's algorithm. The word stands between two dots. Every pattern found in
+  # it puts its numbers between the letters, the highest number at each place
+  # stays, and an odd one is a break.
+  defp pattern_breaks(letters, rules) do
+    ["." | letters ++ ["."]]
+    |> suffixes()
     |> Enum.with_index()
-    |> Enum.reduce([], fn
-      {part, 0}, [] ->
-        [part]
-
-      {part, idx}, [current | tail] ->
-        if MapSet.member?(valid_breakpoints, idx) do
-          [part, current | tail]
-        else
-          [current <> part | tail]
-        end
+    |> Enum.flat_map(fn {suffix, at} -> numbers(suffix, "", at, rules) end)
+    |> Enum.reduce(%{}, fn {at, number}, highest ->
+      Map.update(highest, at, number, &max(&1, number))
     end)
-    |> Enum.reverse()
+    # The first letter is at 1, after the dot.
+    |> Enum.filter(fn {at, number} -> rem(number, 2) == 1 and at in 2..length(letters)//1 end)
+    |> Enum.map(fn {at, _number} -> at - 1 end)
+    |> Enum.sort()
   end
 
-  defp hyphenate_with_rules(original, lowercase, rules) do
-    marks =
-      ("." <> lowercase <> ".")
-      |> collect_marks(0, %{}, rules)
-      |> Enum.filter(fn {_pos, count} -> rem(count, 2) == 1 end)
-      |> Enum.sort_by(fn {pos, _count} -> pos end)
-      |> Enum.map(fn {pos, _count} -> pos end)
+  defp suffixes([]), do: []
+  defp suffixes([_ | rest] = list), do: [list | suffixes(rest)]
 
-    original
-    |> insert_marks(marks)
-    |> remove_singleton()
-    |> List.to_string()
+  # The numbers of every pattern that `suffix` begins with. `starts` holds what
+  # patterns begin with, so the search ends as soon as none can match.
+  defp numbers([letter | rest], prefix, at, rules) do
+    prefix = prefix <> letter
+
+    case rules.patterns do
+      %{^prefix => numbers} ->
+        Enum.map(numbers, fn {from, number} -> {at + from, number} end) ++
+          numbers(rest, prefix, at, rules)
+
+      _none ->
+        []
+    end
   end
 
-  defp collect_marks("", _n, marks, _rules), do: marks
-
-  defp collect_marks(suffix, n, marks, rules) do
-    marks =
-      suffix
-      |> hyphens_for_suffix(rules)
-      |> Enum.reduce(marks, fn {pos, val}, acc ->
-        abs_pos = pos + n
-        current = Map.get(acc, abs_pos, -1)
-
-        if val > current do
-          Map.put(acc, abs_pos, val)
-        else
-          acc
-        end
-      end)
-
-    collect_marks(binary_part(suffix, 1, byte_size(suffix) - 1), n + 1, marks, rules)
-  end
-
-  defp hyphens_for_suffix("", _rules), do: []
-
-  defp hyphens_for_suffix(suffix, rules) do
-    first_char = binary_part(suffix, 0, 1)
-
-    rules.hyphens_by_first
-    |> Map.get(first_char, [])
-    |> Enum.find_value([], fn {prefix, pairs} ->
-      if binary_starts_with?(suffix, prefix), do: pairs
-    end)
-  end
-
-  defp insert_marks(word, marks) do
-    mark_set = MapSet.new(marks)
-
-    word
-    |> String.to_charlist()
-    |> Enum.with_index(1)
-    |> Enum.flat_map(fn {char, index} ->
-      if MapSet.member?(mark_set, index) do
-        [?-, char]
-      else
-        [char]
-      end
-    end)
-  end
-
-  defp remove_singleton([head, ?- | tail]), do: [head | remove_singleton1(tail)]
-  defp remove_singleton([?- | tail]), do: remove_singleton1(tail)
-  defp remove_singleton(chars), do: remove_singleton1(chars)
-
-  defp remove_singleton1([?-]), do: []
-  defp remove_singleton1([?-, head]), do: [head]
-  defp remove_singleton1([head | tail]), do: [head | remove_singleton1(tail)]
-  defp remove_singleton1([]), do: []
+  defp numbers([], _prefix, _at, _rules), do: []
 
   defp rules(locale) do
     key = {__MODULE__, locale}
 
     case :persistent_term.get(key, :missing) do
       :missing ->
-        loaded = load_rules(locale)
+        loaded = locale |> rules_file() |> load_rules()
         :persistent_term.put(key, loaded)
         loaded
 
@@ -221,217 +181,71 @@ defmodule Tincture.Typography.Hyphen do
     end
   end
 
-  defp load_rules(:en_gb) do
-    rules_path = Application.app_dir(:tincture, "priv/hyphen_rules/eg_hyphen_rules_en_GB.erl")
-    parse_rule_file(rules_path)
-  end
+  defp rules_file(:en_gb), do: "hyph_en_GB.dic"
+  defp rules_file(:da_dk), do: "hyph_da_DK.dic"
+  defp rules_file(:fi_fi), do: "hyph_fi_FI.dic"
+  defp rules_file(:nb_no), do: "hyph_nb_NO.dic"
+  defp rules_file(:sv_se), do: "hyph_sv_SE.dic"
 
-  defp load_rules(:da_dk) do
-    rules_path = Application.app_dir(:tincture, "priv/hyphen/hyph_da_DK.dic")
-    parse_dic_file(rules_path)
-  end
-
-  defp load_rules(:fi_fi) do
-    rules_path = Application.app_dir(:tincture, "priv/hyphen/hyph_fi_FI.dic")
-    parse_dic_file(rules_path)
-  end
-
-  defp load_rules(:nb_no) do
-    rules_path = Application.app_dir(:tincture, "priv/hyphen/hyph_nb_NO.dic")
-    parse_dic_file(rules_path)
-  end
-
-  defp load_rules(:sv_se) do
-    rules_path = Application.app_dir(:tincture, "priv/hyphen/hyph_sv_SE.dic")
-    parse_dic_file(rules_path)
-  end
-
-  defp load_rules(locale) do
+  defp rules_file(locale) do
     raise ArgumentError, "unsupported hyphen locale: #{inspect(locale)}"
   end
 
-  # credo:disable-for-next-line Credo.Check.Refactor.ABCSize
-  defp parse_rule_file(path) do
-    {exceptions, hyphens_by_first_rev} =
-      path
-      |> File.stream!(:line)
-      |> Enum.reduce({%{}, %{}}, fn raw_line, {exceptions_acc, hyphens_acc} ->
-        line = String.trim(raw_line)
+  # A file names its encoding, ISO 8859-1 in all of them, on its first line.
+  # After it come patterns, with their numbers, and exceptions, words with their
+  # hyphens: one to a line or several with spaces between them. `%` starts a
+  # comment.
+  defp load_rules(file) do
+    [_encoding | lines] =
+      :tincture
+      |> Application.app_dir(["priv/hyphen/", file])
+      |> File.read!()
+      |> :unicode.characters_to_binary(:latin1)
+      |> String.split("\n")
 
-        case Regex.run(~r/^exception\("([^"]+)"\)\s*->\s*"([^"]+)";$/, line,
-               capture: :all_but_first
-             ) do
-          [word, hyphenated] ->
-            {Map.put(exceptions_acc, word, hyphenated), hyphens_acc}
+    entries = Enum.flat_map(lines, &(&1 |> String.split("%") |> hd() |> String.split()))
+    {patterns, words} = Enum.split_with(entries, &String.match?(&1, ~r/[0-9]/))
+    exceptions = Enum.filter(words, &String.contains?(&1, "-"))
 
-          _ ->
-            # credo:disable-for-next-line Credo.Check.Refactor.Nesting
-            case Regex.run(~r/^hyphens\("([^"]+)"\s*\+\+\s*_\)->\[(.*)\];$/, line,
-                   capture: :all_but_first
-                 ) do
-              [prefix, tuple_body] ->
-                pairs = parse_pairs(tuple_body)
-                first_char = binary_part(prefix, 0, 1)
+    %{
+      patterns: Enum.reduce(patterns, %{}, &add_pattern/2),
+      exceptions: Map.new(exceptions, &exception/1)
+    }
+  end
 
-                updated =
-                  Map.update(hyphens_acc, first_char, [{prefix, pairs}], &[{prefix, pairs} | &1])
+  # What the pattern begins with is kept too, with no numbers of its own.
+  defp add_pattern(pattern, patterns) do
+    {letters, numbers} = parse_pattern(pattern)
 
-                {exceptions_acc, updated}
+    letters
+    |> Enum.scan(&(&2 <> &1))
+    |> Enum.reduce(patterns, &Map.put_new(&2, &1, []))
+    |> Map.update!(Enum.join(letters), &(numbers ++ &1))
+  end
 
-              _ ->
-                {exceptions_acc, hyphens_acc}
-            end
-        end
+  # "4d3af" is "daf" with 4 before the "d" and 3 after it: [{0, 4}, {1, 3}].
+  defp parse_pattern(pattern) do
+    {letters, numbers} =
+      pattern
+      |> String.codepoints()
+      |> Enum.reduce({[], []}, fn
+        <<digit>>, {letters, numbers} when digit in ?0..?9 ->
+          {letters, [{length(letters), digit - ?0} | numbers]}
+
+        letter, {letters, numbers} ->
+          {[letter | letters], numbers}
       end)
 
-    hyphens_by_first =
-      hyphens_by_first_rev
-      |> Enum.into(%{}, fn {first_char, clauses} ->
-        {first_char, Enum.reverse(clauses)}
-      end)
-
-    %{exceptions: exceptions, hyphens_by_first: hyphens_by_first}
+    {Enum.reverse(letters), numbers}
   end
 
-  defp parse_pairs(tuple_body) do
-    Regex.scan(~r/\{(\d+),(\d+)\}/, tuple_body, capture: :all_but_first)
-    |> Enum.map(fn [pos, val] ->
-      {String.to_integer(pos), String.to_integer(val)}
-    end)
-  end
+  defp exception(word) do
+    parts =
+      word
+      |> String.split("-")
+      |> Enum.map(fn part -> part |> String.graphemes() |> Enum.map(&normal_form/1) end)
 
-  # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(ABCSize|CyclomaticComplexity)$/
-  defp parse_dic_file(path) do
-    {:ok, content} = File.read(path)
-
-    {exceptions, hyphens_by_first_rev} =
-      content
-      |> :binary.split("\n", [:global])
-      |> Enum.reduce({%{}, %{}}, fn raw_line, {exceptions_acc, hyphens_acc} ->
-        line = trim_ascii_whitespace(raw_line)
-
-        cond do
-          line == "" ->
-            {exceptions_acc, hyphens_acc}
-
-          line == "ISO8859-1" ->
-            {exceptions_acc, hyphens_acc}
-
-          binary_starts_with?(line, "%") ->
-            {exceptions_acc, hyphens_acc}
-
-          has_digit?(line) ->
-            # credo:disable-for-next-line Credo.Check.Refactor.Nesting
-            case parse_dic_pattern(line) do
-              {:ok, prefix, pairs} ->
-                first_char = binary_part(prefix, 0, 1)
-
-                updated =
-                  Map.update(hyphens_acc, first_char, [{prefix, pairs}], &[{prefix, pairs} | &1])
-
-                {exceptions_acc, updated}
-
-              :error ->
-                {exceptions_acc, hyphens_acc}
-            end
-
-          binary_contains?(line, "-") ->
-            key = line |> :binary.replace("-", "", [:global]) |> lowercase_ascii()
-            {Map.put(exceptions_acc, key, line), hyphens_acc}
-
-          true ->
-            {exceptions_acc, hyphens_acc}
-        end
-      end)
-
-    hyphens_by_first =
-      hyphens_by_first_rev
-      |> Enum.into(%{}, fn {first_char, entries} ->
-        {first_char, Enum.sort_by(entries, fn {prefix, _pairs} -> -byte_size(prefix) end)}
-      end)
-
-    %{exceptions: exceptions, hyphens_by_first: hyphens_by_first}
-  end
-
-  defp parse_dic_pattern(line) when is_binary(line) and byte_size(line) > 0 do
-    {prefix_rev, pairs_rev, _index} =
-      line
-      |> :binary.bin_to_list()
-      |> Enum.reduce({[], [], 0}, fn byte, {prefix_acc, pairs_acc, index} ->
-        if byte >= ?0 and byte <= ?9 do
-          {prefix_acc, [{index, byte - ?0} | pairs_acc], index}
-        else
-          {[byte | prefix_acc], pairs_acc, index + 1}
-        end
-      end)
-
-    prefix = prefix_rev |> Enum.reverse() |> :erlang.list_to_binary()
-    pairs = pairs_rev |> Enum.reverse() |> merge_same_position_pairs()
-
-    if byte_size(prefix) > 0 and pairs != [] do
-      {:ok, prefix, pairs}
-    else
-      :error
-    end
-  end
-
-  defp parse_dic_pattern(_), do: :error
-
-  defp merge_same_position_pairs(pairs) do
-    pairs
-    |> Enum.reduce(%{}, fn {pos, val}, acc ->
-      current = Map.get(acc, pos, -1)
-      if val > current, do: Map.put(acc, pos, val), else: acc
-    end)
-    |> Enum.sort_by(fn {pos, _} -> pos end)
-  end
-
-  defp trim_ascii_whitespace(binary) when is_binary(binary) do
-    binary
-    |> trim_left_ascii_whitespace()
-    |> trim_right_ascii_whitespace()
-  end
-
-  defp trim_left_ascii_whitespace(<<" ", rest::binary>>), do: trim_left_ascii_whitespace(rest)
-  defp trim_left_ascii_whitespace(<<"\t", rest::binary>>), do: trim_left_ascii_whitespace(rest)
-  defp trim_left_ascii_whitespace(<<"\r", rest::binary>>), do: trim_left_ascii_whitespace(rest)
-  defp trim_left_ascii_whitespace(binary), do: binary
-
-  defp trim_right_ascii_whitespace(binary),
-    do: do_trim_right_ascii_whitespace(binary, byte_size(binary))
-
-  defp do_trim_right_ascii_whitespace(_binary, 0), do: ""
-
-  defp do_trim_right_ascii_whitespace(binary, len) do
-    last = binary_part(binary, len - 1, 1)
-
-    if last in [" ", "\t", "\r"] do
-      do_trim_right_ascii_whitespace(binary, len - 1)
-    else
-      binary_part(binary, 0, len)
-    end
-  end
-
-  defp has_digit?(binary) do
-    binary
-    |> :binary.bin_to_list()
-    |> Enum.any?(fn byte -> byte >= ?0 and byte <= ?9 end)
-  end
-
-  defp lowercase_ascii(binary) do
-    for <<byte <- binary>>, into: <<>> do
-      if byte >= ?A and byte <= ?Z, do: <<byte + 32>>, else: <<byte>>
-    end
-  end
-
-  defp binary_starts_with?(binary, prefix)
-       when is_binary(binary) and is_binary(prefix) and byte_size(prefix) <= byte_size(binary) do
-    binary_part(binary, 0, byte_size(prefix)) == prefix
-  end
-
-  defp binary_starts_with?(_binary, _prefix), do: false
-
-  defp binary_contains?(binary, needle) when is_binary(binary) and is_binary(needle) do
-    :binary.match(binary, needle) != :nomatch
+    breaks = parts |> Enum.drop(-1) |> Enum.scan(0, &(length(&1) + &2))
+    {Enum.concat(parts), breaks}
   end
 end

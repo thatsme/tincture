@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Hyphenation breaks words in the right places.** `Typography.Hyphen.hyphenate/3`
+gave wrong breaks in all five languages: 31 of 78 everyday words. No document
+that Tincture lays out itself changes, because paragraphs, boxes, tables and
+templates do not hyphenate. This matters to code that calls `Hyphen.hyphenate/3`
+or `LineBreak.break_text/5` itself.
+
+<a id="upgrading-from-053"></a>
+
+### Upgrading from 0.5.3
+
+- **`Hyphen.hyphenate/3` returns other parts for many words**, in English too:
+  "hyphenation" is `["hy", "phen", "a", "tion"]`, and was `["hy", "phena", "tion"]`.
+  A test that compares the parts needs new expected values.
+- **Words with accented letters are hyphenated** on every version of Erlang/OTP.
+  On OTP 28 they were left whole.
+- `:left_min` and `:right_min` count letters, and were bytes. A word of four
+  letters or fewer is left whole; it was four bytes.
+
+### Fixed
+
+| | Through 0.5.3 | Now |
+|---|---|---|
+| a word that several patterns match | di-f-fer-ent | dif-fer-ent |
+| a word with å, ä, ö, æ or ø | kärl-ek | kär-lek |
+| a word with a hyphen of its own | "well-known" lost it | keeps it |
+| a word in the list of exceptions, written with a capital | "However" became "how-ever" | How-ever |
+| `LineBreak.break_text/5` | hyphens inside a line, as in "er-able" | only where a line ends |
+
+CI now compares the breaks of 41,000 words with those of pyphen, an independent
+library. Every hyphenation pattern is used in at least one of them, except those
+for whole words of four letters or fewer, which are never broken
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.4-hyphenation.md)).
+
+- **Option types that Dialyzer read as wrong.** The published types now have
+  every documented option: `:tag` and `:tag_as` in `Layout.Box` and
+  `Layout.Template`, `:tag` in `Layout.Table`, `:page_number` and `:page_total` in
+  `Layout.Template.render/4`, and `:infinity` for `:justify_max_space_multiplier`.
+- **The documentation says that paragraphs are not hyphenated.** The README and
+  the module documentation read as if they were.
+
 ## [0.5.3] — 2026-12-23
 
 **Long text is laid out in time that grows with its length.** Until now, twice

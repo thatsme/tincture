@@ -195,7 +195,7 @@ pdf =
   |> Tincture.set_font(body, 9.5)
 
 # The typography engine measures against the document, so this paragraph is
-# justified and hyphenated using Georgia's real metrics. Rich text built this
+# justified using Georgia's real metrics. Rich text built this
 # way carries provisional widths until text_paragraph/6 re-measures it, which
 # is why no font context has to be passed here.
 {pdf, _lines} =

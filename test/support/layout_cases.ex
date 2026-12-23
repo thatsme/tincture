@@ -14,7 +14,7 @@ defmodule Tincture.Test.LayoutCases do
   alias Tincture.Font.Context
   alias Tincture.Layout.{Box, Template}
   alias Tincture.Typography
-  alias Tincture.Typography.{LineBreak, RichText}
+  alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Run
 
   @words ~w(the layout of a document grows with-its text and every paragraph is broken into
@@ -70,13 +70,6 @@ defmodule Tincture.Test.LayoutCases do
         pick.(:rotate, [[], [rotate: 10]])
 
     drawn = Tincture.text_paragraph(pdf, 50, 700, rich, width, drawing ++ opts)
-    hyphenate? = pick.(:hyphenate, [true, false])
-
-    # Without accents: words with them are hyphenated differently on OTP 28.
-    unaccented = String.replace(hd(runs).text, ["é", "ï"], "e")
-
-    plain =
-      LineBreak.break_text(unaccented, "Helvetica", 11, width, hyphenate: hyphenate?)
 
     fingerprint =
       [
@@ -86,8 +79,7 @@ defmodule Tincture.Test.LayoutCases do
         flow,
         paged.pages,
         pages,
-        drawn.pages,
-        plain
+        drawn.pages
       ]
       |> Enum.map_join(" ", &fingerprint/1)
 
@@ -97,7 +89,7 @@ defmodule Tincture.Test.LayoutCases do
         opts[:line_break],
         {:columns, columns},
         length(runs) > 1 && :mixed_styles,
-        plain == [] && :blank,
+        String.trim(hd(runs).text) == "" && :blank,
         second_width != width && flow.boxes_used == 2 && :box_of_another_width,
         length(flow.box_results) == 2 && :two_boxes,
         flow.overflow? && :box_overflow,

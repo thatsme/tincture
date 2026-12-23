@@ -15,7 +15,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && git config --system --add safe.directory /w
 
-RUN pip install --no-cache-dir pypdfium2==5.14.0 pikepdf==10.17.0 pillow==13.0.0
+RUN pip install --no-cache-dir pypdfium2==5.14.0 pikepdf==10.17.0 pillow==13.0.0 pyphen==0.19.0
 
 # At the root, where Node looks last when it resolves a package.
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

@@ -33,7 +33,7 @@ covered by the test suite only)
 
 This is the order of work, with no dates promised. Electronic invoices were
 0.5.0's subject, and nothing below was left out of them. Known defects come
-before other work, and three releases of them are done.
+before other work, and four releases of them are done.
 0.5.1: text in an OpenType font, and characters above U+FFFF in a TrueType
 font, are drawn with the right glyphs, on the page and in form fields.
 0.5.2: a TrueType subset holds every glyph the text draws, a character with a
@@ -42,12 +42,9 @@ its font's line height
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.2-subsets-and-field-lines.md)).
 0.5.3: long text is laid out in time that grows with its length
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.3-layout-time.md)).
-
-Two known defects are open. A word with a letter outside ASCII is hyphenated on
-Erlang/OTP 26 and 27, against the documentation, and not on OTP 28. The
-published types leave out two documented options, which Dialyzer then reports:
-`:tag` for boxes and templates, and `:infinity` for
-`:justify_max_space_multiplier`.
+0.5.4: words are hyphenated in the right places, for code that calls the
+hyphenation itself
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.4-hyphenation.md)).
 
 **Everything else, roughly in order**
 
@@ -93,7 +90,9 @@ published types leave out two documented options, which Dialyzer then reports:
    you are targeting those markets.
 8. **Reading PDFs** — a sibling library. See [10](#10-reading-pdfs).
 
-Smaller items for the next releases: XFDF as a `:submit` format, which would
+Smaller items for the next releases: hyphenated paragraphs, as an option with
+a language, since lines break only at spaces today and the patterns for five
+languages are there; XFDF as a `:submit` format, which would
 carry Unicode values safely; signing an encrypted document, which `sign/3`
 and `encrypt/2` refuse to combine since 0.4.0 (see [3](#3-digital-signatures)).
 `Tincture.Font.UnicodeRanges` has had no caller in the library since 0.4.0,
@@ -108,7 +107,7 @@ rather than left to be rediscovered.
 
 Solid: text and vector drawing with alpha and gradients, TrueType/OpenType
 embedding with subsetting on
-by default, the typography engine (TeX hyphenation, Knuth-Plass line breaking,
+by default, the typography engine (Knuth-Plass line breaking, TeX hyphenation patterns,
 GPOS kerning, GSUB ligatures), page templates with pagination, tables, JPEG and
 PNG images with alpha, interactive forms with every field type, AES-256
 encryption, tagged PDF for accessibility, PDF/A archival output, file

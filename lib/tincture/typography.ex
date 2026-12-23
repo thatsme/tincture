@@ -1,6 +1,6 @@
 defmodule Tincture.Typography do
   @moduledoc """
-  Paragraph layout: hyphenation, line breaking and justification.
+  Paragraph layout: line breaking and justification.
 
   This is the part Tincture inherits most directly from Joe Armstrong's
   erlguten, and the reason the library exists rather than wrapping a browser.
@@ -17,13 +17,18 @@ defmodule Tincture.Typography do
       better in justified text.
 
   The optimal breaker models text as boxes, glue and penalties, and scores
-  candidate breaks on fitness class, hyphenation, consecutive hyphens, and
-  widows and orphans — all tunable per call.
+  candidate breaks on fitness class, lines that end in a hyphen, and widows and
+  orphans — all tunable per call.
 
   ## Hyphenation
 
-  TeX hyphenation patterns, for `:en_gb`, `:da_dk`, `:fi_fi`, `:nb_no` and
-  `:sv_se`. See `Tincture.Typography.Hyphen`.
+  Paragraphs are not hyphenated: a line ends at a space, or after a word that is
+  itself written with a hyphen at its end, and never inside a word. The hyphen
+  penalties apply to the hyphens in the text as it is given.
+
+  `Tincture.Typography.Hyphen` finds where a word may be broken, with TeX
+  patterns for `:en_gb`, `:da_dk`, `:fi_fi`, `:nb_no` and `:sv_se`, for code that
+  breaks words itself.
 
   ## Example
 
@@ -72,7 +77,7 @@ defmodule Tincture.Typography do
           | {:line_height, number()}
           | {:line_break, line_break_mode()}
           | {:optimal_cost_model, optimal_cost_model()}
-          | {:justify_max_space_multiplier, number()}
+          | {:justify_max_space_multiplier, number() | :infinity}
           | {:justify_min_space_multiplier, number()}
           | {:widow_penalty, number()}
           | {:orphan_penalty, number()}
@@ -172,7 +177,8 @@ defmodule Tincture.Typography do
     * `:widow_penalty` — cost of a paragraph's last line holding a single word.
     * `:orphan_penalty` — cost of a paragraph's first line holding a single
       word when more lines follow.
-    * `:hyphen_penalty` — cost of ending a line at a hyphenation point.
+    * `:hyphen_penalty` — cost of ending a line with a word that ends in a
+      hyphen.
     * `:consecutive_hyphen_penalty` — cost of two adjacent lines both ending
       hyphenated.
     * `:fitness_class_penalty` — cost of adjacent lines whose spacing falls in

@@ -79,41 +79,33 @@ defmodule Tincture.Typography.LineBreak do
 
   # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
   defp split_by_hyphenation(word, font_name, font_size, max_width, locale, hyphen_opts, context) do
-    parts = Hyphen.hyphenate(word, locale, hyphen_opts)
+    case Enum.flat_map(after_hyphens(word), &Hyphen.hyphenate(&1, locale, hyphen_opts)) do
+      [_whole] ->
+        hard_split(word, font_name, font_size, max_width, context)
 
-    if length(parts) > 1 do
-      fragments =
-        parts
-        |> Enum.with_index()
-        |> Enum.map(fn {part, idx} ->
-          # credo:disable-for-next-line Credo.Check.Refactor.Nesting
-          if idx < length(parts) - 1, do: part <> "-", else: part
-        end)
+      [first | rest] ->
+        pack_parts(rest, first, [], &fits?(&1, font_name, font_size, max_width, context))
+    end
+  end
 
-      pack_fragments(fragments, font_name, font_size, max_width, [], context)
+  # A word can also be broken after a hyphen of its own.
+  defp after_hyphens(word), do: String.split(word, ~r/(?<=[^-]-)(?=[^-])/u)
+
+  # Fills each line with as many parts as fit with the hyphen that ends it.
+  defp pack_parts([], line, lines, _fits?), do: Enum.reverse([line | lines])
+
+  defp pack_parts([part | rest], line, lines, fits?) do
+    longer = line <> part
+    as_drawn = if rest == [], do: longer, else: end_line(longer)
+
+    if fits?.(as_drawn) do
+      pack_parts(rest, longer, lines, fits?)
     else
-      hard_split(word, font_name, font_size, max_width, context)
+      pack_parts(rest, part, [end_line(line) | lines], fits?)
     end
   end
 
-  defp pack_fragments([], _font_name, _font_size, _max_width, acc, _context),
-    do: Enum.reverse(acc)
-
-  defp pack_fragments([fragment | rest], font_name, font_size, max_width, acc, context) do
-    case acc do
-      [current | tail] ->
-        candidate = current <> fragment
-
-        if fits?(candidate, font_name, font_size, max_width, context) do
-          pack_fragments(rest, font_name, font_size, max_width, [candidate | tail], context)
-        else
-          pack_fragments(rest, font_name, font_size, max_width, [fragment | acc], context)
-        end
-
-      [] ->
-        pack_fragments(rest, font_name, font_size, max_width, [fragment], context)
-    end
-  end
+  defp end_line(line), do: if(String.ends_with?(line, "-"), do: line, else: line <> "-")
 
   defp hard_split(word, font_name, font_size, max_width, context) do
     word

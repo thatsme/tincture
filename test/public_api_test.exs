@@ -60,6 +60,13 @@ defmodule Tincture.PublicApiTest do
   # Since v0.4.2, file attachments, a widening: Tincture.PDF's t/0 gained
   # attachments, the files attach_file/4 embeds.
   #
+  # Since v0.5.3, option types that left out documented options (0.5.4), all
+  # widenings: Tincture.Layout.Box's option/0 gained :tag and :tag_as,
+  # Tincture.Layout.Table's option/0 gained :tag, Tincture.Typography's
+  # option/0 accepts :infinity for :justify_max_space_multiplier, and
+  # Tincture.Layout.Template's render/4 takes the new render_option/0, which
+  # adds :page_number and :page_total to the box options it took.
+  #
   # To regenerate it for a release, run in a worktree of that release's tag,
   # with test/support/api_snapshot.ex present:
   #

@@ -302,9 +302,11 @@ with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 
 ## What it does
 
-**Text and typography** — TeX hyphenation (Liang patterns, five locales),
-Knuth-Plass global line breaking, justification with configurable widow, orphan
-and hyphen penalties, GPOS kerning, GSUB ligatures, basic bidi.
+**Text and typography** — Knuth-Plass global line breaking, justification with
+configurable widow, orphan and hyphen penalties, GPOS kerning, GSUB ligatures,
+basic bidi. Paragraphs are not hyphenated: lines break at spaces.
+`Typography.Hyphen` finds where a word may be broken, by TeX's patterns for
+British English, Danish, Finnish, Norwegian and Swedish.
 
 **Fonts** — the standard 14, plus TrueType and OpenType embedding with
 **subsetting on by default**, typically 70–90% off an embedded font. Full

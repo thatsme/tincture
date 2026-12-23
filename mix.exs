@@ -11,7 +11,7 @@ defmodule Tincture.MixProject do
       version: @version,
       description:
         "PDF generation with no runtime dependencies: Factur-X and ZUGFeRD electronic invoices, " <>
-          "PDF/A and PDF/UA output checked with veraPDF in CI, TeX hyphenation, Knuth-Plass line " <>
+          "PDF/A and PDF/UA output checked with veraPDF in CI, Knuth-Plass line " <>
           "breaking, font embedding with subsetting, tables, forms, signatures and encryption.",
       elixir: "~> 1.16",
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -127,7 +127,6 @@ defmodule Tincture.MixProject do
         "lib",
         "priv/standard_fonts",
         "priv/hyphen",
-        "priv/hyphen_rules",
         "priv/showcase",
         "mix.exs",
         "README.md",

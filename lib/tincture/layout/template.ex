@@ -142,6 +142,8 @@ defmodule Tincture.Layout.Template do
           | {:footer_height, number()}
 
   @type slot_option :: {:font, String.t()} | {:size, number()} | {:height, number()}
+  @type render_option ::
+          Box.option() | {:page_number, pos_integer()} | {:page_total, pos_integer()}
   @type document_option ::
           Box.option()
           | {:page_number_start, pos_integer()}
@@ -288,7 +290,7 @@ defmodule Tincture.Layout.Template do
     * `:page_total` — the number substituted for `{total}`. Defaults to
       `:page_number`.
   """
-  @spec render(PDF.t(), t(), RichText.t(), [Box.option()]) :: {PDF.t(), RenderResult.t()}
+  @spec render(PDF.t(), t(), RichText.t(), [render_option()]) :: {PDF.t(), RenderResult.t()}
   def render(%PDF{} = pdf, %__MODULE__{} = template, %RichText{} = rich_text, opts \\ [])
       when is_list(opts) do
     Tincture.Options.warn_unknown(opts, "Tincture.Layout.Template.render/4", render_options())

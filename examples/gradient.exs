@@ -126,7 +126,7 @@ summary =
   "This cover exists to exercise two additions: constant alpha, and axial and " <>
     "radial shadings. Neither changes how text is measured or laid out — the " <>
     "paragraph below is set by the same typography engine as every other " <>
-    "example, with hyphenation and optimal line breaking — but until now there " <>
+    "example, with optimal line breaking — but until now there " <>
     "was no way to put anything behind it except a flat rectangle."
 
 pdf =
