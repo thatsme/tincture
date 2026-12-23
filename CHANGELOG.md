@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] — 2026-12-23
+
 **Characters missing from a TrueType subset, variants, and field text cut
 off.** Some characters were drawn blank, and a form field's text could sit too
 low in its box. The text itself was right, so searching or copying from a file
@@ -1793,7 +1795,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/thatsme/tincture/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/thatsme/tincture/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/thatsme/tincture/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/thatsme/tincture/compare/v0.4.1...v0.4.2
