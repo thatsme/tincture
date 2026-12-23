@@ -23,7 +23,12 @@ or `LineBreak.break_text/5` itself.
 - **Words with accented letters are hyphenated** on every version of Erlang/OTP.
   On OTP 28 they were left whole.
 - `:left_min` and `:right_min` count letters, and were bytes. A word of four
-  letters or fewer is left whole; it was four bytes.
+  letters or fewer is left whole; it was four bytes. A value of 1 is honoured,
+  where a single letter was always kept with its neighbour.
+- **`LineBreak.break_text/5` returns other lines** where it breaks a word, by the
+  same rules, and can end a line after a hyphen that is in the word itself.
+- An unsupported locale raises an `ArgumentError` that names it, and was a
+  `FunctionClauseError`.
 
 ### Fixed
 
