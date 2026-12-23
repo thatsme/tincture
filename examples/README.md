@@ -66,7 +66,7 @@ Shows:
   font used to raise `unknown font`, because measurement went through a pure
   function that could only see the standard 14. See `Tincture.Font.Context`.
 - **Subsetting**, roughly 75% off each font.
-- **Knuth-Plass line breaking** with hyphenation, widow and orphan penalties —
+- **Knuth-Plass line breaking** with widow and orphan penalties —
   the same global optimisation TeX uses, rather than greedy first-fit.
 - **Paint modes.** `rectangle/6` takes `:fill`, which is newer than it sounds:
   the shape helpers used to stroke unconditionally, and a path-painting
