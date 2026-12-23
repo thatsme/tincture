@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.4] — 2026-12-23
+
 **Hyphenation breaks words in the right places.** `Typography.Hyphen.hyphenate/3`
 gave wrong breaks in all five languages: 31 of 78 everyday words. No document
 that Tincture lays out itself changes, because paragraphs, boxes, tables and
@@ -1877,7 +1879,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.3...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.4...HEAD
+[0.5.4]: https://github.com/thatsme/tincture/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/thatsme/tincture/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/thatsme/tincture/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/thatsme/tincture/compare/v0.5.0...v0.5.1

@@ -62,3 +62,6 @@ tincture-*.tar
 
 # pdf.js, when installed on the host; the checks container has its own
 /scripts/viewer_pdfjs/node_modules/
+
+# Written by the Python checks in scripts/.
+__pycache__/
