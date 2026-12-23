@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-12-23
+
 **Long text is laid out in time that grows with its length.** Until now, twice
 the text could take four times as long or more. Nothing else changes: no
 function, option or result, and every document comes out as it did in 0.5.2.
@@ -32,6 +34,15 @@ function, option or result, and every document comes out as it did in 0.5.2.
   hundreds of pages, build page by page with `render/4`.
 - `Layout.Table.render/6` still takes more than twice as long for twice the
   rows, when one call draws very many.
+- A word with a letter outside ASCII, such as "é" or "ø", is hyphenated on
+  Erlang/OTP 26 and 27 but not on OTP 28, so `LineBreak.break_text/5` can break
+  the same text differently. OTP 28 gives what the documentation of
+  `Hyphen.hyphenate/3` says: such words are left whole. There, one too long for
+  its line is cut without a hyphen. Earlier versions do the same.
+- The published types leave out two documented options, `:tag` in
+  `Layout.Box` and `Layout.Template`, and `:infinity` for
+  `:justify_max_space_multiplier` in `Typography`. Both work, but Dialyzer
+  reports a call that passes them.
 
 ## [0.5.2] — 2026-12-23
 
@@ -1821,7 +1832,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/thatsme/tincture/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/thatsme/tincture/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/thatsme/tincture/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/thatsme/tincture/compare/v0.4.2...v0.5.0
