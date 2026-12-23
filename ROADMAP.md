@@ -609,7 +609,7 @@ currently holds everything at once. What that costs is measured in
   what a streaming export has to bound.
 - **Layout time on long text, since 0.5.3.** Through 0.5.2 the time to lay
   out text grew faster than the text. The causes and the changes are in
-  [the design](docs/design/0.5.3-layout-time.md). On one machine:
+  [the design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.3-layout-time.md). On one machine:
 
   | | Before | 0.5.3 |
   |---|---|---|
