@@ -12,8 +12,8 @@ defmodule Tincture.Typography.Hyphen do
   pattern files are bundled under `priv/hyphen/`; see `NOTICE` for their
   provenance.
 
-  Paragraph layout does not call this: `Tincture.Typography` breaks lines at
-  spaces, and never inside a word.
+  Paragraphs are hyphenated with this when they are laid out with `:hyphenate`:
+  see `Tincture.Typography`.
   """
 
   @type locale :: :en_gb | :da_dk | :fi_fi | :nb_no | :sv_se

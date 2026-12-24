@@ -24,8 +24,9 @@ defmodule Tincture do
   `text_at/4` draws a single string at a point. For anything that needs to
   wrap, use `text_paragraph/6`, which runs the typography engine. With
   `line_break: :optimal` it breaks lines as TeX does, by the Knuth-Plass
-  algorithm, over the paragraph as a whole rather than line by line. Words are
-  not hyphenated.
+  algorithm, over the paragraph as a whole rather than line by line. With
+  `hyphenate: :en_gb`, or another language that it has patterns for, words are
+  divided at the ends of lines.
 
       rich = Tincture.Typography.RichText.from_plain(body, font: "Times-Roman", size: 11)
 

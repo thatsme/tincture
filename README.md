@@ -62,12 +62,13 @@ measured on.
 [veraPDF](https://verapdf.org) 1.30.2 runs in CI on every commit, against
 these documents as the examples regenerate them; the same job fails if any of
 them differs from its committed bytes. Each passes on every commit; the counts
-are as measured at 0.5.5:
+are as measured at 0.5.6:
 
-| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.5 |
+| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.6 |
 |---|---|---|
 | **PDF/UA-1** (accessibility, ISO 14289-1) | `compliant.pdf` | 106 of 106 rules, 2864 of 2864 checks |
 | | `accessible.pdf` | 106 of 106 rules, 1686 of 1686 checks |
+| | `hyphenated.pdf` | 106 of 106 rules, 3021 of 3021 checks |
 | | `archival.pdf` | 106 of 106 rules, 2496 of 2496 checks |
 | | `archival_form.pdf` | 106 of 106 rules, 1401 of 1401 checks |
 | | `tagged_form.pdf` | 106 of 106 rules, 1411 of 1411 checks |
@@ -97,7 +98,7 @@ PDF/UA-1 rules. It does not mean that every document made with Tincture
 conforms, and two things limit it even for these:
 
 - **Rules with nothing to check.** 88 of the 106 rules had something to check
-  in these nine documents. The other 18 had nothing to check: `7.1-5`,
+  in these ten documents. The other 18 had nothing to check: `7.1-5`,
   `7.2-7`, `7.2-26`, `7.2-27`, `7.2-28`, `7.2-38`, `7.4.4-2`, `7.7-1`,
   `7.10-1`, `7.10-2`, `7.16-1`, `7.18.2-1`, `7.18.6.2-1`, `7.18.6.2-2`,
   `7.18.8-1`, `7.21.3.3-2`, `7.21.3.3-3`, `7.21.4.2-1`. A rule with nothing to
@@ -268,7 +269,7 @@ shrink.
 
 ```elixir
 # mix.exs
-{:tincture, "~> 0.5.5"}
+{:tincture, "~> 0.5.6"}
 ```
 
 Upgrading from 0.3.x: 0.4.0 turns the 0.3.x deprecation warnings into
@@ -294,7 +295,7 @@ automatic size changes, because the field now uses the font's line height. The
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.5: 2,119 tests · coverage: CI fails below 80%; 93.0% in CI at 0.5.5
+At 0.5.6: 2,119 tests · coverage: CI fails below 80%; 93.0% in CI at 0.5.6
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir
@@ -304,9 +305,9 @@ with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 
 **Text and typography** — Knuth-Plass global line breaking, justification with
 configurable widow, orphan and hyphen penalties, GPOS kerning, GSUB ligatures,
-basic bidi. Paragraphs are not hyphenated: lines break at spaces.
-`Typography.Hyphen` finds where a word may be broken, by TeX's patterns for
-British English, Danish, Finnish, Norwegian and Swedish.
+basic bidi. With `hyphenate: :en_gb` words are divided at the ends of lines, by
+TeX's patterns for British English, Danish, Finnish, Norwegian and Swedish; it is
+off by default, and there are no patterns for other languages.
 
 **Fonts** — the standard 14, plus TrueType and OpenType embedding with
 **subsetting on by default**, typically 70–90% off an embedded font. Full
@@ -381,6 +382,7 @@ mix examples
 | [`invoice.exs`](https://github.com/thatsme/tincture/blob/main/examples/invoice.exs) | A commercial invoice — embedded fonts, a table, justified terms, a payment link |
 | [`form.exs`](https://github.com/thatsme/tincture/blob/main/examples/form.exs) | Every interactive field type, each with a generated appearance |
 | [`accessible.exs`](https://github.com/thatsme/tincture/blob/main/examples/accessible.exs) | A tagged report — headings, table scope, alt text |
+| [`hyphenated.exs`](https://github.com/thatsme/tincture/blob/main/examples/hyphenated.exs) | One tagged text in three narrow columns, without and with hyphenation |
 | [`compliant.exs`](https://github.com/thatsme/tincture/blob/main/examples/compliant.exs) | A PDF/UA template, annotated requirement by requirement |
 | [`archival.exs`](https://github.com/thatsme/tincture/blob/main/examples/archival.exs) | PDF/A-2a and PDF/UA-1 in one document, with a PNG and a JPEG as figures |
 | [`archival_form.exs`](https://github.com/thatsme/tincture/blob/main/examples/archival_form.exs) | An interactive form in a tagged PDF/A-2a document, also PDF/UA-1 |

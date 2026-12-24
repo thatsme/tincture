@@ -18,21 +18,40 @@ defmodule Tincture.Typography do
 
   The optimal breaker models text as boxes, glue and penalties, and scores
   candidate breaks on fitness class, lines that end in a hyphen, and widows and
-  orphans — all tunable per call.
+  orphans — all tunable per call. In justified text it compares how far the
+  spaces of each line are stretched.
 
-  Neither ends a line inside a word, also where the style changes within it or
-  between it and the punctuation after it. Only a word wider than the line can
-  be broken there.
+  Without hyphenation, neither ends a line inside a word, also where the style
+  changes within it or between it and the punctuation after it. Only a word wider
+  than the line can be broken there.
 
   ## Hyphenation
 
-  Paragraphs are not hyphenated: a line ends at a space, or after a word that is
-  itself written with a hyphen at its end, and never inside a word. The hyphen
-  penalties apply to the hyphens in the text as it is given.
+  With `:hyphenate`, a word can be divided at the end of a line, where the TeX
+  patterns of a language allow it:
 
-  `Tincture.Typography.Hyphen` finds where a word may be broken, with TeX
-  patterns for `:en_gb`, `:da_dk`, `:fi_fi`, `:nb_no` and `:sv_se`, for code that
-  breaks words itself.
+      Typography.layout_paragraph(rich, 220, hyphenate: :en_gb)
+
+  The languages are those of `Tincture.Typography.Hyphen`: `:en_gb`, `:da_dk`,
+  `:fi_fi`, `:nb_no` and `:sv_se`. It is off by default, and the text is not
+  examined for its language.
+
+    * A word can also be divided after a hyphen of its own, where none is added.
+    * Words with a digit, web and e-mail addresses, paths and names with an
+      underscore stay whole.
+    * A word wider than its line is divided too. If it has no place for that, it
+      runs over the edge, as it does without hyphenation.
+    * `:greedy` divides a word whenever a part of it fits. `:optimal` weighs a
+      hyphen against the spacing, and avoids several in a row.
+
+  In a tagged document the hyphen that is added is marked as a soft one, as ISO
+  32000-1 (14.8.2.2.3) asks, so that a reader can put the word together again. In
+  one that is not tagged it is a plain hyphen, which most programs that extract
+  text join better.
+
+  In Swedish and Norwegian, a compound that drops one of three equal consonants
+  takes it back when it is divided there, as "nattåg" does in "natt-tåg". No
+  letter is added here, and some of these words are divided as "nat-tåg".
 
   ## Example
 
@@ -183,6 +202,14 @@ defmodule Tincture.Typography do
       the largest size on each line.
     * `:line_break` — `:greedy` (default) or `:optimal`. See the module
       documentation.
+    * `:hyphenate` — the language to divide words by at the ends of lines, such
+      as `:en_gb`, or `false` (default). See "Hyphenation" in the module
+      documentation. Any other language raises `ArgumentError`.
+    * `:hyphen_left_min` and `:hyphen_right_min` — with `:hyphenate`, the fewest
+      letters of a word before and after a division. Default to `2` and `3`.
+    * `:context` — with `:hyphenate`, the `t:Tincture.Font.Context.t/0` to measure
+      the parts of words in. Needed for an embedded font only, and not taken by
+      the functions that draw, which have the document.
     * `:justify_max_space_multiplier` — with `:justified`, the most a space may
       stretch, as a multiple of its natural width (at least `1.0`). Defaults to
       `:infinity`.
@@ -191,18 +218,31 @@ defmodule Tincture.Typography do
       `1.0`). Defaults to `1.0`, which disables shrinking.
 
   The remaining options apply only to `line_break: :optimal`. Penalties are
-  non-negative numbers and default to `0`:
+  non-negative numbers and default to `0`, but for the two for hyphens in text
+  that is hyphenated:
 
     * `:optimal_cost_model` — `:box_glue` (default) or `:quadratic`.
     * `:widow_penalty` — cost of a paragraph's last line holding a single word.
     * `:orphan_penalty` — cost of a paragraph's first line holding a single
       word when more lines follow.
-    * `:hyphen_penalty` — cost of ending a line with a word that ends in a
-      hyphen.
+    * `:hyphen_penalty` — cost of ending a line with a hyphen, one that is added
+      or one of the text.
     * `:consecutive_hyphen_penalty` — cost of two adjacent lines both ending
-      hyphenated.
+      with a hyphen.
     * `:fitness_class_penalty` — cost of adjacent lines whose spacing falls in
       fitness classes more than one apart (tight next to loose).
+
+  A penalty is weighed against what the lines cost. A justified line costs
+  `25 * r * r`, where `r` is the width added to its spaces divided by their
+  natural width: a line whose spaces are twice as wide as natural costs 25, and
+  three times, 100. With a `:justify_max_space_multiplier`, `r` is the part taken of
+  the most they may stretch, and the cost `10_000 * r^6`. A line that is not
+  justified, and any with `:quadratic`, costs the square of its empty part in
+  points.
+
+  With `:hyphenate`, `:hyphen_penalty` and `:consecutive_hyphen_penalty` default to
+  25 and 75 in the first case, 1,000 and 3,000 in the second, and 1% and 3% of the
+  square of `max_width` in the third.
   """
   @spec layout_paragraph(RichText.t(), number(), [paragraph_option()]) :: [Line.t()]
   def layout_paragraph(%RichText{} = rich, max_width, opts \\ [])
@@ -633,7 +673,7 @@ defmodule Tincture.Typography do
     {hyphen, consecutive} =
       case {align, penalties.cost_model, tuning.max_multiplier} do
         {:justified, :box_glue, :infinity} ->
-          {100.0, 300.0}
+          {25.0, 75.0}
 
         {:justified, :box_glue, _multiplier} ->
           {1_000.0, 3_000.0}
@@ -1069,7 +1109,9 @@ defmodule Tincture.Typography do
   The paragraph is broken as a whole and then split, so the kept lines are the
   same lines the full layout would produce. Returns a `LayoutResult` with the
   kept `lines`, the remaining `spill_lines`, their text joined by newlines in
-  `spill_text`, and `overflow?` set when anything was left over.
+  `spill_text`, and `overflow?` set when anything was left over. In `spill_text` a
+  word divided by `:hyphenate` is whole again, on the line where it begins; if the
+  last line kept ends inside a word, it starts with the rest of that word.
 
   Takes the same options as `layout_paragraph/3`.
   """
@@ -1366,7 +1408,7 @@ defmodule Tincture.Typography do
         do: delta / max(space_total_width, max_width / 100),
         else: delta / (space_total_width * (1.0 - min_multiplier))
 
-    100.0 * ratio * ratio
+    25.0 * ratio * ratio
   end
 
   defp line_break_cost_from_space_stats(

@@ -21,10 +21,10 @@ Subtotal £2,203.40
 VAT at 20% £440.68
 Total due (GBP) £2,644.08
 PAYMENT TERMS
-Payment is due within 30 days of the invoice date. Amounts outstanding beyond that
-period may be subject to interest at 8% above the Bank of England base rate, calculated
-daily, under the Late Payment of Commercial Debts (Interest) Act 1998. Please quote the
-invoice number with any remittance so that payment can be reconciled
+Payment is due within 30 days of the invoice date. Amounts outstanding beyond
+that period may be subject to interest at 8% above the Bank of England base rate,
+calculated daily, under the Late Payment of Commercial Debts (Interest) Act 1998.
+Please quote the invoice number with any remittance so that payment can be reconciled
 without correspondence.
 PAY ONLINE
 northgate-instruments.example/pay/INV-2026-0418

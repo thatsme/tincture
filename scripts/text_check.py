@@ -72,7 +72,9 @@ def pdfium_pages(path):
         pages = [doc[i].get_textpage().get_text_range() for i in range(len(doc))]
     finally:
         doc.close()
-    return [page.replace("\r\n", "\n") for page in pages]
+    # PDFium puts a word divided at the end of a line together, and U+FFFE where
+    # its hyphen was, for an added hyphen and for one of the text alike.
+    return [page.replace("\r\n", "\n").replace("\ufffe", "-") for page in pages]
 
 
 def pdfjs_pages(paths):

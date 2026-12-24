@@ -1,7 +1,7 @@
 defmodule Tincture.MixProject do
   use Mix.Project
 
-  @version "0.5.5"
+  @version "0.5.6"
   @source_url "https://github.com/thatsme/tincture"
 
   def project do
@@ -85,6 +85,7 @@ defmodule Tincture.MixProject do
         "run examples/invoice.exs",
         "run examples/form.exs",
         "run examples/accessible.exs",
+        "run examples/hyphenated.exs",
         "run examples/compliant.exs",
         "run examples/archival.exs",
         "run examples/archival_form.exs",

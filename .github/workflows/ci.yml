@@ -363,6 +363,7 @@ jobs:
           done <<CLAIMS
           ua1 compliant
           ua1 accessible
+          ua1 hyphenated
           2b archival
           2u archival
           2a archival
@@ -518,6 +519,12 @@ jobs:
         run: |
           $CHECKS scripts/text_check.py --self-test
           $CHECKS scripts/text_check.py
+
+      # No veraPDF rule tells the hyphen of a divided word from one of the text.
+      - name: Check the hyphens at the ends of lines
+        run: |
+          $CHECKS scripts/soft_hyphen_check.py --self-test
+          $CHECKS scripts/soft_hyphen_check.py
 
       # veraPDF checks that an attachment's entries are present, not that a
       # reader gets the right bytes. Two engines read them back.

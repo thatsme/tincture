@@ -17,13 +17,14 @@ defmodule Tincture.CorpusCoverageTest do
   alias Tincture.PDF.Structure
 
   # Every document CI and the release checklist run veraPDF against, as paths
-  # under examples/output without the extension. All nine are validated at
+  # under examples/output without the extension. All ten are validated at
   # PDF/UA-1; `archival.pdf`, `archival_form.pdf` and `signed_archival.pdf`
   # are also validated at PDF/A-2a, 2b and 2u, and `facturx.pdf` at PDF/A-3a,
   # 3b and 3u.
   @validated [
     "compliant",
     "accessible",
+    "hyphenated",
     "archival",
     "archival_form",
     "tagged_form",

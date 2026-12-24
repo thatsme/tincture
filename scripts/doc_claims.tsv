@@ -16,6 +16,7 @@
 # claim in the docs is one new line here.
 README.md	1	compliant-ua1	| `compliant.pdf` | {rules} rules, {checks} checks |
 README.md	1	accessible-ua1	| `accessible.pdf` | {rules} rules, {checks} checks |
+README.md	1	hyphenated-ua1	| `hyphenated.pdf` | {rules} rules, {checks} checks |
 README.md	1	archival-ua1	| `archival.pdf` | {rules} rules, {checks} checks |
 README.md	1	linked_Main-report-ua1	| `linked/Main-report.pdf` | {rules} rules, {checks} checks |
 README.md	1	linked_Attached_documents_Appendix-A-ua1	| `linked/Attached documents/Appendix-A.pdf` | {rules} rules, {checks} checks |
@@ -31,14 +32,15 @@ README.md	1	archival_form-2u	| `archival_form.pdf` | {rules} rules, {checks} che
 README.md	1	signed_archival-2u	| `signed_archival.pdf` | {rules} rules, {checks} checks |
 README.md	1	archival_form-2a	| `archival_form.pdf` | {rules} rules, {checks} checks |
 README.md	1	signed_archival-2a	| `signed_archival.pdf` | {rules} rules, {checks} checks |
-ROADMAP.md	1	compliant-ua1,accessible-ua1,archival-ua1,archival_form-ua1,tagged_form-ua1,signed_archival-ua1,linked_Main-report-ua1,linked_Attached_documents_Appendix-A-ua1	{rules} rules on each of nine documents
+ROADMAP.md	1	compliant-ua1,accessible-ua1,hyphenated-ua1,archival-ua1,archival_form-ua1,tagged_form-ua1,signed_archival-ua1,linked_Main-report-ua1,linked_Attached_documents_Appendix-A-ua1	{rules} rules on each of ten documents
 ROADMAP.md	1	archival-2a	up to {rules} rules
-ROADMAP.md	1	accessible-ua1	{rules} rules, {checks} checks. The other eight
+ROADMAP.md	1	accessible-ua1	{rules} rules, {checks} checks. The other nine
 ROADMAP.md	1	archival-2b	PDF/A-2b ({rules} rules, {checks} checks)
 ROADMAP.md	1	archival-2u	PDF/A-2u ({rules} rules, {checks} checks)
 ROADMAP.md	1	archival-2a	**PDF/A-2a** ({rules} rules, {checks} checks)
 ROADMAP.md	1	archival-ua1	PDF/UA-1 profile at the same time ({rules} rules, {checks} checks)
 examples/README.md	1	accessible-ua1	{rules} rules, {checks} checks. verapdf --flavour ua1 examples/output/accessible.pdf
+examples/README.md	1	hyphenated-ua1	{rules} rules, {checks} checks. `scripts/soft_hyphen_check.py`
 examples/README.md	1	compliant-ua1	{rules} rules, {checks} checks. `scripts/ua_check.py`
 examples/README.md	1	archival-2b	| PDF/A-2b | {rules} | {checks} |
 examples/README.md	1	archival-2u	| PDF/A-2u | {rules} | {checks} |
@@ -50,7 +52,7 @@ examples/README.md	1	archival_form-2b	| PDF/A-2b | {rules} | {checks} |
 examples/README.md	1	archival_form-2u	| PDF/A-2u | {rules} | {checks} |
 examples/README.md	1	archival_form-2a	| PDF/A-2a | {rules} | {checks} |
 examples/README.md	1	archival_form-ua1	| PDF/UA-1 | {rules} | {checks} |
-examples/README.md	1	tagged_form-ua1	at 0.5.5: {rules} rules, {checks} checks. New in 0.4.0.
+examples/README.md	1	tagged_form-ua1	at 0.5.6: {rules} rules, {checks} checks. New in 0.4.0.
 examples/README.md	1	signed_archival-2b	| PDF/A-2b | {rules} | {checks} |
 examples/README.md	1	signed_archival-2u	| PDF/A-2u | {rules} | {checks} |
 examples/README.md	1	signed_archival-2a	| PDF/A-2a | {rules} | {checks} |

@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.6] — 2026-12-24
+
+**Paragraphs can be hyphenated**, with `hyphenate: :en_gb`, and **justified text
+with `line_break: :optimal` has more even spaces**: by default it was broken where
+`:greedy` breaks it.
+
+<a id="upgrading-from-055"></a>
+
+### Upgrading from 0.5.5
+
+Justified text with `line_break: :optimal` breaks at other places, unless it has a
+`:justify_max_space_multiplier` and the default cost model. A paragraph can have a
+line more or less, and pages can end elsewhere. All other text comes out as it
+did, and nothing is hyphenated unless it is asked for.
+
+A `:widow_penalty` or another penalty in such text used to win whatever it did to
+the spaces, since lines cost nothing. It is now weighed against them: 150 accepts
+spaces up to about three and a half times their natural width. A larger number
+accepts wider ones.
+
+### Added
+
+- **`:hyphenate`**, for `Tincture.text_paragraph/6`,
+  `Typography.layout_paragraph/3`, `Layout.Box` and `Layout.Template`, divides
+  words at the ends of lines by the patterns of a language: `:en_gb`, `:da_dk`,
+  `:fi_fi`, `:nb_no` or `:sv_se`. `:hyphen_left_min` and `:hyphen_right_min` are the
+  fewest letters before and after a division, 2 and 3 by default
+  ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.6-hyphenated-paragraphs.md)).
+  - Words with a digit, web and e-mail addresses, and paths stay whole. A word
+    wider than its line is divided where the language allows it, and otherwise
+    runs over the edge as before.
+  - In a tagged document an added hyphen is marked as a soft one, U+00AD, as ISO
+    32000-1 (14.8.2.2.3) asks. No veraPDF rule checks it, so
+    `scripts/soft_hyphen_check.py` does in CI.
+  - `spill_text` has divided words whole again.
+  - With `:optimal`, `:hyphen_penalty` and `:consecutive_hyphen_penalty` have
+    defaults above 0 in hyphenated text.
+  - In Swedish and Norwegian, some compounds that take back a dropped consonant
+    when they are divided are divided without it: "nat-tåg" for "natt-tåg".
+- `:context` for `Typography.layout_paragraph/3` and
+  `layout_paragraph_with_spill/4`, to measure the parts of words in an embedded
+  font. The functions that draw do not need it.
+- `Typography.RichText.Word` has a `part`, which is `nil` but in divided words.
+- `examples/hyphenated.exs`.
+
+### Fixed
+
+- **Justified text with `line_break: :optimal` is compared by how far its spaces
+  stretch.** With the default `justify_max_space_multiplier: :infinity` every line
+  cost nothing, and so did most with `optimal_cost_model: :quadratic`. In 150
+  paragraphs 220 pt wide, one line in 20 had spaces of 4.1 times their natural
+  width or more, and now it is 3.6 times; for one in 100 it is 6.2 instead of 8.6
+  ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.6-optimal-justified.md)).
+
 ## [0.5.5] — 2026-12-24
 
 **A line no longer ends inside a word that changes style.** Text such as
