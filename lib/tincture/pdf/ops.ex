@@ -5,6 +5,7 @@ defmodule Tincture.PDF.Ops do
   alias Tincture.Font.Context
   alias Tincture.PDF
   alias Tincture.PDF.Image
+  alias Tincture.PDF.TextExtent
   alias Tincture.Unicode
 
   @spec set_font(PDF.t(), String.t(), number()) :: PDF.t()
@@ -339,14 +340,16 @@ defmodule Tincture.PDF.Ops do
   defp marked_content?({:end_marked_content}), do: true
   defp marked_content?(_op), do: false
 
-  # The point `distance` further along a line of text that starts at `{x, y}`.
+  # Where a point of text that is laid out unrotated is drawn, when the text is
+  # turned by `degrees` about `origin`.
   @doc false
-  @spec along({number(), number()}, number(), number() | nil) :: {number(), number()}
-  def along({x, y}, distance, nil), do: {x + distance, y}
+  @spec turned({number(), number()}, {number(), number()}, number()) :: {number(), number()}
+  def turned(point, origin, degrees) when degrees == 0 or point == origin, do: point
 
-  def along({x, y}, distance, degrees) do
-    angle = degrees * :math.pi() / 180
-    {x + distance * :math.cos(angle), y + distance * :math.sin(angle)}
+  def turned({x, y}, {origin_x, origin_y}, degrees) do
+    {cos_a, sin_a} = TextExtent.direction(degrees)
+    {dx, dy} = {x - origin_x, y - origin_y}
+    {origin_x + dx * cos_a - dy * sin_a, origin_y + dx * sin_a + dy * cos_a}
   end
 
   # A path object may hold only path construction until it is painted (ISO

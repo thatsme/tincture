@@ -66,7 +66,7 @@ defmodule Tincture.Test.LayoutCases do
 
     drawing =
       [kerning: pick.(:kerning, [:off, :gpos]), bidi: pick.(:bidi, [:off, :basic])] ++
-        pick.(:rotate, [[], [rotate: 10]])
+        rotation(pick)
 
     drawn = Tincture.text_paragraph(pdf, 50, 700, rich, width, drawing ++ opts)
 
@@ -102,6 +102,14 @@ defmodule Tincture.Test.LayoutCases do
 
   @doc "The layout options of case `i`."
   def options_of(i), do: i |> picker() |> options()
+
+  @doc "Whether the paragraph that case `i` draws by itself is rotated."
+  def rotated?(i), do: rotation(picker(i)) != []
+
+  @doc "The text of case `i`."
+  def text_of(i), do: i |> runs(picker(i)) |> Enum.map_join(& &1.text)
+
+  defp rotation(pick), do: pick.(:rotate, [[], [rotate: 10]])
 
   defp picker(i),
     do: fn label, list -> Enum.at(list, :erlang.phash2({i, label}, length(list))) end

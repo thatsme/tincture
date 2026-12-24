@@ -2573,14 +2573,14 @@ defmodule TinctureTest do
       )
 
     assert [
-             {:text_at_rotated, x1, 700, 20, "A", {"FallbackKerningAV", 12}},
-             {:text_at_rotated, x2, 700, 20, "V", {"FallbackKerningAV", 12}},
-             {:text_at_rotated, x3, 700, 20, "X", {"PrimaryX", 12}}
+             {:text_at_rotated, x1, y1, 20, "A", {"FallbackKerningAV", 12}},
+             {:text_at_rotated, x2, y2, 20, "V", {"FallbackKerningAV", 12}},
+             {:text_at_rotated, x3, y3, 20, "X", {"PrimaryX", 12}}
            ] = pdf.operations
 
-    assert_in_delta x1, 50.0, 0.001
-    assert_in_delta x2, 56.0, 0.001
-    assert_in_delta x3, 62.0, 0.001
+    assert_turned({x1, y1}, {50, 700}, {0, 0}, 20)
+    assert_turned({x2, y2}, {50, 700}, {6, 0}, 20)
+    assert_turned({x3, y3}, {50, 700}, {12, 0}, 20)
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -3302,12 +3302,12 @@ defmodule TinctureTest do
       )
 
     assert [
-             {:text_at_rotated, x1, 700, 20, "ﬆ", {"FallbackLigatureSTKerningX", 12}},
-             {:text_at_rotated, x2, 700, 20, "★", {"FallbackLigatureSTKerningX", 12}}
+             {:text_at_rotated, x1, y1, 20, "ﬆ", {"FallbackLigatureSTKerningX", 12}},
+             {:text_at_rotated, x2, y2, 20, "★", {"FallbackLigatureSTKerningX", 12}}
            ] = pdf.operations
 
-    assert_in_delta x1, 50.0, 0.001
-    assert_in_delta x2, 56.0, 0.001
+    assert_turned({x1, y1}, {50, 700}, {0, 0}, 20)
+    assert_turned({x2, y2}, {50, 700}, {6, 0}, 20)
 
     File.rm(primary_path)
     File.rm(ligature_kerning_path)
@@ -3841,9 +3841,12 @@ defmodule TinctureTest do
 
     assert [
              {:text_at_rotated, 50.0, 700.0, 45, "one", {"Courier", 10}},
-             {:text_at_rotated, 50.0, 686.0, 45, "two", {"Courier", 10}},
-             {:text_at_rotated, 50.0, 672.0, 45, "three", {"Courier", 10}}
+             {:text_at_rotated, x2, y2, 45, "two", {"Courier", 10}},
+             {:text_at_rotated, x3, y3, 45, "three", {"Courier", 10}}
            ] = pdf.operations
+
+    assert_turned({x2, y2}, {50, 700}, {0, -14}, 45)
+    assert_turned({x3, y3}, {50, 700}, {0, -28}, 45)
   end
 
   test "text_paragraph/6 splits mixed-glyph words with fallback_fonts option" do
@@ -3907,18 +3910,17 @@ defmodule TinctureTest do
       )
 
     assert [
-             {:text_at_rotated, _x_a, 700.0, 15, "A", {"Helvetica", 12}},
-             {:text_at_rotated, _x_snowman, 700.0, 15, "☃", {"FallbackSnowmanWide", 12}},
-             {:text_at_rotated, x_b, 700.0, 15, "B", {"Helvetica", 12}},
-             {:text_at_rotated, x_c, 700.0, 15, "C", {"Helvetica", 12}}
+             {:text_at_rotated, 50.0, 700.0, 15, "A", {"Helvetica", 12}},
+             {:text_at_rotated, _x, _y, 15, "☃", {"FallbackSnowmanWide", 12}},
+             {:text_at_rotated, x_b, y_b, 15, "B", {"Helvetica", 12}},
+             {:text_at_rotated, x_c, y_c, 15, "C", {"Helvetica", 12}}
            ] = pdf.operations
 
-    expected_x_c =
-      x_b +
-        Tincture.Font.text_width("Helvetica", 12, "B") +
+    advance =
+      Tincture.Font.text_width("Helvetica", 12, "B") +
         Tincture.Font.text_width("Helvetica", 12, " ")
 
-    assert_in_delta x_c, expected_x_c, 0.001
+    assert_turned({x_c, y_c}, {x_b, y_b}, {advance, 0}, 15)
 
     File.rm(fallback_path)
   end
@@ -4106,6 +4108,14 @@ defmodule TinctureTest do
              "0.7071067812 0.7071067812 -0.7071067812 0.7071067812 100 200 Tm"
 
     assert decoded(pdf_binary) =~ "(Rotation) Tj"
+  end
+
+  # `point` lies `dx` along and `dy` above a baseline through `origin` that is
+  # turned by `degrees`.
+  defp assert_turned({x, y}, {origin_x, origin_y}, {dx, dy}, degrees) do
+    {cos, sin} = {:math.cos(degrees * :math.pi() / 180), :math.sin(degrees * :math.pi() / 180)}
+    assert_in_delta x, origin_x + dx * cos - dy * sin, 0.001
+    assert_in_delta y, origin_y + dx * sin + dy * cos, 0.001
   end
 
   defp write_test_jpeg! do

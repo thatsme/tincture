@@ -35,12 +35,20 @@ defmodule Tincture.PDF.TextExtent do
     do: [{x, y - descent}, {x + width, y + ascent}]
 
   def corners({width, ascent, descent}, x, y, angle_degrees) do
-    radians = angle_degrees * :math.pi() / 180
-    {cos_a, sin_a} = {snap(:math.cos(radians)), snap(:math.sin(radians))}
+    {cos_a, sin_a} = direction(angle_degrees)
 
     for u <- [0, width], v <- [-descent, ascent] do
       {x + u * cos_a - v * sin_a, y + u * sin_a + v * cos_a}
     end
+  end
+
+  @doc """
+  The cosine and sine of an angle in degrees.
+  """
+  @spec direction(number()) :: {float(), float()}
+  def direction(angle_degrees) do
+    radians = angle_degrees * :math.pi() / 180
+    {snap(:math.cos(radians)), snap(:math.sin(radians))}
   end
 
   # As the serialiser's rotation matrix does: cos(90°) is 6.1e-17, not 0.

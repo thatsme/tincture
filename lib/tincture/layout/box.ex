@@ -101,7 +101,8 @@ defmodule Tincture.Layout.Box do
 
   Takes the options of `Tincture.Typography.layout_paragraph/3`, plus:
 
-    * `:rotate` — rotate each drawn line by this many degrees.
+    * `:rotate` — turn the text by this many degrees, anticlockwise, about the
+      point `x`, `y`. The lines are laid out for the box as it is without it.
     * `:tag` and `:tag_as` — see "Tagging" in the module documentation.
 
   Without `:line_height`, the line height is 1.2 times the largest run size.
@@ -138,7 +139,9 @@ defmodule Tincture.Layout.Box do
     {result, rest} = Flow.layout(flow, width, max_lines, layout_opts)
 
     rendered_pdf =
-      maybe_tag(pdf, tagging?, tag, fn acc -> render_lines(acc, x, y, result.lines, rotate) end)
+      maybe_tag(pdf, tagging?, tag, fn acc ->
+        render_lines(acc, x, y, result.lines, rotate && {{x, y}, rotate})
+      end)
 
     {rendered_pdf, result, rest}
   end
@@ -231,23 +234,23 @@ defmodule Tincture.Layout.Box do
     end
   end
 
-  defp render_lines(pdf, base_x, base_y, lines, rotate) do
+  defp render_lines(pdf, base_x, base_y, lines, turn) do
     PDF.append_each(pdf, lines, fn %Line{} = line, acc_pdf ->
-      render_line(acc_pdf, base_x + line.x, base_y + line.y, line.tokens, rotate)
+      render_line(acc_pdf, base_x + line.x, base_y + line.y, line.tokens, turn)
     end)
   end
 
-  defp render_line(pdf, start_x, line_y, tokens, rotate) do
+  defp render_line(pdf, start_x, line_y, tokens, turn) do
     {next_pdf, _cursor_x} =
       Enum.reduce(tokens, {pdf, start_x * 1.0}, fn token, {acc_pdf, cursor_x} ->
-        render_token(token, acc_pdf, cursor_x, line_y * 1.0, rotate)
+        render_token(token, acc_pdf, cursor_x, line_y * 1.0, turn)
       end)
 
     next_pdf
   end
 
   # An added hyphen is drawn by itself where it is to be read as one.
-  defp render_token(%Word{part: %{line_end: :added}} = word, pdf, cursor_x, line_y, rotate) do
+  defp render_token(%Word{part: %{line_end: :added}} = word, pdf, cursor_x, line_y, turn) do
     if PDF.tagged_content_open?(pdf) do
       hyphen = %{word | text: "-", part: nil}
       width = Context.text_width(Context.from_pdf(pdf), word.font, word.size, "-")
@@ -259,30 +262,31 @@ defmodule Tincture.Layout.Box do
           part: nil
       }
 
-      {pdf, _x} = render_token(body, pdf, cursor_x, line_y, rotate)
-      {x, y} = Ops.along({cursor_x, line_y}, body.width, rotate)
+      {pdf, _x} = render_token(body, pdf, cursor_x, line_y, turn)
+      hyphen_x = cursor_x + body.width
 
       pdf =
         PDF.with_replacement_text(pdf, "\u00AD", fn pdf ->
-          pdf |> then(&render_token(hyphen, &1, x, y, rotate)) |> elem(0)
+          pdf |> then(&render_token(hyphen, &1, hyphen_x, line_y, turn)) |> elem(0)
         end)
 
       {pdf, cursor_x + word.width}
     else
-      render_token(%{word | part: nil}, pdf, cursor_x, line_y, rotate)
+      render_token(%{word | part: nil}, pdf, cursor_x, line_y, turn)
     end
   end
 
-  defp render_token(%Word{} = word, pdf, cursor_x, line_y, rotate) do
+  defp render_token(%Word{} = word, pdf, cursor_x, line_y, turn) do
     next_pdf =
       pdf
       |> Tincture.set_font(word.font, word.size)
       |> then(fn doc ->
-        case rotate do
-          degrees when is_number(degrees) ->
-            Tincture.text_at_rotated(doc, cursor_x, line_y, degrees, word.text)
+        case turn do
+          {origin, degrees} ->
+            {x, y} = Ops.turned({cursor_x, line_y}, origin, degrees)
+            Tincture.text_at_rotated(doc, x, y, degrees, word.text)
 
-          _ ->
+          nil ->
             Tincture.text_at(doc, cursor_x, line_y, word.text)
         end
       end)
@@ -290,11 +294,11 @@ defmodule Tincture.Layout.Box do
     {next_pdf, cursor_x + word.width}
   end
 
-  defp render_token(%Space{} = space, pdf, cursor_x, _line_y, _rotate) do
+  defp render_token(%Space{} = space, pdf, cursor_x, _line_y, _turn) do
     {pdf, cursor_x + space.width}
   end
 
-  defp render_token(%Break{}, pdf, cursor_x, _line_y, _rotate) do
+  defp render_token(%Break{}, pdf, cursor_x, _line_y, _turn) do
     {pdf, cursor_x}
   end
 

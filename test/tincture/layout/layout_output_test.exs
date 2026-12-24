@@ -3,7 +3,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
   # Version 0.5.5 keeps a word of several styles whole, which changed the six
   # cases in the second file, each with its number. In all of them a line, drawn
   # or left over, had ended inside such a word. Version 0.5.6 gives a stretched
-  # line a cost, which changed the cases in the third file.
+  # line a cost, which changed the cases in the third file. Version 0.5.7 turns a
+  # rotated paragraph as a whole, which changed the cases in the fourth.
   use ExUnit.Case, async: true
 
   alias Tincture.Test.LayoutCases
@@ -11,7 +12,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
   @fixture "test/fixtures/layout/0.5.2.txt"
   @changed %{
     "test/fixtures/layout/0.5.5.txt" => 6,
-    "test/fixtures/layout/0.5.6.txt" => 9
+    "test/fixtures/layout/0.5.6.txt" => 9,
+    "test/fixtures/layout/0.5.7.txt" => 114
   }
 
   @exercised MapSet.new([
@@ -37,15 +39,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
     recorded = lines(@fixture)
     assert length(recorded) == LayoutCases.count()
 
-    changed_since =
-      for {file, count} <- Enum.sort(@changed), reduce: %{} do
-        cases ->
-          changed = changed_cases(file)
-          assert map_size(changed) == count
-          Map.merge(cases, changed)
-      end
-
-    expected = Enum.with_index(recorded, 1) |> Enum.map(fn {l, i} -> changed_since[i] || l end)
+    for {file, count} <- @changed, do: assert(map_size(changed_cases(file)) == count)
+    expected = recorded_until("0.5.7")
 
     pdf = LayoutCases.document()
 
@@ -73,6 +68,35 @@ defmodule Tincture.Layout.LayoutOutputTest do
       assert opts[:optimal_cost_model] == :quadratic or
                opts[:justify_max_space_multiplier] == nil
     end
+  end
+
+  test "0.5.7 changed only the drawing of rotated paragraphs, and of all but single words" do
+    before = recorded_until("0.5.6")
+    changed = changed_cases("test/fixtures/layout/0.5.7.txt")
+
+    for {i, fingerprint} <- changed do
+      assert LayoutCases.rotated?(i)
+      {was, [drawn_before]} = before |> Enum.at(i - 1) |> String.split(" ") |> Enum.split(-1)
+      {now, [drawn_now]} = fingerprint |> String.split(" ") |> Enum.split(-1)
+      assert was == now
+      assert drawn_before != drawn_now
+    end
+
+    # A single word that begins at the point it is turned about was right before.
+    for i <- 1..LayoutCases.count(), LayoutCases.rotated?(i), not is_map_key(changed, i) do
+      assert [_word] = i |> LayoutCases.text_of() |> String.split()
+    end
+  end
+
+  # What every case gives in `version`: as in 0.5.2, but for what changed since.
+  defp recorded_until(version) do
+    changed =
+      for {file, _count} <- Enum.sort(@changed),
+          Path.basename(file, ".txt") <= version,
+          reduce: %{},
+          do: (cases -> Map.merge(cases, changed_cases(file)))
+
+    lines(@fixture) |> Enum.with_index(1) |> Enum.map(fn {line, i} -> changed[i] || line end)
   end
 
   defp changed_cases(file) do

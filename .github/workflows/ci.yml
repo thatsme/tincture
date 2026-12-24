@@ -584,6 +584,14 @@ jobs:
       - name: Check an encrypted document draws as its unencrypted twin in PDFium
         run: $CHECKS scripts/encrypted_render_check.py tmp/viewer/encrypted/plain.pdf tmp/viewer/encrypted/encrypted.pdf
 
+      # No validator looks at where rotated text is. Four pages with the same
+      # text at 0, 90, 180 and 270 degrees have to look alike once turned back.
+      - name: Check rotated text looks like the text that is not rotated
+        run: |
+          mix run scripts/rotated_text.exs tmp/viewer/rotated.pdf
+          $CHECKS scripts/rotated_text_check.py tmp/viewer/rotated.pdf
+          $CHECKS scripts/rotated_text_check.py tmp/viewer/rotated.pdf --self-test
+
       - name: Upload the renders
         if: always()
         uses: actions/upload-artifact@v4

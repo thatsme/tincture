@@ -1210,6 +1210,8 @@ defmodule Tincture do
   @doc """
   Place rotated text at X/Y, splitting glyph runs across fallback fonts when needed.
 
+  The runs follow each other along the turned baseline.
+
   Calling this while a path is open raises `ArgumentError`, as for
   `text_at/4`.
   """
@@ -1287,7 +1289,8 @@ defmodule Tincture do
         shaping,
         kerning,
         fn doc, draw_x, draw_y, segment ->
-          Ops.text_at_rotated(doc, draw_x, draw_y, angle_degrees, segment)
+          {turned_x, turned_y} = Ops.turned({draw_x, draw_y}, {x, y}, angle_degrees)
+          Ops.text_at_rotated(doc, turned_x, turned_y, angle_degrees, segment)
         end
       )
 
@@ -2736,6 +2739,10 @@ defmodule Tincture do
   @doc """
   Render a laid-out paragraph of rich text at X/Y origin using typography layout.
 
+  The baseline of the first line begins at `x`, `y`. With `:rotate`, a number of
+  degrees, the paragraph is laid out as without it and then turned as a whole about
+  that point, anticlockwise.
+
   Calling this while a path is open raises `ArgumentError`, as for
   `text_at/4`.
   """
@@ -2792,7 +2799,7 @@ defmodule Tincture do
           x + line.x,
           y + line.y,
           line.tokens,
-          rotate,
+          rotate && {{x, y}, rotate},
           fallback_fonts,
           bidi,
           shaping,
@@ -2802,7 +2809,7 @@ defmodule Tincture do
     end)
   end
 
-  defp render_line(pdf, start_x, line_y, tokens, rotate, fallback_fonts, bidi, shaping, kerning) do
+  defp render_line(pdf, start_x, line_y, tokens, turn, fallback_fonts, bidi, shaping, kerning) do
     visual_tokens = bidi_visual_tokens(tokens, bidi)
 
     {pdf, _cursor_x} =
@@ -2812,7 +2819,7 @@ defmodule Tincture do
           acc_pdf,
           cursor_x,
           line_y * 1.0,
-          rotate,
+          turn,
           fallback_fonts,
           shaping,
           kerning
@@ -2829,23 +2836,22 @@ defmodule Tincture do
          pdf,
          cursor_x,
          line_y,
-         rotate,
+         turn,
          fallback_fonts,
          shaping,
          kerning
        ) do
     draw = fn token, pdf, x, y ->
-      render_token(token, pdf, x, y, rotate, fallback_fonts, shaping, kerning)
+      render_token(token, pdf, x, y, turn, fallback_fonts, shaping, kerning)
     end
 
     if PDF.tagged_content_open?(pdf) do
       body = %{word | text: String.trim_trailing(word.text, "-"), part: nil}
       {pdf, body_end} = draw.(body, pdf, cursor_x, line_y)
-      {x, y} = Ops.along({cursor_x, line_y}, body_end - cursor_x, rotate)
 
       pdf =
         PDF.with_replacement_text(pdf, "\u00AD", fn pdf ->
-          %{word | text: "-", part: nil} |> draw.(pdf, x, y) |> elem(0)
+          %{word | text: "-", part: nil} |> draw.(pdf, body_end, line_y) |> elem(0)
         end)
 
       {pdf, cursor_x + word.width}
@@ -2859,7 +2865,7 @@ defmodule Tincture do
          pdf,
          cursor_x,
          line_y,
-         rotate,
+         turn,
          fallback_fonts,
          shaping,
          kerning
@@ -2868,8 +2874,8 @@ defmodule Tincture do
       pdf
       |> set_font(word.font, word.size)
       |> then(fn doc ->
-        case rotate do
-          degrees when is_number(degrees) ->
+        case turn do
+          {origin, degrees} ->
             draw_text_with_fallback(
               doc,
               cursor_x,
@@ -2879,11 +2885,12 @@ defmodule Tincture do
               shaping,
               kerning,
               fn draw_doc, draw_x, draw_y, segment ->
-                Ops.text_at_rotated(draw_doc, draw_x, draw_y, degrees, segment)
+                {x, y} = Ops.turned({draw_x, draw_y}, origin, degrees)
+                Ops.text_at_rotated(draw_doc, x, y, degrees, segment)
               end
             )
 
-          _ ->
+          nil ->
             draw_text_with_fallback(
               doc,
               cursor_x,
@@ -2908,7 +2915,7 @@ defmodule Tincture do
          pdf,
          cursor_x,
          _line_y,
-         _rotate,
+         _turn,
          _fallback_fonts,
          _shaping,
          _kerning
@@ -2921,7 +2928,7 @@ defmodule Tincture do
          pdf,
          cursor_x,
          _line_y,
-         _rotate,
+         _turn,
          _fallback_fonts,
          _shaping,
          _kerning

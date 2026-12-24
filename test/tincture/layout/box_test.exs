@@ -37,8 +37,12 @@ defmodule Tincture.Layout.BoxTest do
 
     assert [
              {:text_at_rotated, 10.0, 100.0, 45, "one", {"Courier", 10}},
-             {:text_at_rotated, 52.0, 100.0, 45, "two", {"Courier", 10}}
+             {:text_at_rotated, two_x, two_y, 45, "two", {"Courier", 10}}
            ] = pdf.operations
+
+    # 42 points along a baseline that goes up at 45 degrees from (10, 100).
+    assert_in_delta two_x, 10 + 42 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta two_y, 100 + 42 * :math.sqrt(0.5), 1.0e-9
   end
 
   test "flow_text/7 with too-small height renders nothing and spills all text" do
@@ -113,9 +117,13 @@ defmodule Tincture.Layout.BoxTest do
 
     assert [
              {:text_at_rotated, 10.0, 100.0, 45, "one", {"Courier", 10}},
-             {:text_at_rotated, 52.0, 100.0, 45, "two", {"Courier", 10}},
+             {:text_at_rotated, two_x, two_y, 45, "two", {"Courier", 10}},
              {:text_at_rotated, 10.0, 80.0, 45, "three", {"Courier", 10}}
            ] = pdf.operations
+
+    # 42 points along a baseline that goes up at 45 degrees from (10, 100).
+    assert_in_delta two_x, 10 + 42 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta two_y, 100 + 42 * :math.sqrt(0.5), 1.0e-9
   end
 
   test "flow_across_boxes/4 preserves mixed run styles across spill boundaries" do
