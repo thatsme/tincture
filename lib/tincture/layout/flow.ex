@@ -19,7 +19,7 @@ defmodule Tincture.Layout.Flow do
   alias Tincture.Typography.WordParts
 
   @enforce_keys [:context, :size, :text, :paragraphs]
-  defstruct [:context, :size, :text, :paragraphs, unmeasured: []]
+  defstruct [:context, :size, :text, :paragraphs, begun?: false, unmeasured: []]
 
   # The measured tokens still to be drawn, their text, and the lines they were
   # broken into last, in the width `width`, each with the largest font size in
@@ -34,11 +34,16 @@ defmodule Tincture.Layout.Flow do
            plans: %{number() => map()}
          }
 
+  # The number of lines that a box has of a paragraph, and whether the paragraph
+  # began in a box before.
+  @type part :: {pos_integer(), boolean()}
+
   @opaque t :: %__MODULE__{
             context: Context.t(),
             size: number(),
             text: String.t(),
             paragraphs: [paragraph()],
+            begun?: boolean(),
             unmeasured: [String.t()]
           }
 
@@ -78,15 +83,21 @@ defmodule Tincture.Layout.Flow do
   @spec blank?(t()) :: boolean()
   def blank?(%__MODULE__{text: text}), do: String.trim_leading(text) == ""
 
+  # Whether a box before has lines of the text.
+  @doc false
+  @spec begun?(t()) :: boolean()
+  def begun?(%__MODULE__{begun?: begun?}), do: begun?
+
   # The largest size in the text, from which a box takes its line height.
   @doc false
   @spec size(t()) :: number()
   def size(%__MODULE__{size: size}), do: if(size > 0, do: size, else: 12)
 
   # Lays the text out at `width` and keeps `max_lines` lines. Returns the
-  # result, and the text left over as it continues in the next box.
+  # result, the paragraphs that its lines are of, and the text left over as it
+  # continues in the next box.
   @doc false
-  @spec layout(t(), number(), non_neg_integer(), keyword()) :: {LayoutResult.t(), t()}
+  @spec layout(t(), number(), non_neg_integer(), keyword()) :: {LayoutResult.t(), [part()], t()}
   def layout(%__MODULE__{} = flow, width, max_lines, opts) do
     Typography.ensure_measured!(flow.unmeasured)
     settings = Typography.line_settings(opts, flow.context)
@@ -108,8 +119,21 @@ defmodule Tincture.Layout.Flow do
       overflow?: spill_lines != []
     }
 
-    {result, %__MODULE__{flow | paragraphs: left, text: spill_text, size: size_left(left)}}
+    rest = %{left_over(flow, left, spill_text) | begun?: flow.begun? or lines != []}
+    {result, parts(paragraphs, length(lines)), rest}
   end
+
+  defp left_over(flow, paragraphs, text),
+    do: %__MODULE__{flow | paragraphs: paragraphs, text: text, size: size_left(paragraphs)}
+
+  defp parts([%{lines: lines, place: place} | rest], count) when count > 0 do
+    case min(length(lines), count) do
+      0 -> parts(rest, count)
+      drawn -> [{drawn, place > 0} | parts(rest, count - drawn)]
+    end
+  end
+
+  defp parts(_paragraphs, _count), do: []
 
   defp size_left(paragraphs) do
     for %{lines: lines} <- paragraphs, {_line, size} <- lines, reduce: 0 do

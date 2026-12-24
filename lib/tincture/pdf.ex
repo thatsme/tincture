@@ -453,7 +453,8 @@ defmodule Tincture.PDF do
   defp open_sequence_label(%__MODULE__{} = pdf) do
     open =
       Enum.find(pdf.structure_stack, fn element ->
-        Structure.content?(element.tag) and element.page_number == pdf.current_page
+        match?([_ | _], Structure.content(element)) and
+          element |> Structure.content() |> List.last() |> elem(0) == pdf.current_page
       end)
 
     case open do
@@ -747,6 +748,40 @@ defmodule Tincture.PDF do
       )
 
     %__MODULE__{pdf | structure_stack: [element | pdf.structure_stack]}
+  end
+
+  # Opens the element that was closed last beside this place again, for content
+  # that goes on elsewhere: a paragraph in the next column, or on the next page.
+  @doc false
+  @spec continue_structure(t()) :: t()
+  def continue_structure(%__MODULE__{} = pdf) do
+    refuse_in_form_xobject!(pdf, "Tincture.tag/4")
+    {element, pdf} = take_last_element(pdf)
+
+    {pdf, element} =
+      if Structure.content?(element.tag) do
+        {pdf, mcid} = next_mcid(pdf)
+        piece = {pdf.current_page, mcid}
+
+        {append_current_op(pdf, {:begin_marked_content, Structure.tag_name(element.tag), mcid}),
+         Map.update(element, :continued, [piece], &[piece | &1])}
+      else
+        {pdf, element}
+      end
+
+    # Kids are reversed while an element is open.
+    element = %{element | kids: Enum.reverse(element.kids)}
+    %__MODULE__{pdf | structure_stack: [element | pdf.structure_stack]}
+  end
+
+  defp take_last_element(%__MODULE__{structure_stack: []} = pdf) do
+    {element, tree} = List.pop_at(pdf.structure_tree, -1)
+    {element, %__MODULE__{pdf | structure_tree: tree}}
+  end
+
+  defp take_last_element(%__MODULE__{structure_stack: [parent | ancestors]} = pdf) do
+    [element | kids] = parent.kids
+    {element, %__MODULE__{pdf | structure_stack: [%{parent | kids: kids} | ancestors]}}
   end
 
   # A Form element owns one widget and nothing else, and each form field call

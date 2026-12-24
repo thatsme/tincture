@@ -181,7 +181,7 @@ type Tincture.PDF.Archival.violation/0	violation() :: %{rule: atom(), clause: St
 type Tincture.PDF.CMS.digest/0	digest() :: :sha256 | :sha384 | :sha512
 type Tincture.PDF.Encrypt.permission/0	permission() :: :print | :modify | :copy | :annotate | :fill_forms | :extract_for_accessibility | :assemble | :print_high_quality
 type Tincture.PDF.Encrypt.t/0	t() :: %{key: binary(), encrypt_dictionary: String.t(), id: binary()}
-type Tincture.PDF.Structure.t/0	t() :: %{:tag => tag(), :page_number => pos_integer(), :mcid => non_neg_integer() | nil, :kids => [t()], optional(:alt) => String.t(), optional(:actual_text) => String.t(), optional(:lang) => String.t(), optional(:title) => String.t(), optional(:scope) => :row | :column | :both, optional(:bbox) => {number(), number(), number(), number()}}
+type Tincture.PDF.Structure.t/0	t() :: %{:tag => tag(), :page_number => pos_integer(), :mcid => non_neg_integer() | nil, :kids => [t()], optional(:continued) => [{page_number :: pos_integer(), mcid :: non_neg_integer()}], optional(:alt) => String.t(), optional(:actual_text) => String.t(), optional(:lang) => String.t(), optional(:title) => String.t(), optional(:scope) => :row | :column | :both, optional(:bbox) => {number(), number(), number(), number()}}
 type Tincture.PDF.Structure.tag/0	tag() :: atom()
 type Tincture.PDF.alpha_op/0	alpha_op() :: {:set_alpha, number(), number()}
 type Tincture.PDF.annotation/0	annotation() :: %{id: pos_integer(), type: :link, rect: {number(), number(), number(), number()}, target: link_target(), border: annotation_border(), contents: String.t() | nil, new_window: boolean() | nil}

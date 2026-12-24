@@ -16,7 +16,7 @@ defmodule Tincture.Layout.LayoutOutputTest do
     "test/fixtures/layout/0.5.5.txt" => 6,
     "test/fixtures/layout/0.5.6.txt" => 9,
     "test/fixtures/layout/0.5.7.txt" => 114,
-    "test/fixtures/layout/0.5.8.txt" => 203
+    "test/fixtures/layout/0.5.8.txt" => 212
   }
 
   @exercised MapSet.new([

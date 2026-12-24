@@ -753,10 +753,12 @@ defmodule Tincture.PDF.Serialize do
   # the element owning it. An annotation's /StructParent key maps straight to
   # its element, since an annotation is one object rather than a sequence.
   defp parent_tree_body(numbered, page_numbers, tagged) do
-    by_page =
-      numbered
-      |> Enum.filter(& &1.element.mcid)
-      |> Enum.group_by(& &1.element.page_number)
+    pieces =
+      for %{element: element, id: id} <- numbered,
+          {page_number, mcid} <- Structure.content(element),
+          do: {page_number, mcid, id}
+
+    by_page = Enum.group_by(pieces, &elem(&1, 0))
 
     page_entries =
       page_numbers
@@ -766,8 +768,8 @@ defmodule Tincture.PDF.Serialize do
         refs =
           by_page
           |> Map.fetch!(page_number)
-          |> Enum.sort_by(& &1.element.mcid)
-          |> Enum.map_join(" ", fn entry -> "#{entry.id} 0 R" end)
+          |> Enum.sort_by(fn {_page_number, mcid, _id} -> mcid end)
+          |> Enum.map_join(" ", fn {_page_number, _mcid, id} -> "#{id} 0 R" end)
 
         {idx, "[#{refs}]"}
       end)
@@ -805,11 +807,17 @@ defmodule Tincture.PDF.Serialize do
         "<< /Type /OBJR /Obj #{object_id} 0 R >>"
       end)
 
+    # Content on the page that /Pg names is its number. Content on another page
+    # says which.
+    content =
+      for {page_number, mcid} <- Structure.content(element) do
+        if page_number == element.page_number,
+          do: Integer.to_string(mcid),
+          else: "<< /Type /MCR /Pg #{page_object_refs[page_number]} 0 R /MCID #{mcid} >>"
+      end
+
     kids =
-      case element.mcid do
-        nil -> []
-        mcid -> [Integer.to_string(mcid)]
-      end ++
+      content ++
         Enum.map(kid_ids, fn kid_id -> "#{kid_id} 0 R" end) ++
         object_refs
 

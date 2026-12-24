@@ -76,7 +76,9 @@ defmodule Tincture.PublicApiTest do
   #
   # Since v0.5.7, pages with a size of their own (0.5.8), both widenings:
   # Tincture.PDF's t/0 gained page_sizes, and page_size in
-  # Tincture.Layout.Template's t/0 may be nil, for the size of the document.
+  # Tincture.Layout.Template's t/0 may be nil, for the size of the document. And
+  # Tincture.PDF.Structure's t/0 gained optional(:continued), the further marked
+  # content of an element that goes on in another place.
   #
   # To regenerate it for a release, run in a worktree of that release's tag,
   # with test/support/api_snapshot.ex present:

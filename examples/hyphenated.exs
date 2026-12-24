@@ -8,6 +8,10 @@ Code.require_file("support/fonts.exs", __DIR__)
 # language given with :hyphenate. The third does so too, and breaks the
 # paragraph as a whole, which evens out the spaces with fewer hyphens.
 #
+# Then the text once more, through the columns of a page template. The template has a
+# page size of its own, and a paragraph that goes on in the next column or on the
+# next page stays one paragraph for a reader.
+#
 # The document is tagged. A hyphen added at the end of a line is marked as a soft
 # one, so that a reader puts the word together again; the hyphens that the text
 # has, as in "well-known", are left as they are.
@@ -81,6 +85,44 @@ columns = [
 line_height = 14
 top = page_h - 150
 
+template =
+  Tincture.Layout.Template.new(
+    page_size: {420, 298},
+    margins: {40, 40, 40, 30},
+    columns: 2,
+    gutter: 24,
+    header_height: 48
+  )
+  |> Tincture.Layout.Template.with_header("Hyphenated paragraphs", font: sans, size: 8)
+  |> Tincture.Layout.Template.with_footer("{page}", font: sans, size: 8)
+
+flow = fn pdf ->
+  Tincture.tag(Tincture.add_page(pdf), :section, [title: "THROUGH COLUMNS AND PAGES"], fn pdf ->
+    pdf =
+      Tincture.tag(pdf, :h2, fn pdf ->
+        pdf
+        |> Tincture.set_fill_color(accent)
+        |> Tincture.set_font(sans, 8)
+        |> Tincture.text_at(40, 298 - 40 - 24, "THROUGH COLUMNS AND PAGES")
+      end)
+      |> Tincture.add_bookmark("THROUGH COLUMNS AND PAGES", pdf.current_page)
+      |> Tincture.set_fill_color(ink)
+
+    {pdf, _result} =
+      Tincture.Layout.Template.render_document(
+        pdf,
+        template,
+        paragraphs |> Enum.intersperse([text.("\n")]) |> List.flatten() |> RichText.from_runs(),
+        align: :justified,
+        line_break: :optimal,
+        hyphenate: :en_gb,
+        line_height: line_height
+      )
+
+    pdf
+  end)
+end
+
 pdf =
   Tincture.tag(pdf, :document, fn pdf ->
     pdf =
@@ -127,6 +169,7 @@ pdf =
         pdf
       end)
     end)
+    |> flow.()
   end)
 
 binary = Tincture.export(pdf, compress: Examples.Fonts.compress?())

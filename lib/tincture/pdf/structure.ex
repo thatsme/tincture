@@ -101,6 +101,7 @@ defmodule Tincture.PDF.Structure do
           required(:page_number) => pos_integer(),
           required(:mcid) => non_neg_integer() | nil,
           required(:kids) => [t()],
+          optional(:continued) => [{page_number :: pos_integer(), mcid :: non_neg_integer()}],
           optional(:alt) => String.t(),
           optional(:actual_text) => String.t(),
           optional(:lang) => String.t(),
@@ -118,6 +119,17 @@ defmodule Tincture.PDF.Structure do
   # text. An inline element directly inside one of these is laid out as a
   # block, and has to say so.
   @grouping [:document, :part, :article, :section, :div]
+
+  # Where the marked content of an element is, in the order it was drawn. An
+  # element has one piece, and one more for each time it was continued, which
+  # :continued holds with the last one first.
+  @doc false
+  @spec content(t()) :: [{pos_integer(), non_neg_integer()}]
+  def content(%{mcid: nil}), do: []
+
+  def content(element) do
+    [{element.page_number, element.mcid} | element |> Map.get(:continued, []) |> Enum.reverse()]
+  end
 
   @doc """
   Every tag this module understands, as `{atom, pdf_name}` pairs.

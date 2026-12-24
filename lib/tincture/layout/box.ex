@@ -20,13 +20,15 @@ defmodule Tincture.Layout.Box do
 
   ## Tagging
 
-  In a tagged document the flowed text is marked up as a `/P`. Two options
-  control that:
+  In a tagged document each paragraph of the flowed text, up to a line break, is
+  marked up as a `/P`. One that goes on in another box or on another page stays
+  one element. Two options control that:
 
     * `:tag` — `:auto` (the default) tags only when the document is already
       being tagged, `true` always, `false` never
-    * `:tag_as` — the structure element, `:p` by default. Pass `:artifact` for
-      decoration.
+    * `:tag_as` — the structure element, `:p` by default. Any other holds the
+      whole text as one element, line breaks included, except `:figure`, which is
+      one for each box. Pass `:artifact` for decoration.
 
   `:artifact` matters more than it looks. A watermark, a running strapline or a
   repeated sidebar label is text a reader should *skip*, and marking it `/P`
@@ -136,11 +138,12 @@ defmodule Tincture.Layout.Box do
 
     line_height = resolve_line_height(flow, layout_opts)
     max_lines = floor(height / line_height)
-    {result, rest} = Flow.layout(flow, width, max_lines, layout_opts)
+    {result, parts, rest} = Flow.layout(flow, width, max_lines, layout_opts)
+    begun? = Flow.begun?(flow)
 
     rendered_pdf =
-      maybe_tag(pdf, tagging?, tag, fn acc ->
-        render_lines(acc, x, y, result.lines, rotate && {{x, y}, rotate})
+      draw_parts(pdf, elements(parts, tagging?, tag, begun?), result.lines, fn acc, lines ->
+        render_lines(acc, x, y, lines, rotate && {{x, y}, rotate})
       end)
 
     {rendered_pdf, result, rest}
@@ -159,15 +162,41 @@ defmodule Tincture.Layout.Box do
     end
   end
 
-  defp maybe_tag(pdf, false, _tag, fun), do: fun.(pdf)
+  # The elements that the lines of a box go into, in order: how many lines each
+  # has, its tag, and whether it was begun in a box before.
+  defp elements([], _tagging?, _tag, _begun?), do: []
+
+  defp elements(parts, true, :p, _begun?),
+    do: for({count, begun?} <- parts, do: {count, :p, begun?})
+
+  defp elements(parts, tagging?, tag, begun?) do
+    count = parts |> Enum.map(&elem(&1, 0)) |> Enum.sum()
+    [{count, tagging? && tag, begun? and tag not in [:artifact, :figure]}]
+  end
+
+  defp draw_parts(pdf, elements, lines, draw) do
+    {pdf, []} =
+      Enum.reduce(elements, {pdf, lines}, fn {count, tag, begun?}, {pdf, lines} ->
+        {own, lines} = Enum.split(lines, count)
+        {tag_lines(pdf, tag, begun?, &draw.(&1, own)), lines}
+      end)
+
+    pdf
+  end
+
+  defp tag_lines(pdf, false, _begun?, fun), do: fun.(pdf)
 
   # Decoration is not content. A watermark, a running strapline, a repeated
   # sidebar label - flowed text that a reader should skip rather than announce.
   # Tagging it `/P` is worse than not tagging at all, because the reader then
   # reads it out on every page, and veraPDF does not report it: it checks that
   # the structure is well-formed, not that it is right.
-  defp maybe_tag(pdf, true, :artifact, fun), do: Tincture.artifact(pdf, fun)
-  defp maybe_tag(pdf, true, tag, fun), do: Tincture.tag(pdf, tag, [], fun)
+  defp tag_lines(pdf, :artifact, _begun?, fun), do: Tincture.artifact(pdf, fun)
+
+  defp tag_lines(pdf, _tag, true, fun),
+    do: pdf |> PDF.continue_structure() |> fun.() |> PDF.end_structure()
+
+  defp tag_lines(pdf, tag, false, fun), do: Tincture.tag(pdf, tag, [], fun)
 
   @doc """
   Flow one body of rich text through a list of boxes in order.
