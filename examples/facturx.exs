@@ -273,11 +273,10 @@ lines =
   [["Description", "Quantity", "Unit price EUR", "Amount EUR"]] ++
     for {description, quantity, _unit, name, price} <- invoice.lines do
       [description, "#{quantity} #{name}", amount.(price), amount.(quantity * price)]
-    end
+    end ++ [["Net total", "", "", amount.(net)]]
 
 totals = [
-  ["Total", "Amount EUR"],
-  ["Net total", amount.(net)],
+  ["", "Amount EUR"],
   ["VAT #{invoice.vat_rate}% on #{amount.(net)}", amount.(vat)],
   ["Total due", amount.(gross)]
 ]
@@ -306,8 +305,8 @@ pdf =
     |> block.(320, page_h - 168, party.(invoice.buyer))
     |> heading.(:h2, margin, page_h - 250, "SERVICES", 8, accent, sans)
     |> table.(page_h - 264, lines, header_rows: 1)
-    |> heading.(:h2, margin, page_h - 400, "TOTALS", 8, accent, sans)
-    |> table.(page_h - 414, totals, header_rows: 1)
+    |> heading.(:h2, margin, page_h - 425, "TOTALS", 8, accent, sans)
+    |> table.(page_h - 439, totals, header_rows: 1)
     |> heading.(:h2, margin, page_h - 550, "PAYMENT", 8, accent, sans)
     |> block.(margin, page_h - 568, [
       "Please pay #{amount.(gross)} EUR by #{day.(invoice.due)} by SEPA credit transfer.",

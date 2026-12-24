@@ -236,33 +236,38 @@ defmodule Tincture.Layout.Table do
 
     cell_text = to_string(cell)
 
+    header? = row_index < layout.header_rows
+    {cell_tag, cell_opts} = if header?, do: {:th, [scope: :column]}, else: {:td, []}
+
+    # An empty cell is a cell: without its element the row has fewer cells than
+    # the others, which veraPDF refuses (ISO 14289-1 clause 7.2, tests 42, 43).
     with_text =
-      if cell_text == "" do
-        with_border
-      else
-        header? = row_index < layout.header_rows
-        font_name = if header?, do: layout.header_font, else: layout.font
-
-        text_y =
-          text_baseline_y(
-            row_bottom,
-            layout.row_height,
-            layout.font_size,
-            layout.padding,
-            layout.valign
-          )
-
-        {cell_tag, cell_opts} = if header?, do: {:th, [scope: :column]}, else: {:td, []}
-
-        maybe_tag(with_border, layout.tag?, cell_tag, cell_opts, fn acc ->
-          acc
-          |> Tincture.set_font(font_name, layout.font_size)
-          |> Tincture.text_at(cursor_x + layout.padding, text_y, cell_text)
-        end)
-      end
+      maybe_tag(with_border, layout.tag?, cell_tag, cell_opts, fn acc ->
+        draw_cell_text(acc, cell_text, header?, cursor_x, row_bottom, layout)
+      end)
 
     {with_text, cursor_x + width}
   end
+
+  defp draw_cell_text(pdf, "", _header?, _cursor_x, _row_bottom, _layout), do: pdf
+
+  defp draw_cell_text(pdf, text, header?, cursor_x, row_bottom, layout) do
+    y =
+      text_baseline_y(
+        row_bottom,
+        layout.row_height,
+        layout.font_size,
+        layout.padding,
+        layout.valign
+      )
+
+    pdf
+    |> Tincture.set_font(cell_font(header?, layout), layout.font_size)
+    |> Tincture.text_at(cursor_x + layout.padding, y, text)
+  end
+
+  defp cell_font(true, layout), do: layout.header_font
+  defp cell_font(false, layout), do: layout.font
 
   # Defaults to tagging only when the caller is already tagging. A table is the
   # one element that most needs structure, but adding it to a document with no

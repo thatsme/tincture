@@ -98,6 +98,29 @@ defmodule Tincture.Layout.TaggedTableTest do
     end
   end
 
+  # veraPDF refuses a table whose rows differ in their number of cells
+  # (ISO 14289-1 clause 7.2, tests 42 and 43).
+  test "an empty cell has its element, in the header and in the body" do
+    rows = [["", "Revenue"], ["North", nil], ["South", ""]]
+
+    {pdf, _result} =
+      Table.render(Tincture.new(), 50, 700, [200, 120], rows, header_rows: 1, tag: true)
+
+    assert [%{tag: :table, kids: [%{tag: :thead} = head, %{tag: :tbody} = body]}] =
+             pdf.structure_tree
+
+    assert for(%{tag: :tr, kids: cells} <- head.kids, do: Enum.map(cells, & &1.tag)) == [
+             [:th, :th]
+           ]
+
+    assert for(%{tag: :tr, kids: cells} <- body.kids, do: Enum.map(cells, & &1.tag)) == [
+             [:td, :td],
+             [:td, :td]
+           ]
+
+    assert for(%{kids: cells} <- head.kids, cell <- cells, do: cell.scope) == [:column, :column]
+  end
+
   describe "with no header rows" do
     test "puts every row in the body" do
       binary =
@@ -204,24 +227,6 @@ defmodule Tincture.Layout.TaggedTableTest do
 
       assert length(result.widths) == 2
       assert Enum.all?(result.widths, &(&1 > 0))
-    end
-
-    test "an empty cell produces no element, having nothing to read" do
-      rows = [["Region", ""], ["North", "1,204"]]
-
-      binary =
-        Tincture.new()
-        |> Tincture.set_language("en-GB")
-        |> Tincture.set_metadata(title: "Test document")
-        |> Tincture.tag(:document, fn pdf ->
-          {rendered, _} = Table.render(pdf, 50, 700, [200, 120], rows, header_rows: 1)
-          rendered
-        end)
-        |> Tincture.export()
-
-      # Three non-empty cells: one header, two body.
-      assert count_elements(binary, "TH") == 1
-      assert count_elements(binary, "TD") == 2
     end
   end
 
