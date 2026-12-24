@@ -112,7 +112,7 @@ defmodule Tincture.Layout.Template do
   end
 
   @type t :: %__MODULE__{
-          page_size: PDF.page_size(),
+          page_size: PDF.page_size() | nil,
           margins: %{left: float(), right: float(), top: float(), bottom: float()},
           columns: pos_integer(),
           gutter: float(),
@@ -123,7 +123,7 @@ defmodule Tincture.Layout.Template do
           footer: Slot.t() | nil
         }
 
-  defstruct page_size: :letter,
+  defstruct page_size: nil,
             margins: %{left: 50.0, right: 50.0, top: 50.0, bottom: 50.0},
             columns: 1,
             gutter: 20.0,
@@ -169,8 +169,11 @@ defmodule Tincture.Layout.Template do
 
   ## Options
 
-    * `:page_size` — `:letter` (default), `:a4`, `:legal` or `{width, height}`
-      in points.
+    * `:page_size` — `:letter`, `:a4`, `:legal` or `{width, height}` in points.
+      The pages that the template draws on get this size, whatever the size of
+      the document is. Without it, they have the size of the document, and
+      `body_boxes` is empty, since the size is not known until the template
+      draws.
     * `:margins` — `{left, right, top, bottom}` in points. Defaults to `50` on
       every side.
     * `:columns` — a positive integer. Defaults to `1`.
@@ -184,7 +187,7 @@ defmodule Tincture.Layout.Template do
   @spec new([option()]) :: t()
   def new(opts \\ []) when is_list(opts) do
     Tincture.Options.warn_unknown(opts, "Tincture.Layout.Template.new/1", @new_options)
-    page_size = Keyword.get(opts, :page_size, :letter)
+    page_size = Keyword.get(opts, :page_size)
     margins = normalize_margins(Keyword.get(opts, :margins, {50, 50, 50, 50}))
     columns = normalize_columns(Keyword.get(opts, :columns, 1))
     gutter = normalize_non_negative(Keyword.get(opts, :gutter, 20), :gutter)
@@ -311,8 +314,9 @@ defmodule Tincture.Layout.Template do
 
     flow_opts = Tincture.Options.known(opts, Box.flow_options())
 
-    {page_width, page_height} = Page.media_box(template.page_size)
-    _ = page_width
+    pdf = if size = template.page_size, do: PDF.resize_current_page(pdf, size), else: pdf
+    template = sized_for(template, pdf)
+    {_page_width, page_height} = Page.media_box(template.page_size)
 
     # A running header and a page number are furniture: they repeat on every
     # page and say nothing about the document's content. In a tagged document
@@ -472,8 +476,8 @@ defmodule Tincture.Layout.Template do
   Build a template and its body text from an XML document.
 
   The format is shown in the module documentation. `<document>` carries
-  `page_size`, `margins`, `columns` and `gutter`; `<header>` and `<footer>` are
-  optional and carry `font`, `size` and `height`; `<body>` is required and
+  `page_size`, `margins`, `columns` and `gutter`, each with the default that
+  `new/1` has for it; `<header>` and `<footer>` are optional and carry `font`, `size` and `height`; `<body>` is required and
   carries `font` and `size`. The body is read as plain text in a single style.
 
   Returns `{:ok, template, rich_text}`, or `{:error, reason}` for malformed XML,
@@ -533,6 +537,14 @@ defmodule Tincture.Layout.Template do
 
     %{template | body_boxes: boxes}
   end
+
+  # A template without a page size, made for the page it draws on.
+  defp sized_for(%__MODULE__{page_size: nil} = template, pdf),
+    do: update_layout(%{template | page_size: PDF.size_of_page(pdf, pdf.current_page)})
+
+  defp sized_for(template, _pdf), do: template
+
+  defp build_body_boxes(nil, _margins, _columns, _gutter, _header_height, _footer_height), do: []
 
   defp build_body_boxes(page_size, margins, columns, gutter, header_height, footer_height) do
     {page_width, page_height} = Page.media_box(page_size)
@@ -680,7 +692,7 @@ defmodule Tincture.Layout.Template do
     end
   end
 
-  defp parse_page_size_attr(""), do: {:ok, :letter}
+  defp parse_page_size_attr(""), do: {:ok, nil}
 
   # credo:disable-for-next-line Credo.Check.Refactor.CyclomaticComplexity
   defp parse_page_size_attr(value) do

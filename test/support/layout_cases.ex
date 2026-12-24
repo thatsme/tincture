@@ -60,7 +60,11 @@ defmodule Tincture.Test.LayoutCases do
 
     columns = pick.(:columns, [1, 2, 3])
     margins = pick.(:margins, [{50, 50, 50, 50}, {200, 150, 300, 300}])
-    template = Template.new(columns: columns, margins: margins) |> Template.with_header("{page}")
+
+    template =
+      Template.new(page_size: :letter, columns: columns, margins: margins)
+      |> Template.with_header("{page}")
+
     max_pages = pick.(:max_pages, [1, 3, 50])
     {paged, pages} = Template.render_document(pdf, template, rich, [max_pages: max_pages] ++ opts)
 

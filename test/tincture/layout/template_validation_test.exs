@@ -54,7 +54,8 @@ defmodule Tincture.Layout.TemplateValidationTest do
     end
 
     test "produces one body box per column" do
-      assert length(Template.new(columns: 3).body_boxes) == 3
+      assert length(Template.new(page_size: :a4, columns: 3).body_boxes) == 3
+      assert Template.new(columns: 3).body_boxes == []
     end
 
     test "rejects zero or negative columns" do
@@ -120,7 +121,7 @@ defmodule Tincture.Layout.TemplateValidationTest do
     end
 
     test "accept an explicit height, which resizes the slot and the body" do
-      base = Template.new()
+      base = Template.new(page_size: :a4)
       taller = Template.with_header(base, "Title", height: 100)
 
       assert taller.header_height == 100.0
@@ -138,7 +139,7 @@ defmodule Tincture.Layout.TemplateValidationTest do
     end
 
     test "a footer height also resizes the body" do
-      base = Template.new()
+      base = Template.new(page_size: :a4)
       taller = Template.with_footer(base, "Page", height: 90)
 
       assert taller.footer_height == 90.0
@@ -266,7 +267,7 @@ defmodule Tincture.Layout.TemplateValidationTest do
 
   describe "spill carries styling forward" do
     test "continuation pages keep the font of the original text" do
-      template = Template.new(header_height: 330, footer_height: 330)
+      template = Template.new(page_size: :letter, header_height: 330, footer_height: 330)
       long = RichText.from_plain(Enum.map_join(1..60, " ", &"w#{&1}"), font: "Courier", size: 9)
       {pdf, result} = Template.render_document(Tincture.new(), template, long)
 
@@ -289,7 +290,7 @@ defmodule Tincture.Layout.TemplateValidationTest do
 
     test "omitted attributes fall back to defaults" do
       assert {:ok, template, _rich} = Template.parse_xml(xml(""))
-      assert template.page_size == :letter
+      assert template.page_size == nil
       assert template.columns == 1
       assert template.gutter == 20.0
       assert template.margins == %{left: 50.0, right: 50.0, top: 50.0, bottom: 50.0}

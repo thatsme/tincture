@@ -238,6 +238,7 @@ defmodule Tincture.PDF do
 
   @type t :: %__MODULE__{
           page_size: page_size(),
+          page_sizes: %{optional(pos_integer()) => page_size()},
           current_font: font(),
           current_page: pos_integer(),
           pages: %{required(pos_integer()) => [op()]},
@@ -263,6 +264,8 @@ defmodule Tincture.PDF do
         }
 
   defstruct page_size: :a4,
+            # The pages that have a size of their own, and not the document's.
+            page_sizes: %{},
             current_font: {"Helvetica", 12},
             current_page: 1,
             pages: %{1 => []},
@@ -340,6 +343,19 @@ defmodule Tincture.PDF do
     |> Enum.sort_by(fn {_name, xobject} -> xobject.id end)
     |> Enum.map(fn {name, _xobject} -> name end)
   end
+
+  @doc false
+  @spec size_of_page(t(), pos_integer()) :: page_size()
+  def size_of_page(%__MODULE__{} = pdf, page_number),
+    do: Map.get(pdf.page_sizes, page_number, pdf.page_size)
+
+  # Gives the current page a size of its own. A form XObject is on no page.
+  @doc false
+  @spec resize_current_page(t(), page_size()) :: t()
+  def resize_current_page(%__MODULE__{current_stream: nil} = pdf, size),
+    do: %__MODULE__{pdf | page_sizes: Map.put(pdf.page_sizes, pdf.current_page, size)}
+
+  def resize_current_page(%__MODULE__{} = pdf, _size), do: pdf
 
   @doc false
   @spec current_stream(t()) :: stream_key()
@@ -727,7 +743,7 @@ defmodule Tincture.PDF do
       structure_options(
         %{tag: tag, page_number: pdf.current_page, mcid: mcid, kids: []},
         opts,
-        pdf.page_size
+        size_of_page(pdf, pdf.current_page)
       )
 
     %__MODULE__{pdf | structure_stack: [element | pdf.structure_stack]}

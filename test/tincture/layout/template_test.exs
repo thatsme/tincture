@@ -118,6 +118,74 @@ defmodule Tincture.Layout.TemplateTest do
     assert content =~ "(Page 2) Tj"
   end
 
+  describe "the size of the pages" do
+    @text "one two three four five six seven eight nine ten"
+
+    test "a template without one is made for the size of the document" do
+      for {size, width, height} <- [{:a4, 595, 842}, {{300, 200}, 300, 200}] do
+        rich = RichText.from_plain("one", font: "Helvetica", size: 10)
+        template = Template.new(columns: 2) |> Template.with_header("Head")
+        assert %Template{page_size: nil, body_boxes: []} = template
+
+        pdf = Tincture.new() |> Tincture.page_size(size)
+        {pdf, _result} = Template.render(pdf, template, rich)
+
+        assert media_boxes(pdf) == [{width, height}]
+
+        assert [{:text_at, 50.0, head, "Head", _}, {:text_at, 50.0, top, "one", _}] =
+                 pdf.operations
+
+        assert_in_delta head, height - 50, 1.0e-9
+        assert_in_delta top, height - 50 - 30, 1.0e-9
+
+        given = Template.new(columns: 2, page_size: size) |> Template.with_header("Head")
+        {same, _result} = Template.render(Tincture.new(), given, rich)
+        assert same.operations == pdf.operations
+      end
+    end
+
+    test "a template with one gives it to the pages it draws on, and to no others" do
+      rich = RichText.from_plain(@text, font: "Helvetica", size: 10)
+      template = Template.new(page_size: {200, 120}, margins: {10, 10, 10, 10})
+      narrow = Template.new(page_size: {60, 130}, margins: {10, 10, 10, 10})
+
+      {pdf, %{pages_used: 1}} =
+        Tincture.new() |> Tincture.add_page() |> Template.render_document(template, rich)
+
+      {pdf, %{pages_used: 2}} =
+        pdf |> Tincture.add_page() |> Template.render_document(narrow, rich)
+
+      pdf = pdf |> Tincture.add_page() |> Tincture.page_size(:letter)
+      assert media_boxes(pdf) == [{612, 792}, {200, 120}, {60, 130}, {60, 130}, {612, 792}]
+    end
+
+    test "a figure's :bbox is held to the page it is on" do
+      template = Template.new(page_size: {200, 120}, margins: {10, 10, 10, 10})
+      rich = RichText.from_plain("one", font: "Helvetica", size: 10)
+      {pdf, _result} = Template.render(Tincture.new(), template, rich)
+      figure = &Tincture.tag(&1, :figure, [alt: "A", bbox: {0, 0, 300, 100}], fn pdf -> pdf end)
+
+      assert_raise ArgumentError, ~r/outside the page's MediaBox \[0 0 200 120\]/, fn ->
+        figure.(pdf)
+      end
+
+      assert %Tincture.PDF{} = pdf |> Tincture.add_page() |> figure.()
+    end
+
+    test "in XML, a document without page_size takes the size of the PDF" do
+      xml = ~s(<document><body font="Helvetica" size="10">one</body></document>)
+      assert {:ok, %Template{page_size: nil}, _body} = Template.parse_xml(xml)
+      assert {:ok, pdf, _result} = Template.render_xml_document(Tincture.new(), xml)
+      assert media_boxes(pdf) == [{595, 842}]
+    end
+
+    defp media_boxes(pdf) do
+      ~r|/MediaBox \[0 0 (\d+) (\d+)\]|
+      |> Regex.scan(Tincture.export(pdf), capture: :all_but_first)
+      |> Enum.map(fn [w, h] -> {String.to_integer(w), String.to_integer(h)} end)
+    end
+  end
+
   test "render_document/4 stops after a page on which no line fits" do
     rich = RichText.from_plain("one two", font: "Helvetica", size: 24)
     template = Template.new(page_size: {200, 120}, margins: {10, 10, 30, 30})

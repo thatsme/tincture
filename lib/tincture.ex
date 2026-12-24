@@ -184,7 +184,10 @@ defmodule Tincture do
   end
 
   @doc """
-  Set the current page size.
+  Set the page size of the document, `:a4` by default.
+
+  It is the size of every page, whenever the page was added, except those that a
+  `Tincture.Layout.Template` with a `:page_size` of its own drew.
   """
   @spec page_size(PDF.t(), page_size()) :: PDF.t()
   def page_size(%PDF{} = pdf, size) when size in [:a4, :letter, :legal] do

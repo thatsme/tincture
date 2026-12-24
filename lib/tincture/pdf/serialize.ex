@@ -62,7 +62,6 @@ defmodule Tincture.PDF.Serialize do
 
   defp do_export(%PDF{} = pdf, compress?) do
     pdf = mark_named_fonts(pdf)
-    {page_width, page_height} = Page.media_box(pdf.page_size)
     page_numbers = PDF.page_numbers(pdf)
     page_count = length(page_numbers)
     embedded_fonts_start_id = 3 + page_count * 2
@@ -214,6 +213,8 @@ defmodule Tincture.PDF.Serialize do
         # structure to follow otherwise, and emitting it always would rewrite
         # every existing document for no gain.
         tabs = if PDF.tagged?(pdf), do: " /Tabs /S", else: ""
+
+        {page_width, page_height} = pdf |> PDF.size_of_page(page_number) |> Page.media_box()
 
         page_body =
           "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 #{Object.num(page_width)} #{Object.num(page_height)}]#{resources} /Contents #{content_object_id(idx)} 0 R#{annots}#{struct_parents}#{tabs} >>"

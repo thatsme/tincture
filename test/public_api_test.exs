@@ -74,6 +74,10 @@ defmodule Tincture.PublicApiTest do
   # take paragraph_option(), which adds :context, Tincture.Typography.RichText.Word's t/0 gained part, and
   # Tincture.PDF.op/0 gained begin_replacement_text_op().
   #
+  # Since v0.5.7, pages with a size of their own (0.5.8), both widenings:
+  # Tincture.PDF's t/0 gained page_sizes, and page_size in
+  # Tincture.Layout.Template's t/0 may be nil, for the size of the document.
+  #
   # To regenerate it for a release, run in a worktree of that release's tag,
   # with test/support/api_snapshot.ex present:
   #
