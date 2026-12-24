@@ -62,18 +62,18 @@ measured on.
 [veraPDF](https://verapdf.org) 1.30.2 runs in CI on every commit, against
 these documents as the examples regenerate them; the same job fails if any of
 them differs from its committed bytes. Each passes on every commit; the counts
-are as measured at 0.5.7:
+are as measured at 0.5.8:
 
-| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.7 |
+| Standard | Document | Passes veraPDF 1.30.2 in CI on every commit; at 0.5.8 |
 |---|---|---|
 | **PDF/UA-1** (accessibility, ISO 14289-1) | `compliant.pdf` | 106 of 106 rules, 2864 of 2864 checks |
 | | `accessible.pdf` | 106 of 106 rules, 1686 of 1686 checks |
-| | `hyphenated.pdf` | 106 of 106 rules, 3021 of 3021 checks |
+| | `hyphenated.pdf` | 106 of 106 rules, 4311 of 4311 checks |
 | | `archival.pdf` | 106 of 106 rules, 2496 of 2496 checks |
 | | `archival_form.pdf` | 106 of 106 rules, 1401 of 1401 checks |
 | | `tagged_form.pdf` | 106 of 106 rules, 1411 of 1411 checks |
 | | `signed_archival.pdf` | 106 of 106 rules, 946 of 946 checks |
-| | `facturx.pdf` | 106 of 106 rules, 2725 of 2725 checks |
+| | `facturx.pdf` | 106 of 106 rules, 2742 of 2742 checks |
 | | `linked/Main-report.pdf` | 106 of 106 rules, 830 of 830 checks |
 | | `linked/Attached documents/Appendix-A.pdf` | 106 of 106 rules, 3761 of 3761 checks |
 | **PDF/A-2b** (archival, ISO 19005-2) | `archival.pdf` | 144 of 144 rules, 3488 of 3488 checks |
@@ -86,10 +86,10 @@ are as measured at 0.5.7:
 | | `archival_form.pdf` | 153 of 153 rules, 7475 of 7475 checks |
 | | `signed_archival.pdf` | 153 of 153 rules, 2021 of 2021 checks |
 | **PDF/A-3b** (archival with attachments, ISO 19005-3) | `attached_files.pdf` | 146 of 146 rules, 1175 of 1175 checks |
-| | `facturx.pdf` | 146 of 146 rules, 3300 of 3300 checks |
+| | `facturx.pdf` | 146 of 146 rules, 3322 of 3322 checks |
 | **PDF/A-3u** | `attached_files.pdf` | 148 of 148 rules, 1305 of 1305 checks |
-| | `facturx.pdf` | 148 of 148 rules, 4024 of 4024 checks |
-| **PDF/A-3a** | `facturx.pdf` | 155 of 155 rules, 4389 of 4389 checks |
+| | `facturx.pdf` | 148 of 148 rules, 4036 of 4036 checks |
+| **PDF/A-3a** | `facturx.pdf` | 155 of 155 rules, 4396 of 4396 checks |
 
 ### What "106 of 106" means
 
@@ -269,7 +269,7 @@ shrink.
 
 ```elixir
 # mix.exs
-{:tincture, "~> 0.5.7"}
+{:tincture, "~> 0.5.8"}
 ```
 
 Upgrading from 0.3.x: 0.4.0 turns the 0.3.x deprecation warnings into
@@ -295,7 +295,7 @@ automatic size changes, because the field now uses the font's line height. The
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.7: 2,154 tests · coverage: CI fails below 80%; 93.1% in CI at 0.5.7
+At 0.5.8: 2,154 tests · coverage: CI fails below 80%; 93.1% in CI at 0.5.8
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir
@@ -382,7 +382,7 @@ mix examples
 | [`invoice.exs`](https://github.com/thatsme/tincture/blob/main/examples/invoice.exs) | A commercial invoice — embedded fonts, a table, justified terms, a payment link |
 | [`form.exs`](https://github.com/thatsme/tincture/blob/main/examples/form.exs) | Every interactive field type, each with a generated appearance |
 | [`accessible.exs`](https://github.com/thatsme/tincture/blob/main/examples/accessible.exs) | A tagged report — headings, table scope, alt text |
-| [`hyphenated.exs`](https://github.com/thatsme/tincture/blob/main/examples/hyphenated.exs) | One tagged text in three narrow columns, without and with hyphenation |
+| [`hyphenated.exs`](https://github.com/thatsme/tincture/blob/main/examples/hyphenated.exs) | One tagged text in three narrow columns, without and with hyphenation, and through the columns and pages of a template |
 | [`compliant.exs`](https://github.com/thatsme/tincture/blob/main/examples/compliant.exs) | A PDF/UA template, annotated requirement by requirement |
 | [`archival.exs`](https://github.com/thatsme/tincture/blob/main/examples/archival.exs) | PDF/A-2a and PDF/UA-1 in one document, with a PNG and a JPEG as figures |
 | [`archival_form.exs`](https://github.com/thatsme/tincture/blob/main/examples/archival_form.exs) | An interactive form in a tagged PDF/A-2a document, also PDF/UA-1 |

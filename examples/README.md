@@ -132,7 +132,7 @@ are marked with `Tincture.artifact/2`, so a reader skips them instead of
 announcing them as content.
 
 **Validated.** Passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit;
-at 0.5.7: 106 of 106 rules, 1686 of 1686 checks.
+at 0.5.8: 106 of 106 rules, 1686 of 1686 checks.
 
     verapdf --flavour ua1 examples/output/accessible.pdf
 
@@ -144,7 +144,8 @@ PDF/A-3. The rest are not tagged, claim no conformance, and are not validated.
 ## [`hyphenated.exs`](hyphenated.exs) → [`output/hyphenated.pdf`](output/hyphenated.pdf)
 
 One justified text in three narrow columns: broken at spaces only, hyphenated line
-by line, and hyphenated with the paragraph broken as a whole.
+by line, and hyphenated with the paragraph broken as a whole. Then the same text
+through the columns and pages of a template.
 
 Shows:
 
@@ -154,9 +155,11 @@ Shows:
   divided after it.
 - **Soft hyphens.** The document is tagged, so each hyphen that is added is marked
   as U+00AD, and those of the text are not.
+- **`Layout.Template`** with a page size of its own. A paragraph that goes on in the
+  next column or on the next page is one `/P`.
 
 **Validated.** Passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit;
-at 0.5.7: 106 of 106 rules, 3021 of 3021 checks. `scripts/soft_hyphen_check.py`
+at 0.5.8: 106 of 106 rules, 4311 of 4311 checks. `scripts/soft_hyphen_check.py`
 checks what no veraPDF rule does: without the soft hyphens, the second and third
 column read as the first.
 
@@ -176,7 +179,7 @@ Every heading also gets a bookmark, so the outline matches the structure.
 The script prints a checklist of each requirement and where it came from.
 
 **Validated.** Passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit;
-at 0.5.7: 106 of 106 rules, 2864 of 2864 checks. `scripts/ua_check.py`
+at 0.5.8: 106 of 106 rules, 2864 of 2864 checks. `scripts/ua_check.py`
 reports two things on its footnote — the `Note` is not referenced by a `Link`
 and has no `Lbl` — which are best practice rather than PDF/UA-1 requirements.
 
@@ -214,7 +217,7 @@ ICC profile carries no creation date — so an archived file can be checked
 against a rebuild.
 
 **Validated.** Passes veraPDF 1.30.2 in CI on every commit at four
-flavours; at 0.5.7:
+flavours; at 0.5.8:
 
 | Profile | Rules | Checks |
 |---|---|---|
@@ -259,7 +262,7 @@ Shows:
 The script prints a checklist of each requirement and where it came from.
 
 **Validated.** New in 0.4.0. Passes veraPDF 1.30.2 in CI on every commit at
-four flavours; at 0.5.7:
+four flavours; at 0.5.8:
 
 | Profile | Rules | Checks |
 |---|---|---|
@@ -316,7 +319,7 @@ Shows:
 The script prints a checklist of each requirement and where it came from.
 
 **Validated.** Passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit;
-at 0.5.7: 106 of 106 rules, 1411 of 1411 checks. New in 0.4.0. A CI step
+at 0.5.8: 106 of 106 rules, 1411 of 1411 checks. New in 0.4.0. A CI step
 also traces, in the file's bytes, that every widget's `Form` element and
 `/StructParent` point at each other (`scripts/trace_widget_ownership.py`).
 
@@ -378,7 +381,7 @@ verifies the signature with openssl, as it does `signed.pdf`'s, and traces
 the widget's ownership in the file's bytes.
 
 **Validated.** New in 0.4.0. Passes veraPDF 1.30.2 in CI on every commit at
-four flavours; at 0.5.7:
+four flavours; at 0.5.8:
 
 | Profile | Rules | Checks |
 |---|---|---|
@@ -420,7 +423,7 @@ action whose path the reader resolves against the document carrying the link,
 so the pair can be moved, zipped or handed over as a set and still resolve.
 
 Both halves are tagged, each with a bookmark per heading, and both pass
-veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.7:
+veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.8:
 `Main-report.pdf` 106 of 106 rules, 830 of 830 checks; `Appendix-A.pdf` 106 of 106 rules, 3761 of
 3761 checks. A report that is accessible pointing at an
 appendix that is not makes a set half-readable, with no way for a reader to
@@ -521,8 +524,8 @@ software reads the XML that `attach_facturx/3` embeds.
 The companies and their VAT numbers are invented.
 
 **Validated.** Passes veraPDF 1.30.2 in CI on every commit, at PDF/A-3b, 3u and
-3a and at PDF/UA-1: PDF/A-3a, 155 of 155 rules, 4389 of 4389 checks; PDF/UA-1, 106 of 106
-rules, 2725 of 2725 checks on the invoice. Mustang 2.27.0 accepts the whole file in CI, XML
+3a and at PDF/UA-1: PDF/A-3a, 155 of 155 rules, 4396 of 4396 checks; PDF/UA-1, 106 of 106
+rules, 2742 of 2742 checks on the invoice. Mustang 2.27.0 accepts the whole file in CI, XML
 included, with no warning, and rejects seven damaged copies of it.
 
     verapdf --flavour 3a  examples/output/facturx.pdf

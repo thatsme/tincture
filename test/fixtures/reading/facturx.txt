@@ -55,21 +55,25 @@ Document
           "95.00"
         TD
           "570.00"
+      TR
+        TD
+          "Net total"
+        TD
+          (drawing)
+        TD
+          (drawing)
+        TD
+          "1700.00"
   H2
     "TOTALS"
   Table
     THead
       TR
         TH Scope=/Column
-          "Total"
+          (drawing)
         TH Scope=/Column
           "Amount EUR"
     TBody
-      TR
-        TD
-          "Net total"
-        TD
-          "1700.00"
       TR
         TD
           "VAT 19% on 1700.00"

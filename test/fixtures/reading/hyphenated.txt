@@ -31,3 +31,18 @@ Document
       "Automatic hyphenation needs a dictionary-independent method. Franklin Liang's algorithm, developed for TeX, recognises permissible divisions from a comparatively small collection of letter patterns, including exceptions to exceptions. Language-specific patterns are indispensable, because pronunciation and etymology determine where a word may be separated."
     P
       "A long-established rule-ofthumb keeps dividing words for a last resort in generously proportioned columns, though it is unavoidable in narrow ones. Considering the paragraph as a whole produces noticeably fewer hyphens than filling one line after another, and avoids successive lines that all finish with one."
+  Sect
+    H2
+      "THROUGH COLUMNS AND PAGES"
+    P
+      "Typesetters have always divided words. A well-known difficulty of narrow newspaper columns is that a line holds only a handful of words, so that every justified line distributes its remaining width over three or four spaces. Without hyphenation the result is irregular: conspicuous gaps in one line and comfortable spacing in the next."
+    P
+      "Automatic hyphenation needs a dic"
+      "tionary-independent method. Franklin Liang's algorithm, developed for TeX, recognises permissible divisions from a comparatively small collection of letter patterns, including exceptions to exceptions. Languagespecific patterns are indispensable, because pronunciation and etymology determine where a word may be separated."
+    P
+      "A long-established rule-of-thumb"
+      "keeps dividing words for a last resort in generously proportioned columns, though it is unavoidable in narrow ones. Considering the paragraph as a whole produces noticeably fewer hyphens than filling one line after another, and avoids successive lines that all finish with one."
+not read, page 2, artifact of Pagination Header: "Hyphenated paragraphs"
+not read, page 2, artifact of Pagination Footer: "2"
+not read, page 3, artifact of Pagination Header: "Hyphenated paragraphs"
+not read, page 3, artifact of Pagination Footer: "3"

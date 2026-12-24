@@ -87,3 +87,35 @@ fewer hyphens than filling one
 line after another, and avoids
 successive lines that all finish
 with one.
+
+THROUGH COLUMNS AND PAGES
+Hyphenated paragraphs
+2
+Typesetters have always divided
+words. A well-known difficulty of
+narrow newspaper columns is that a
+line holds only a handful of words,
+so that every justified line distributes
+its remaining width over three or
+four spaces. Without hyphenation the
+result is irregular: conspicuous gaps
+in one line and comfortable spacing
+in the next.
+Automatic hyphenation needs a dic-tionary-independent method. Frank-lin Liang's algorithm, developed for
+TeX, recognises permissible divi-sions from a comparatively small
+collection of letter patterns, including
+exceptions to exceptions. Language-specific patterns are indispensable,
+because pronunciation and etymo-logy determine where a word may be
+separated.
+A long-established rule-of-thumb
+
+Hyphenated paragraphs
+3
+keeps dividing words for a last resort
+in generously proportioned columns,
+though it is unavoidable in narrow
+ones. Considering the paragraph as
+a whole produces noticeably fewer
+hyphens than filling one line after
+another, and avoids successive lines
+that all finish with one.

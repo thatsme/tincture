@@ -20,16 +20,21 @@
 # - gradient.pdf, since its text no longer says that it is hyphenated. That
 #   changed in 0.5.4.
 # - invoice.pdf, since its justified terms are broken by how far their spaces
-#   stretch, and hyphenated.pdf, which is new. Both date from 0.5.6.
+#   stretch. That changed in 0.5.6.
+# - compliant.pdf and attached_files.pdf, since an :auto column is measured in
+#   the font of its header, facturx.pdf, for that and since its tables have
+#   empty cells, and hyphenated.pdf, new in 0.5.6, since a box has its first
+#   line inside it and the text also runs through a template. All changed in
+#   0.5.8.
 accessible.pdf	258982	14664bbedbc871bd8016a82d07999171e5f1159300a1175819da3fa0b4a0918f	-
 archival.pdf	277720	c03510a6961155cecf1d467dd43406d9b1749f901bd45813cd309edcfaed0f8f	-
 archival_form.pdf	549430	e203fca463d735503adfa67dfd163dd4224570b0b928f0b9b59a2275c1edd7bf	-
-attached_files.pdf	250864	6ea46db82fda365d52ef09102a4e288e09b54818582ca3db3ef1d56223bd8c6a	-
-compliant.pdf	274930	10becb09288d7d177bfc17f77a9deeaa8fd3daca2df943d70d4816e430eba1cf	-
-facturx.pdf	281056	970db00be220dffe5de5044de08ae3087344999b43ec4c5d99949f21bfb1fbe8	-
+attached_files.pdf	250864	3ae94e7584292b38f20e4379bb0b034232d3e7b70c96bbc8baff4873f2f870ef	-
+compliant.pdf	274915	6dbebce4085d84fd979659e288dbd1c1606ebb429a56ed29529d030c94538ac3	-
+facturx.pdf	281380	0b90454b9abbcd0fff7afc3779e73454c989a154c567ec9a76232e7272e8c566	-
 form.pdf	266039	e04b4915319a01a867caf9e1191f35d9eecf9d40082d0a9414943cb7aef5d193	-
 gradient.pdf	253394	a6136e20e9c2a45c4d0efd1f5d24e524cf7aaeae9950fd46850ee7a60ebadee1	-
-hyphenated.pdf	272194	c92e4633fd8bc9fec94cdef76e1afd8e68eb369f04f59f3a21055baeca3ebc6b	-
+hyphenated.pdf	283978	d8db54a5cf4235f1c23932bc1ced4f54ee44ef602f393b21210a4acfd21fe4ac	-
 invoice.pdf	271703	0499a92f44f300b3cd99249d584b350dc073bd6acd74831b03c292f0c66217ea	-
 linked/Attached documents/Appendix-A.pdf	275940	23d5e852443f870fb908aec567dba1241b2621eedb5b912df6a03f8c9e6cef83	-
 linked/Main-report.pdf	249587	6850b805898933f2274d3911b5c867ef6ff05f1888533d50f773c0a4de2868cc	-

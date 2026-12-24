@@ -15,9 +15,9 @@ Description Quantity Unit price EUR Amount EUR
 Calibration of flow meter FM-220 2 pcs 340.00 680.00
 Replacement sensor housing, stainless 4 pcs 112.50 450.00
 Engineer on site 6 hours 95.00 570.00
-TOTALS
-Total Amount EUR
 Net total 1700.00
+TOTALS
+Amount EUR
 VAT 19% on 1700.00 323.00
 Total due 2023.00
 PAYMENT

@@ -7,6 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.8] — 2026-12-24
+
+**Ten corrections in text boxes, page templates and tables.** Text stands inside its
+box, goes on from box to box as the same paragraphs, and is tagged as such. Pages have
+the size that their template is made for. The faults and what was measured are in the
+[design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.8-boxes-templates-tables.md).
+
+<a id="upgrading-from-057"></a>
+
+### Upgrading from 0.5.7
+
+- **Text in a box moves down**, by 0.8 of the size of its first line: 8.8 points at size
+  11. The `y` of a box is its top edge, as documented, and was used as the first
+  baseline. The lines and pages of text in one size and one width stay as they were. A
+  program that lowered `y` to make up for this can stop. `Tincture.text_paragraph/6`
+  still has its first baseline at `y`.
+- **A `Layout.Template` without a `:page_size` takes the size of the document**, A4 by
+  default, and not Letter. Its `page_size` is `nil` and its `body_boxes` are empty until
+  it draws. `page_size: :letter` gives the old layout, now on Letter pages.
+- **A template with a `:page_size` sets it** for the pages it draws on. They had the
+  size of the document.
+- **`spill_text` of a box, a page or a document** has line breaks only where the text
+  has them. It had one at the end of every line.
+- **Without `:line_height`, text of several sizes** has other distances between its
+  lines, also in `Tincture.text_paragraph/6`, and a box can hold more of them.
+- **In a tagged document**, text in a box is one `/P` for each paragraph, and not one
+  for each box.
+
+### Fixed
+
+- **`Layout.Box`** draws its first line inside the box.
+- **Text that goes on in a box of another width** is broken into lines for that width.
+  It kept the lines of the box before, each broken once more.
+- **A justified line that ends in a line break** is not stretched, in boxes and in
+  `Tincture.text_paragraph/6`.
+- **Lines of different sizes** do not run into each other: a line has the height that
+  its own size asks for, and not that of the line above it.
+- **`Layout.Template`** makes its pages the size that it lays them out for.
+- **`Layout.Template.render_document/4`** keeps the fonts, sizes and styles of the text
+  after the first page. It drew all of it in the style of the first run.
+- **`render_document/4` stops** after a page whose body is too low for a line. It added
+  empty pages up to `:max_pages`.
+- **`Layout.Template.with_footer/3`** reserves at least 1.8 times the size of the footer,
+  so that a large one does not reach into the body, unless `:height` is given.
+- **A paragraph in a tagged document** is one `/P`, also where it runs over several
+  boxes or pages. With another `:tag_as`, the text is one element as a whole. A box
+  without lines gets no element.
+- **An empty cell in a tagged table** has its `/TD` or `/TH`. Without it the document
+  failed PDF/UA-1, clause 7.2, and was exported without a warning.
+- **An `:auto` column** is wide enough for a header in `:header_font`.
+
+### Documented
+
+- Line breaks that follow each other count as one, so that an empty line between two
+  paragraphs is not drawn. The cells of a table do not wrap, and a table does not
+  continue on the next page.
+
 ## [0.5.7] — 2026-12-24
 
 **A rotated paragraph is turned as a whole.** With `:rotate`, each word was turned
