@@ -16,6 +16,7 @@ defmodule Tincture.Layout.Flow do
   alias Tincture.Typography.Line
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Break
+  alias Tincture.Typography.RichText.Space
   alias Tincture.Typography.WordParts
 
   @enforce_keys [:context, :text, :paragraphs]
@@ -159,8 +160,15 @@ defmodule Tincture.Layout.Flow do
     %{paragraph | tokens: tokens, text: text, place: place, lines: left}
   end
 
-  # Without the spaces at the end, which are never drawn.
-  defp tokens_text(tokens), do: tokens |> Enum.map_join("", & &1.text) |> String.trim_trailing()
+  # Without the spaces at the end, which are never drawn. A no-break space is a
+  # word, and is.
+  defp tokens_text(tokens) do
+    tokens
+    |> Enum.reverse()
+    |> Enum.drop_while(&match?(%Space{}, &1))
+    |> Enum.reverse()
+    |> Enum.map_join("", & &1.text)
+  end
 
   defp rich_to_text(%RichText{tokens: []} = rich), do: Enum.map_join(rich.runs, "", & &1.text)
 

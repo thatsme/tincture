@@ -47,6 +47,28 @@ defmodule Tincture.Layout.ContinuedParagraphsTest do
     end
   end
 
+  test "unusual spaces and characters go on in the next box as they are" do
+    :rand.seed(:exsss, {9, 9, 9})
+
+    pieces =
+      ["a", "long-word", "considerable", "\u00A0", " ", " ", "\n", "\t"] ++
+        ["\u2003", "é", "-", "--", "\u200B", "\u3000", "\r"]
+
+    random =
+      for _ <- 1..150,
+          do: Enum.map_join(1..Enum.random(1..25), "", fn _ -> Enum.random(pieces) end)
+
+    for text <- ["aa \u00A0 \u00A0 bb \u00A0\n\u00A0\ncc", "", "\n\n a \n \n" | random],
+        opts <- [[], [line_break: :optimal], [hyphenate: :en_gb]],
+        width <- [12, 60] do
+      boxes = for _ <- 1..60, do: {0, 700, width, 13}
+      {_pdf, result} = Box.flow_across_boxes(Tincture.new(), rich(text), boxes, opts)
+      drawn = for box <- result.box_results, line <- box.lines, token <- line.tokens, do: token
+      read = Enum.map_join(drawn, "", &own_text/1) <> result.spill_text
+      assert letters(read) == letters(text)
+    end
+  end
+
   test "a box of another width gets full lines, not the lines of the box before" do
     text = "one two three four five six seven eight nine ten eleven twelve"
 
