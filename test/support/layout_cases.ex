@@ -41,8 +41,7 @@ defmodule Tincture.Test.LayoutCases do
 
   @doc "Lays out case `i`: `{what it exercises, fingerprint}`."
   def run(pdf, i) do
-    pick = fn label, list -> Enum.at(list, :erlang.phash2({i, label}, length(list))) end
-
+    pick = picker(i)
     runs = runs(i, pick)
     width = pick.(:width, [40, 120, 230, 450])
     opts = options(pick)
@@ -100,6 +99,12 @@ defmodule Tincture.Test.LayoutCases do
 
     {exercised, fingerprint}
   end
+
+  @doc "The layout options of case `i`."
+  def options_of(i), do: i |> picker() |> options()
+
+  defp picker(i),
+    do: fn label, list -> Enum.at(list, :erlang.phash2({i, label}, length(list))) end
 
   defp tagged(pdf) do
     Tincture.tag(pdf, :p, [], fn pdf ->

@@ -1025,6 +1025,23 @@ defmodule Tincture.Typography do
        ),
        do: 0.0
 
+  # A justified line is stretched to its full width, so what is left of it says
+  # nothing. It costs what its spaces have to give.
+  defp line_break_cost_from_space_stats(
+         natural_width,
+         _adjusted_width,
+         max_width,
+         :justified,
+         false,
+         _justify_space_tuning,
+         :quadratic,
+         _space_count,
+         _space_total_width
+       ) do
+    slack = max_width - natural_width
+    slack * slack
+  end
+
   defp line_break_cost_from_space_stats(
          _natural_width,
          adjusted_width,
@@ -1038,6 +1055,29 @@ defmodule Tincture.Typography do
        ) do
     slack = max_width - adjusted_width
     slack * slack
+  end
+
+  # With no maximum there is no part of it to take, so the stretch is measured
+  # against the spaces themselves. The scale leaves room for the penalties.
+  defp line_break_cost_from_space_stats(
+         natural_width,
+         _adjusted_width,
+         max_width,
+         :justified,
+         false,
+         %{max_multiplier: :infinity, min_multiplier: min_multiplier},
+         :box_glue,
+         _space_count,
+         space_total_width
+       ) do
+    delta = max_width - natural_width
+
+    ratio =
+      if delta >= 0,
+        do: delta / max(space_total_width, max_width / 100),
+        else: delta / (space_total_width * (1.0 - min_multiplier))
+
+    100.0 * ratio * ratio
   end
 
   defp line_break_cost_from_space_stats(
@@ -1100,19 +1140,13 @@ defmodule Tincture.Typography do
 
       cond do
         requested_delta > 0 ->
-          case justify_space_tuning.max_multiplier do
-            :infinity ->
-              0.0
+          max_stretch = space_total_width * (justify_space_tuning.max_multiplier - 1.0)
 
-            multiplier ->
-              max_stretch = space_total_width * (multiplier - 1.0)
-
-              if max_stretch <= epsilon do
-                :infeasible
-              else
-                ratio = requested_delta / max_stretch
-                if ratio <= 1.0 + epsilon, do: ratio, else: :infeasible
-              end
+          if max_stretch <= epsilon do
+            :infeasible
+          else
+            ratio = requested_delta / max_stretch
+            if ratio <= 1.0 + epsilon, do: ratio, else: :infeasible
           end
 
         requested_delta < 0 ->
