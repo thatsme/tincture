@@ -20,8 +20,9 @@ defmodule Tincture.Layout.Table do
 
   Cell text is escaped, so values containing parentheses or backslashes cannot
   break the content stream. Each cell is drawn as a single line of text; cells
-  do not wrap. Every row has the same height, and `:valign` places the text
-  within it.
+  do not wrap, and text wider than its column runs into the next one. Every row
+  has the same height, and `:valign` places the text within it. A table does not
+  continue on another page: rows below the page are drawn outside it.
   """
 
   alias Tincture.Font.Context
@@ -85,7 +86,7 @@ defmodule Tincture.Layout.Table do
   `rows` is a non-empty list of rows, each a list of cells with the same length.
   Cells are converted with `to_string/1`. `column_spec` is either a list of
   positive widths in points, one per column, or `:auto`, which sizes each column
-  to its widest cell in `:font` plus padding on both sides.
+  to its widest cell, in the font it is drawn in, plus padding on both sides.
 
   Returns the document and a `RenderResult` giving the column widths, the row
   height and the table's total height, so the next element can be placed below
@@ -103,6 +104,8 @@ defmodule Tincture.Layout.Table do
     * `:valign` — `:top` (default), `:middle` or `:bottom`.
     * `:border` — draw cell borders. Defaults to `true`.
     * `:table_width` — with `:auto`, scale the measured widths to this total.
+      Below the measured total, columns can be narrower than their text and than
+      `:min_col_width`.
     * `:min_col_width` — with `:auto`, the narrowest a column may be. Defaults
       to `20`.
     * `:tag` — `:auto` (default) tags the table only when the document is
@@ -325,7 +328,7 @@ defmodule Tincture.Layout.Table do
 
   # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(ABCSize|FunctionArity)$/
   defp resolve_widths(:auto, rows, column_count, opts, padding, font_size, context) do
-    font = Keyword.get(opts, :font, "Helvetica")
+    fonts = row_fonts(rows, opts)
     min_col_width = Keyword.get(opts, :min_col_width, 20)
 
     unless is_number(min_col_width) and min_col_width > 0 do
@@ -336,7 +339,9 @@ defmodule Tincture.Layout.Table do
       0..(column_count - 1)
       |> Enum.map(fn col ->
         max_text_width =
-          Enum.reduce(rows, 0.0, fn row, acc ->
+          rows
+          |> Enum.zip(fonts)
+          |> Enum.reduce(0.0, fn {row, font}, acc ->
             cell = row |> Enum.at(col) |> to_string()
             max(acc, Context.text_width(context, font, font_size, cell))
           end)
@@ -361,6 +366,16 @@ defmodule Tincture.Layout.Table do
   # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
   defp resolve_widths(other, _rows, _column_count, _opts, _padding, _font_size, _context) do
     raise ArgumentError, "unsupported column spec: #{inspect(other)}"
+  end
+
+  # The font that the cells of each row are drawn in.
+  defp row_fonts(rows, opts) do
+    font = Keyword.get(opts, :font, "Helvetica")
+    header_font = Keyword.get(opts, :header_font, "Helvetica-Bold")
+    header_rows = max(Keyword.get(opts, :header_rows, 0), 0)
+
+    for {_row, index} <- Enum.with_index(rows),
+        do: if(index < header_rows, do: header_font, else: font)
   end
 
   defp resolve_padding(opts) do

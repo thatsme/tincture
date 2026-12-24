@@ -4,6 +4,17 @@ defmodule Tincture.Layout.TableTest do
   alias Tincture.Layout.Table
   alias Tincture.Layout.Table.RenderResult
 
+  test "an :auto column has room for a header in its own font" do
+    rows = [["Quantity ordered this month", "Q"], ["1", "a longer cell"]]
+    opts = [header_rows: 1, header_font: "Helvetica-Bold", font: "Helvetica", padding: 4]
+    {_pdf, result} = Table.render(Tincture.new(), 50, 700, :auto, rows, opts)
+
+    bold = Tincture.Font.text_width("Helvetica-Bold", 12, "Quantity ordered this month")
+    plain = Tincture.Font.text_width("Helvetica", 12, "a longer cell")
+    assert_in_delta hd(result.widths), bold + 8, 1.0e-9
+    assert_in_delta List.last(result.widths), plain + 8, 1.0e-9
+  end
+
   test "render/6 draws table cells with borders and header font" do
     rows = [
       ["Name", "Qty"],
