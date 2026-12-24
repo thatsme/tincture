@@ -119,7 +119,7 @@ defmodule Tincture.Layout.Flow do
   end
 
   defp begun(flow, []), do: flow
-  defp begun(flow, _lines), do: %__MODULE__{flow | begun?: true}
+  defp begun(%__MODULE__{} = flow, _lines), do: %__MODULE__{flow | begun?: true}
 
   defp parts([%{lines: lines, place: place} | rest], count) when count > 0 do
     case min(length(lines), count) do
