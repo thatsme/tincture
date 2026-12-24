@@ -20,9 +20,9 @@ defmodule Tincture.Typography.RichText do
       ])
 
   Internally the runs are tokenised into words, spaces and breaks, which is
-  what the line breaker consumes. `from_tokens/1` accepts that form directly
-  and exists so text spilling from one page can continue on the next without
-  losing its styling.
+  what the line breaker consumes. `from_tokens/1` accepts that form directly,
+  so the tokens of lines already laid out can be laid out again with their
+  styling.
   """
 
   alias Tincture.Font.Context

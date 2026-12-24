@@ -97,9 +97,9 @@ defmodule Tincture.Layout.Template do
     @moduledoc """
     The outcome of a paginated render.
 
-    `pages_used` is how many pages were produced. `overflow?` is true when the
-    content ran past `:max_pages`, in which case `spill_text` holds what never
-    made it onto a page.
+    `pages_used` is how many pages were produced. `overflow?` is true when text
+    was left over, after `:max_pages` pages or after a page whose body is too low
+    for a line, and `spill_text` holds what never made it onto a page.
     """
 
     @type t :: %__MODULE__{
@@ -400,7 +400,7 @@ defmodule Tincture.Layout.Template do
   `:max_pages` pages, or after a page whose body is too low for a line.
 
   Returns a `DocumentResult` with one `RenderResult` per page, the number of
-  pages used, and in `spill_text` whatever did not fit within `:max_pages`.
+  pages used, and in `spill_text` whatever was left when it stopped.
 
   ## Options
 

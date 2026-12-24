@@ -291,6 +291,12 @@ Upgrading from 0.5.1: text in a form field with an embedded font moves, and an
 automatic size changes, because the field now uses the font's line height. The
 [CHANGELOG](CHANGELOG.md#upgrading-from-051) says which other documents change.
 
+Upgrading from 0.5.7: text in a `Layout.Box` or in the body of a
+`Layout.Template` moves down, to stand inside its box, and a template without a
+`:page_size` takes the size of the document and not Letter. The
+[CHANGELOG](CHANGELOG.md#upgrading-from-057) lists the other changes, and has a
+section of this kind for each release between that changes a document.
+
 [Docs on HexDocs](https://hexdocs.pm/tincture). `0.x` is deliberate: the engine
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
