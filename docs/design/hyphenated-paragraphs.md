@@ -123,8 +123,9 @@ is read again as text. A divided word needs three things there:
   pattern files with a suitable licence, which is work of its own.
 - Spelling. In Swedish and Norwegian a compound that drops one of three equal
   consonants takes it back when it is divided there: "busstopp" is "buss-" and
-  "stopp". No letter is added, so such a word is divided without it. This is to
-  be stated in the documentation of the option.
+  "stopp". No letter is added. The patterns leave this word whole; whether
+  they divide others like it is to be measured, and the documentation of the
+  option says what was found.
 - Text in table cells and form fields, which does not go through paragraph
   layout.
 
