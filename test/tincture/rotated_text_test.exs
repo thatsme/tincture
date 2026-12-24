@@ -166,8 +166,11 @@ defmodule Tincture.RotatedTextTest do
         pieces(pdf)
       end
 
-    {origin, 0, _, _} = hd(flat)
-    assert_turned(flat, turned, origin, 90, "template")
+    # The corner of the body on an A4 page: the first baseline is 0.8 of the size
+    # below it.
+    assert {{50.0, y}, 0, _word, _font} = hd(flat)
+    assert_in_delta y, 762 - 0.8 * 11, 1.0e-9
+    assert_turned(flat, turned, {50, 762}, 90, "template")
   end
 
   test "rotate: 0 puts every word where text without it is" do

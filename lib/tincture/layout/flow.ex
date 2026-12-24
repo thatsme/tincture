@@ -18,8 +18,8 @@ defmodule Tincture.Layout.Flow do
   alias Tincture.Typography.RichText.Break
   alias Tincture.Typography.WordParts
 
-  @enforce_keys [:context, :size, :text, :paragraphs]
-  defstruct [:context, :size, :text, :paragraphs, begun?: false, unmeasured: []]
+  @enforce_keys [:context, :text, :paragraphs]
+  defstruct [:context, :text, :paragraphs, begun?: false, unmeasured: []]
 
   # The measured tokens still to be drawn, their text, and the lines they were
   # broken into last, in the width `width`, each with the largest font size in
@@ -40,7 +40,6 @@ defmodule Tincture.Layout.Flow do
 
   @opaque t :: %__MODULE__{
             context: Context.t(),
-            size: number(),
             text: String.t(),
             paragraphs: [paragraph()],
             begun?: boolean(),
@@ -57,7 +56,6 @@ defmodule Tincture.Layout.Flow do
 
     %__MODULE__{
       context: context,
-      size: largest_size(measured.tokens),
       text: rich_to_text(rich),
       paragraphs:
         for(
@@ -88,26 +86,23 @@ defmodule Tincture.Layout.Flow do
   @spec begun?(t()) :: boolean()
   def begun?(%__MODULE__{begun?: begun?}), do: begun?
 
-  # The largest size in the text, from which a box takes its line height.
-  @doc false
-  @spec size(t()) :: number()
-  def size(%__MODULE__{size: size}), do: if(size > 0, do: size, else: 12)
-
-  # Lays the text out at `width` and keeps `max_lines` lines. Returns the
-  # result, the paragraphs that its lines are of, and the text left over as it
+  # Lays the text out at `width` and keeps the lines that stand in `height`.
+  # Returns the result, the paragraphs that its lines are of, and the text left over as it
   # continues in the next box.
   @doc false
-  @spec layout(t(), number(), non_neg_integer(), keyword()) :: {LayoutResult.t(), [part()], t()}
-  def layout(%__MODULE__{} = flow, width, max_lines, opts) do
+  @spec layout(t(), number(), number(), keyword()) :: {LayoutResult.t(), [part()], t()}
+  def layout(%__MODULE__{} = flow, width, height, opts) do
     Typography.ensure_measured!(flow.unmeasured)
     settings = Typography.line_settings(opts, flow.context)
 
     paragraphs = Enum.map(flow.paragraphs, &break(&1, width, settings))
 
+    {lines, sizes} = paragraphs |> Enum.flat_map(& &1.lines) |> Enum.unzip()
+
     {lines, spill_lines} =
-      for(paragraph <- paragraphs, {line, _size} <- paragraph.lines, do: line)
+      lines
       |> Typography.place_lines(settings)
-      |> Enum.split(max_lines)
+      |> Enum.split(Typography.lines_in(sizes, height, settings))
 
     left = drop_lines(paragraphs, length(lines), settings)
     spill_text = Enum.map_join(left, "\n", & &1.text)
@@ -119,12 +114,12 @@ defmodule Tincture.Layout.Flow do
       overflow?: spill_lines != []
     }
 
-    rest = %{left_over(flow, left, spill_text) | begun?: flow.begun? or lines != []}
-    {result, parts(paragraphs, length(lines)), rest}
+    rest = %__MODULE__{flow | paragraphs: left, text: spill_text}
+    {result, parts(paragraphs, length(lines)), begun(rest, lines)}
   end
 
-  defp left_over(flow, paragraphs, text),
-    do: %__MODULE__{flow | paragraphs: paragraphs, text: text, size: size_left(paragraphs)}
+  defp begun(flow, []), do: flow
+  defp begun(flow, _lines), do: %__MODULE__{flow | begun?: true}
 
   defp parts([%{lines: lines, place: place} | rest], count) when count > 0 do
     case min(length(lines), count) do
@@ -134,12 +129,6 @@ defmodule Tincture.Layout.Flow do
   end
 
   defp parts(_paragraphs, _count), do: []
-
-  defp size_left(paragraphs) do
-    for %{lines: lines} <- paragraphs, {_line, size} <- lines, reduce: 0 do
-      largest -> max(largest, size)
-    end
-  end
 
   defp break(%{width: width} = paragraph, width, _settings), do: paragraph
 
@@ -172,9 +161,6 @@ defmodule Tincture.Layout.Flow do
 
   # Without the spaces at the end, which are never drawn.
   defp tokens_text(tokens), do: tokens |> Enum.map_join("", & &1.text) |> String.trim_trailing()
-
-  defp largest_size(tokens),
-    do: for(%{size: size} <- tokens, reduce: 0, do: (largest -> max(largest, size)))
 
   defp rich_to_text(%RichText{tokens: []} = rich), do: Enum.map_join(rich.runs, "", & &1.text)
 

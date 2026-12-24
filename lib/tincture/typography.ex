@@ -25,6 +25,12 @@ defmodule Tincture.Typography do
   changes within it or between it and the punctuation after it. Only a word wider
   than the line can be broken there.
 
+  ## Paragraphs
+
+  A line break in the text, `"\\n"`, ends a paragraph. Its last line is not
+  stretched in justified text. Line breaks that follow each other count as one, so
+  an empty line between two paragraphs is not drawn.
+
   ## Hyphenation
 
   With `:hyphenate`, a word can be divided at the end of a line, where the TeX
@@ -198,8 +204,9 @@ defmodule Tincture.Typography do
   ## Options
 
     * `:align` — `:left` (default), `:center`, `:right` or `:justified`.
-    * `:line_height` — fixed distance between baselines. Defaults to 1.2 times
-      the largest size on each line.
+    * `:line_height` — fixed distance between baselines. Without it, each line
+      is 1.2 times the largest size in it high, with its baseline 0.8 times that
+      size from its top. Lines of one size are 1.2 times that size apart.
     * `:line_break` — `:greedy` (default) or `:optimal`. See the module
       documentation.
     * `:hyphenate` — the language to divide words by at the ends of lines, such
@@ -581,8 +588,7 @@ defmodule Tincture.Typography do
   defp add_lines(new, tail, tails, max_width, settings) do
     Enum.reduce(new, {tail, tails}, fn {key, line}, {tail, tails} ->
       line = align_line(line, max_width, settings, tail == [])
-      size = for %{size: size} <- line.tokens, reduce: 0, do: (largest -> max(largest, size))
-      tail = [{line, size} | tail]
+      tail = [{line, line_size(line)} | tail]
       {tail, Map.put(tails, key, tail)}
     end)
   end
@@ -1631,27 +1637,46 @@ defmodule Tincture.Typography do
         end)
 
       _ ->
-        {positioned, _cursor} =
-          Enum.reduce(lines, {[], 0.0}, fn %Line{} = line, {acc, y_cursor} ->
-            height = default_line_height(line)
-            {[%{line | y: y_cursor} | acc], y_cursor - height}
+        {positioned, _above} =
+          Enum.map_reduce(lines, nil, fn %Line{} = line, above ->
+            size = line_size(line)
+            y = if above, do: below(above, size), else: 0.0
+            {%{line | y: y}, {y, size}}
           end)
 
-        Enum.reverse(positioned)
+        positioned
     end
   end
 
-  defp default_line_height(%Line{} = line) do
-    max_size =
-      line.tokens
-      |> Enum.reduce(0, fn token, acc ->
-        case token do
-          %Break{} -> acc
-          %{} -> max(acc, Map.get(token, :size, 0))
-        end
-      end)
+  # Without :line_height, a line is 1.2 times its size high, and its baseline is
+  # 0.8 of its size below its top.
+  defp below({y, size}, size), do: y - size * 1.2
+  defp below({y, size_above}, size), do: y - (0.4 * size_above + 0.8 * size)
 
-    fallback_size = if max_size > 0, do: max_size, else: 12
-    fallback_size * 1.2
+  # The largest font size in a line.
+  @doc false
+  @spec line_size(Line.t()) :: number()
+  def line_size(%Line{tokens: tokens}) do
+    size = for %{size: size} <- tokens, reduce: 0, do: (largest -> max(largest, size))
+    if size > 0, do: size, else: 12
+  end
+
+  # How many of the lines of these sizes stand in a height, from its top.
+  @doc false
+  @spec lines_in([number()], number(), map()) :: non_neg_integer()
+  def lines_in(sizes, height, %{line_height: nil}), do: lines_in(sizes, height)
+  def lines_in(_sizes, height, %{line_height: line_height}), do: floor(height / line_height)
+
+  # Lines of one size are counted together, so that no rounding adds up.
+  defp lines_in([], _height), do: 0
+
+  defp lines_in([size | _] = sizes, height) do
+    line_height = size * 1.2
+    room = max(floor(height / line_height), 0)
+    same = sizes |> Enum.take(room + 1) |> Enum.take_while(&(&1 == size)) |> length()
+
+    if same > room,
+      do: room,
+      else: same + lines_in(Enum.drop(sizes, same), height - same * line_height + 1.0e-9)
   end
 end

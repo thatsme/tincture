@@ -19,8 +19,8 @@ defmodule Tincture.Layout.BoxTest do
     assert Enum.map(result.spill_lines, & &1.text) == ["three", "four"]
 
     assert [
-             {:text_at, 50.0, 700.0, "one", {"Courier", 10}},
-             {:text_at, 50.0, 686.0, "two", {"Courier", 10}}
+             {:text_at, 50.0, 692.0, "one", {"Courier", 10}},
+             {:text_at, 50.0, 678.0, "two", {"Courier", 10}}
            ] = pdf.operations
   end
 
@@ -36,13 +36,16 @@ defmodule Tincture.Layout.BoxTest do
     assert Enum.map(result.spill_lines, & &1.text) == ["three"]
 
     assert [
-             {:text_at_rotated, 10.0, 100.0, 45, "one", {"Courier", 10}},
+             {:text_at_rotated, one_x, one_y, 45, "one", {"Courier", 10}},
              {:text_at_rotated, two_x, two_y, 45, "two", {"Courier", 10}}
            ] = pdf.operations
 
-    # 42 points along a baseline that goes up at 45 degrees from (10, 100).
-    assert_in_delta two_x, 10 + 42 * :math.sqrt(0.5), 1.0e-9
-    assert_in_delta two_y, 100 + 42 * :math.sqrt(0.5), 1.0e-9
+    # The baseline is 8 below the corner of the box, (10, 100), and both turn
+    # about that corner. The second word is 42 points along it.
+    assert_in_delta one_x, 10 + 8 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta one_y, 100 - 8 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta two_x, one_x + 42 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta two_y, one_y + 42 * :math.sqrt(0.5), 1.0e-9
   end
 
   test "flow_text/7 with too-small height renders nothing and spills all text" do
@@ -90,10 +93,10 @@ defmodule Tincture.Layout.BoxTest do
            } = result
 
     assert [
-             {:text_at, 10.0, 100.0, "one", {"Courier", 10}},
-             {:text_at, 10.0, 86.0, "two", {"Courier", 10}},
-             {:text_at, 60.0, 100.0, "three", {"Courier", 10}},
-             {:text_at, 60.0, 86.0, "four", {"Courier", 10}}
+             {:text_at, 10.0, 92.0, "one", {"Courier", 10}},
+             {:text_at, 10.0, 78.0, "two", {"Courier", 10}},
+             {:text_at, 60.0, 92.0, "three", {"Courier", 10}},
+             {:text_at, 60.0, 78.0, "four", {"Courier", 10}}
            ] = pdf.operations
   end
 
@@ -116,14 +119,18 @@ defmodule Tincture.Layout.BoxTest do
     assert %FlowResult{boxes_used: 2, overflow?: false, spill_text: ""} = result
 
     assert [
-             {:text_at_rotated, 10.0, 100.0, 45, "one", {"Courier", 10}},
+             {:text_at_rotated, one_x, one_y, 45, "one", {"Courier", 10}},
              {:text_at_rotated, two_x, two_y, 45, "two", {"Courier", 10}},
-             {:text_at_rotated, 10.0, 80.0, 45, "three", {"Courier", 10}}
+             {:text_at_rotated, one_x, three_y, 45, "three", {"Courier", 10}}
            ] = pdf.operations
 
-    # 42 points along a baseline that goes up at 45 degrees from (10, 100).
-    assert_in_delta two_x, 10 + 42 * :math.sqrt(0.5), 1.0e-9
-    assert_in_delta two_y, 100 + 42 * :math.sqrt(0.5), 1.0e-9
+    # The baseline is 8 below the corner of the box, (10, 100), and both turn
+    # about that corner. The second word is 42 points along it.
+    assert_in_delta one_x, 10 + 8 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta one_y, 100 - 8 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta two_x, one_x + 42 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta two_y, one_y + 42 * :math.sqrt(0.5), 1.0e-9
+    assert_in_delta three_y, one_y - 20, 1.0e-9
   end
 
   test "flow_across_boxes/4 preserves mixed run styles across spill boundaries" do
@@ -147,8 +154,8 @@ defmodule Tincture.Layout.BoxTest do
     assert %FlowResult{overflow?: false} = result
 
     assert [
-             {:text_at, 10.0, 100.0, "one", {"Courier", 10}},
-             {:text_at, 60.0, 100.0, "two", {"Helvetica", 10}}
+             {:text_at, 10.0, 92.0, "one", {"Courier", 10}},
+             {:text_at, 60.0, 92.0, "two", {"Helvetica", 10}}
            ] = pdf.operations
   end
 end

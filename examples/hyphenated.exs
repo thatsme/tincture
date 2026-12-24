@@ -144,7 +144,7 @@ pdf =
             pdf
             |> Tincture.set_fill_color(accent)
             |> Tincture.set_font(sans, 8)
-            |> Tincture.text_at(x, top + 24, heading)
+            |> Tincture.text_at(x, top + 14, heading)
           end)
           |> Tincture.add_bookmark(heading, pdf.current_page)
           |> Tincture.set_fill_color(ink)

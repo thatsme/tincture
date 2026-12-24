@@ -55,7 +55,7 @@ defmodule Tincture.Layout.TemplateTest do
              &match?({:text_at, 50.0, 60.0, "Page 1", {"Helvetica", 10.0}}, &1)
            )
 
-    assert Enum.any?(pdf.operations, &match?({:text_at, 50.0, 712.0, "one", {"Courier", 10}}, &1))
+    assert Enum.any?(pdf.operations, &match?({:text_at, 50.0, 704.0, "one", {"Courier", 10}}, &1))
   end
 
   test "render/4 expands page placeholders in header and footer slots" do
@@ -136,7 +136,7 @@ defmodule Tincture.Layout.TemplateTest do
                  pdf.operations
 
         assert_in_delta head, height - 50, 1.0e-9
-        assert_in_delta top, height - 50 - 30, 1.0e-9
+        assert_in_delta top, height - 50 - 30 - 8, 1.0e-9
 
         given = Template.new(columns: 2, page_size: size) |> Template.with_header("Head")
         {same, _result} = Template.render(Tincture.new(), given, rich)

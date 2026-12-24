@@ -7,11 +7,15 @@ defmodule Tincture.Layout.Template do
   as it goes.
 
       template =
-        Template.new(page_size: :a4, margins: {50, 50, 50, 50}, columns: 2)
+        Template.new(margins: {50, 50, 50, 50}, columns: 2)
         |> Template.with_header("Quarterly Report", size: 14)
         |> Template.with_footer("Page {page} of {total}")
 
       {pdf, result} = Template.render_document(Tincture.new(), template, rich_text)
+
+  The pages have the size of the document, which `Tincture.page_size/2` sets,
+  unless the template is given a `:page_size`: then the pages it draws on get that
+  one.
 
   `{page}` and `{total}` in a header or footer are substituted per page. When
   the total is not supplied it resolves to each page's own number, because the
@@ -252,7 +256,8 @@ defmodule Tincture.Layout.Template do
     * `:font` — defaults to `"Helvetica"`.
     * `:size` — defaults to `10`.
     * `:height` — replaces the template's footer height, which moves the bottom
-      of the body area.
+      of the body area. Without it, the footer height is at least 1.8 times
+      `:size`.
   """
   @spec with_footer(t(), String.t(), [slot_option()]) :: t()
   def with_footer(%__MODULE__{} = template, text, opts \\ [])
@@ -265,9 +270,11 @@ defmodule Tincture.Layout.Template do
       size: normalize_positive(Keyword.get(opts, :size, 10), :size)
     }
 
+    # The text stands on a baseline its size above the margin, and the body ends
+    # above it.
     footer_height =
       case Keyword.get(opts, :height) do
-        nil -> template.footer_height
+        nil -> max(template.footer_height, 1.8 * slot.size)
         value -> normalize_non_negative(value, :height)
       end
 

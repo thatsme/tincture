@@ -16,7 +16,12 @@ defmodule Tincture.Layout.Box do
       end
 
   Boxes are `{x, y, width, height}` in PDF user space, with `y` at the box's
-  **top** edge — text flows downward from there.
+  **top** edge — text flows downward from there. The first baseline is 0.8 times
+  the size of the first line below it. `Tincture.text_paragraph/6` differs: its
+  `y` is the first baseline.
+
+  Text that goes on in the next box goes on as the same paragraph. Where that box
+  has another width, the rest of the paragraph is broken into lines for it.
 
   ## Tagging
 
@@ -93,11 +98,13 @@ defmodule Tincture.Layout.Box do
 
   `y` is the box's top edge. The text is re-measured against the document
   first, so embedded fonts lay out correctly. As many lines are drawn as fit in
-  `height` at the line height; the rest is returned, not drawn.
+  `height`; the rest is returned, not drawn.
 
   Returns the document and a `Tincture.Typography.LayoutResult`: `lines` were
   drawn, `spill_lines` and `spill_text` did not fit, and `overflow?` says
-  whether anything was left over.
+  whether anything was left over. The `y` of a line is its offset from the first
+  baseline. `spill_text` has line breaks where the text has them, and not at the
+  ends of lines.
 
   ## Options
 
@@ -107,7 +114,8 @@ defmodule Tincture.Layout.Box do
       point `x`, `y`. The lines are laid out for the box as it is without it.
     * `:tag` and `:tag_as` — see "Tagging" in the module documentation.
 
-  Without `:line_height`, the line height is 1.2 times the largest run size.
+  Without `:line_height`, each line is 1.2 times the largest size in it high, and
+  the box holds as many as fit.
   """
   @spec flow_text(PDF.t(), number(), number(), number(), number(), RichText.t(), [option()]) ::
           {PDF.t(), LayoutResult.t()}
@@ -136,14 +144,14 @@ defmodule Tincture.Layout.Box do
     tag = Keyword.get(opts, :tag_as, :p)
     layout_opts = Tincture.Options.known(opts, Typography.layout_options())
 
-    line_height = resolve_line_height(flow, layout_opts)
-    max_lines = floor(height / line_height)
-    {result, parts, rest} = Flow.layout(flow, width, max_lines, layout_opts)
+    validate_line_height!(layout_opts)
+    {result, parts, rest} = Flow.layout(flow, width, height, layout_opts)
+    baseline = y - first_baseline(result.lines)
     begun? = Flow.begun?(flow)
 
     rendered_pdf =
       draw_parts(pdf, elements(parts, tagging?, tag, begun?), result.lines, fn acc, lines ->
-        render_lines(acc, x, y, lines, rotate && {{x, y}, rotate})
+        render_lines(acc, x, baseline, lines, rotate && {{x, y}, rotate})
       end)
 
     {rendered_pdf, result, rest}
@@ -255,13 +263,17 @@ defmodule Tincture.Layout.Box do
 
   defp next_box({pdf, result, _rest}, results), do: {:halt, {pdf, nil, [result | results]}}
 
-  defp resolve_line_height(flow, opts) do
+  defp validate_line_height!(opts) do
     case Keyword.get(opts, :line_height) do
-      value when is_number(value) and value > 0 -> value * 1.0
-      nil -> Flow.size(flow) * 1.2
+      value when is_nil(value) or (is_number(value) and value > 0) -> :ok
       _ -> raise ArgumentError, "line_height must be a positive number"
     end
   end
+
+  # How far the first baseline is below the top of the box: the share of the size
+  # that Tincture.Layout.Table has above the text of a cell.
+  defp first_baseline([]), do: 0
+  defp first_baseline([first | _]), do: 0.8 * Typography.line_size(first)
 
   defp render_lines(pdf, base_x, base_y, lines, turn) do
     PDF.append_each(pdf, lines, fn %Line{} = line, acc_pdf ->

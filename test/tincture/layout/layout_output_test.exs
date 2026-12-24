@@ -5,8 +5,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
   # or left over, had ended inside such a word. Version 0.5.6 gives a stretched
   # line a cost, which changed the cases in the third file. Version 0.5.7 turns a
   # rotated paragraph as a whole, which changed the cases in the fourth. Version
-  # 0.5.8 corrects how text goes on from box to box, which changed those in the
-  # fifth.
+  # 0.5.8 corrects where lines stand and how text goes on from box to box, which
+  # changed those in the fifth: nearly all, since the first line of a box moved.
   use ExUnit.Case, async: true
 
   alias Tincture.Test.LayoutCases
@@ -16,7 +16,7 @@ defmodule Tincture.Layout.LayoutOutputTest do
     "test/fixtures/layout/0.5.5.txt" => 6,
     "test/fixtures/layout/0.5.6.txt" => 9,
     "test/fixtures/layout/0.5.7.txt" => 114,
-    "test/fixtures/layout/0.5.8.txt" => 212
+    "test/fixtures/layout/0.5.8.txt" => 238
   }
 
   @exercised MapSet.new([
@@ -91,7 +91,7 @@ defmodule Tincture.Layout.LayoutOutputTest do
     end
   end
 
-  test "0.5.8 changed a paragraph by itself only where a justified line ends in a line break" do
+  test "0.5.8 changed a paragraph by itself only at line breaks and between sizes" do
     before = recorded_until("0.5.7")
 
     for {i, fingerprint} <- changed_cases("test/fixtures/layout/0.5.8.txt") do
@@ -101,8 +101,12 @@ defmodule Tincture.Layout.LayoutOutputTest do
       assert tokens == tokens_before
 
       if {paragraph, drawn} != {paragraph_before, List.last(was)} do
-        assert LayoutCases.options_of(i)[:align] == :justified
-        assert i |> LayoutCases.text_of() |> String.trim() |> String.contains?("\n")
+        opts = LayoutCases.options_of(i)
+        breaks? = i |> LayoutCases.text_of() |> String.trim() |> String.contains?("\n")
+        sizes? = length(LayoutCases.sizes_of(i)) > 1
+
+        assert (opts[:align] == :justified and breaks?) or
+                 (opts[:line_height] == nil and sizes?)
       end
     end
   end

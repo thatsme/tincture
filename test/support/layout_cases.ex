@@ -113,6 +113,9 @@ defmodule Tincture.Test.LayoutCases do
   @doc "The text of case `i`."
   def text_of(i), do: i |> runs(picker(i)) |> Enum.map_join(& &1.text)
 
+  @doc "The font sizes in the text of case `i`."
+  def sizes_of(i), do: i |> runs(picker(i)) |> Enum.map(& &1.size) |> Enum.uniq()
+
   defp rotation(pick), do: pick.(:rotate, [[], [rotate: 10]])
 
   defp picker(i),
