@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.7] — 2026-12-24
+
+**A rotated paragraph is turned as a whole.** With `:rotate`, each word was turned
+where it stood, so that at 90 degrees the words lay over each other.
+
+<a id="upgrading-from-056"></a>
+
+### Upgrading from 0.5.6
+
+Text with `:rotate` at any angle but 0 is drawn in other places: turned about the `x`
+and `y` of the call, anticlockwise. A program that placed rotated words one by one to
+get round the defect, each with a call of its own, is not affected. Text that is not
+rotated comes out as it did, to the byte.
+
+### Fixed
+
+- **`:rotate`** in `Tincture.text_paragraph/6`, `Layout.Box` and `Layout.Template`
+  turns the lines as well as the words in them. A paragraph is turned about the point
+  where its first baseline begins, and each box about its own `x` and `y`
+  ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.7-rotated-paragraphs.md)).
+- **`Tincture.text_at_rotated_with_fallback/5,6,7`** draws its pieces along the turned
+  baseline, when a text needs a second font and with `kerning: :gpos`.
+
 ## [0.5.6] — 2026-12-24
 
 **Paragraphs can be hyphenated**, with `hyphenate: :en_gb`, and **justified text
