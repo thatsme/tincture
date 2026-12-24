@@ -295,7 +295,7 @@ automatic size changes, because the field now uses the font's line height. The
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.8: 2,154 tests · coverage: CI fails below 80%; 93.1% in CI at 0.5.8
+At 0.5.8: 2,181 tests · coverage: CI fails below 80%; 93.3% in CI at 0.5.8
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir
