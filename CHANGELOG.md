@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.5.5] — 2026-12-23
+## [0.5.5] — 2026-12-24
 
 **A line no longer ends inside a word that changes style.** Text such as
 "see the **contract**, which" could be broken before the comma, and a word with
