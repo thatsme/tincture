@@ -386,8 +386,7 @@ defmodule Tincture.Layout.Template do
 
   The first page is rendered onto the current page; each further page is added
   with `Tincture.add_page/1`. Rendering stops when the text is used up, after
-  `:max_pages` pages, or after a page whose body is too low for a line. Text carried onto a new page takes the font, size and
-  style of the first run of `rich_text`.
+  `:max_pages` pages, or after a page whose body is too low for a line.
 
   Returns a `DocumentResult` with one `RenderResult` per page, the number of
   pages used, and in `spill_text` whatever did not fit within `:max_pages`.
@@ -433,7 +432,7 @@ defmodule Tincture.Layout.Template do
     {final_pdf, rest, page_results} =
       Enum.reduce_while(0..(max_pages - 1), {pdf, flow, []}, fn idx, {pdf, flow, results} ->
         {pdf, flow} =
-          if idx == 0, do: {pdf, flow}, else: {Tincture.add_page(pdf), Flow.restyle(flow)}
+          if idx == 0, do: {pdf, flow}, else: {Tincture.add_page(pdf), flow}
 
         page_number = page_number_start + idx
 

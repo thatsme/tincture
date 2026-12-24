@@ -255,17 +255,16 @@ defmodule Tincture.Typography do
 
     rich |> RichText.unmeasured_fonts() |> ensure_measured!()
     settings = line_settings(opts, Keyword.get(opts, :context) || Context.new())
-    lines = break_lines(rich.tokens, max_width, settings)
-    last_index = length(lines) - 1
 
-    lines
-    |> Enum.with_index(&align_line(&1, max_width, settings, &2 == last_index))
+    rich.tokens
+    |> split_paragraph_tokens()
+    |> Enum.flat_map(&paragraph_lines(&1, max_width, settings))
     |> place_lines(settings)
   end
 
   # Layout in its steps, for Tincture.Layout.Flow, which keeps the lines that
-  # it has already broken: the options read and checked, the lines broken, a
-  # line justified, and the lines placed.
+  # it has already broken: the options read and checked, the lines of a
+  # paragraph broken and justified, and the lines placed.
   @doc false
   @spec line_settings([paragraph_option()], Context.t()) :: map()
   def line_settings(opts, context) do
@@ -290,16 +289,24 @@ defmodule Tincture.Typography do
     }
   end
 
+  # `tokens` are one paragraph, without a line break. Its last line is not
+  # stretched to the width.
   @doc false
-  @spec break_lines([RichText.token()], number(), map()) :: [Line.t()]
-  def break_lines(tokens, max_width, %{line_break: :greedy} = settings),
+  @spec paragraph_lines([RichText.token()], number(), map()) :: [Line.t()]
+  def paragraph_lines(tokens, max_width, settings) do
+    tokens |> break_paragraph(max_width, settings) |> align_lines(max_width, settings)
+  end
+
+  defp align_lines(lines, max_width, settings) do
+    last_index = length(lines) - 1
+    Enum.with_index(lines, &align_line(&1, max_width, settings, &2 == last_index))
+  end
+
+  defp break_paragraph(tokens, max_width, %{line_break: :greedy} = settings),
     do: greedy_lines(tokens, max_width, settings)
 
-  def break_lines(tokens, max_width, %{line_break: :optimal} = settings) do
-    tokens
-    |> split_paragraph_tokens()
-    |> Enum.flat_map(&optimal_paragraph_lines(&1, max_width, settings))
-  end
+  defp break_paragraph(tokens, max_width, %{line_break: :optimal} = settings),
+    do: optimal_paragraph_lines(tokens, max_width, settings)
 
   defp normalize_line_break(:greedy), do: :greedy
   defp normalize_line_break(:optimal), do: :optimal
@@ -478,72 +485,191 @@ defmodule Tincture.Typography do
     Enum.reverse(paragraphs)
   end
 
-  defp optimal_paragraph_lines(
-         paragraph_tokens,
-         max_width,
-         %{hyphenation: nil} = settings
-       ) do
-    %{align: align, penalties: penalties, tuning: justify_space_tuning} = settings
-    trimmed_paragraph = trim_line_edges(paragraph_tokens)
+  defp optimal_paragraph_lines(tokens, max_width, settings) do
+    lines =
+      with %{} = plan <- optimal_plan(tokens, max_width, settings),
+           [_ | _] = spans <- build_spans(plan.index, plan.breaks, 0, :none, false, []),
+           do: Enum.map(spans, &line_of_span(plan, &1))
 
-    cond do
-      trimmed_paragraph == [] ->
-        []
-
-      has_oversized_non_space_token?(trimmed_paragraph, max_width) ->
-        greedy_lines(trimmed_paragraph, max_width, settings)
-
-      true ->
-        line_index =
-          build_line_index(trimmed_paragraph, inside_words(trimmed_paragraph, max_width))
-
-        case optimal_spans(line_index, max_width, penalties, align, justify_space_tuning) do
-          nil ->
-            greedy_lines(trimmed_paragraph, max_width, settings)
-
-          spans ->
-            Enum.map(spans, fn {start_idx, end_idx} ->
-              trimmed_paragraph
-              |> Enum.slice(start_idx, end_idx - start_idx)
-              |> trim_line_edges()
-              |> build_line(max_width, align)
-            end)
-        end
-    end
+    lines || tokens |> trim_line_edges() |> greedy_lines(max_width, settings)
   end
 
+  # The best way to break a paragraph, from its start and from every other place
+  # where a line can begin: the breaks are found from the end backwards. Nil if a
+  # word is wider than the line.
+  #
   # With hyphenation, a word that may be divided is several items, one for each
   # part between its points, and the line breaker sees items as it sees tokens.
   # What a line from one point to another measures is not the sum of its items:
   # it has a hyphen, and other kerning. See measured_parts/3.
-  defp optimal_paragraph_lines(paragraph_tokens, max_width, settings) do
-    %{align: align, tuning: tuning, hyphenation: rule} = settings
-    tokens = trim_line_edges(paragraph_tokens)
-    items = items(tokens, max_width, rule)
+  defp optimal_plan(tokens, max_width, %{align: align, hyphenation: rule} = settings) do
+    tokens = trim_line_edges(tokens)
+    items = if rule, do: items(tokens, max_width, rule), else: tokens
 
-    spans =
-      if tokens != [] and Enum.all?(items, &item_fits?(&1, max_width, rule)) do
-        penalties = default_penalties(settings.penalties, max_width, align, tuning)
+    if tokens != [] and Enum.all?(items, &fits?(&1, max_width, rule)) do
+      {index, penalties} =
+        if rule do
+          {line_index_of_items(items, rule),
+           default_penalties(settings.penalties, max_width, align, settings.tuning)}
+        else
+          {build_line_index(items, inside_words(items, max_width)), settings.penalties}
+        end
 
-        items
-        |> line_index_of_items(rule)
-        |> optimal_spans(max_width, penalties, align, tuning)
-      end
-
-    if spans do
-      items = List.to_tuple(items)
-
-      for {start_idx, end_idx} <- spans do
-        start_idx..(end_idx - 1)//1
-        |> Enum.map(&elem(items, &1))
-        |> tokens_of_items(rule)
-        |> trim_line_edges()
-        |> build_line(max_width, align)
-      end
-    else
-      greedy_lines(tokens, max_width, settings)
+      %{
+        items: List.to_tuple(items),
+        index: index,
+        breaks: optimal_breaks(index, max_width, penalties, align, settings.tuning),
+        max_width: max_width,
+        align: align,
+        rule: rule
+      }
     end
   end
+
+  defp fits?(token, max_width, nil), do: match?(%Space{}, token) or token.width <= max_width
+  defp fits?(item, max_width, rule), do: item_fits?(item, max_width, rule)
+
+  defp line_of_span(plan, {start_idx, end_idx}) do
+    start_idx..(end_idx - 1)//1
+    |> Enum.map(&elem(plan.items, &1))
+    |> then(&if(plan.rule, do: tokens_of_items(&1, plan.rule), else: &1))
+    |> trim_line_edges()
+    |> build_line(plan.max_width, plan.align)
+  end
+
+  # The lines of a paragraph in one width, for Tincture.Layout.Flow, which may go
+  # on with it in that width from any place. Lines that begin at a place where a
+  # line began before are the same lines from there on, so they are kept, by where
+  # they begin, and only those before them are broken. A place is how far into the
+  # paragraph it is, as WordParts.letters/1 counts.
+  @doc false
+  @spec paragraph_plan([RichText.token()], non_neg_integer(), number(), map()) :: map()
+  def paragraph_plan(tokens, place, max_width, settings) do
+    optimal = if settings.line_break == :optimal, do: optimal_plan(tokens, max_width, settings)
+
+    %{
+      max_width: max_width,
+      optimal: optimal,
+      starts: if(optimal, do: item_places(optimal, place), else: %{}),
+      optimal_tails: %{},
+      greedy_tails: %{}
+    }
+  end
+
+  # The lines from `place` on, of which `tokens` are the text, each with the
+  # largest font size in it.
+  @doc false
+  @spec lines_from(map(), [RichText.token()], non_neg_integer(), map()) ::
+          {[{Line.t(), number()}], map()}
+  def lines_from(plan, tokens, place, settings) do
+    with %{^place => start} <- plan.starts,
+         {new, tail} <- new_spans(plan, {start, :none, false}, []) do
+      new = for {key, span} <- new, do: {key, line_of_span(plan.optimal, span)}
+      {lines, tails} = add_lines(new, tail, plan.optimal_tails, plan.max_width, settings)
+      {lines, %{plan | optimal_tails: tails}}
+    else
+      _no_optimal_lines ->
+        size = if plan.greedy_tails == %{}, do: :all, else: 64
+        {new, tail} = new_greedy_lines(plan, tokens, place, size, settings)
+        {lines, tails} = add_lines(new, tail, plan.greedy_tails, plan.max_width, settings)
+        {lines, %{plan | greedy_tails: tails}}
+    end
+  end
+
+  # `new` has its last line first. Only the last line of the paragraph has no
+  # line after it.
+  defp add_lines(new, tail, tails, max_width, settings) do
+    Enum.reduce(new, {tail, tails}, fn {key, line}, {tail, tails} ->
+      line = align_line(line, max_width, settings, tail == [])
+      size = for %{size: size} <- line.tokens, reduce: 0, do: (largest -> max(largest, size))
+      tail = [{line, size} | tail]
+      {tail, Map.put(tails, key, tail)}
+    end)
+  end
+
+  defp new_spans(%{optimal: %{index: index, breaks: breaks}} = plan, {idx, cls, hyphen}, new) do
+    start_idx = skip_leading_spaces_index(index, idx)
+    key = {start_idx, cls, hyphen}
+
+    case plan.optimal_tails do
+      _tails when start_idx >= index.n ->
+        {new, []}
+
+      %{^key => tail} ->
+        {new, tail}
+
+      _tails ->
+        case breaks do
+          %{^key => {end_idx, _cls, _hyphen} = next}
+          when is_integer(end_idx) and end_idx > start_idx ->
+            new_spans(plan, next, [{key, {start_idx, end_idx}} | new])
+
+          _breaks ->
+            nil
+        end
+    end
+  end
+
+  # Breaks the first `size` tokens, and more if no line known before is reached.
+  # The last line of a part may go on after it.
+  defp new_greedy_lines(plan, tokens, place, size, settings) do
+    {part, rest} = if size == :all, do: {tokens, []}, else: split_after_word(tokens, size)
+    lines = greedy_lines(part, plan.max_width, settings)
+    lines = if rest == [], do: lines, else: Enum.drop(lines, -1)
+
+    {keyed, end_place} =
+      Enum.map_reduce(lines, place, fn line, place ->
+        {{place, line}, place + WordParts.letters_of(line.tokens)}
+      end)
+
+    case Enum.split_while(keyed, fn {key, _line} -> not is_map_key(plan.greedy_tails, key) end) do
+      {new, [{key, _line} | _]} ->
+        {Enum.reverse(new), plan.greedy_tails[key]}
+
+      {new, []} when rest == [] ->
+        {Enum.reverse(new), []}
+
+      {new, []} when is_map_key(plan.greedy_tails, end_place) ->
+        {Enum.reverse(new), plan.greedy_tails[end_place]}
+
+      _none_known ->
+        new_greedy_lines(plan, tokens, place, 2 * size, settings)
+    end
+  end
+
+  defp split_after_word(tokens, size) do
+    {part, rest} = Enum.split(tokens, size)
+    {word, rest} = Enum.split_while(rest, &match?(%Word{}, &1))
+    {part ++ word, rest}
+  end
+
+  # The items by where they begin. A space has the place of the word after it.
+  defp item_places(plan, place) do
+    {places, _end} =
+      plan.items
+      |> Tuple.to_list()
+      |> Enum.with_index()
+      |> Enum.reduce({%{}, place}, fn {item, index}, {places, place} ->
+        {before, size} = item_letters(item)
+        {Map.put(places, place + before, index), place + size}
+      end)
+
+    places
+  end
+
+  # How far into its word an item begins, and what it adds to the paragraph. A
+  # word is counted at its last part.
+  defp item_letters({%{points: _points} = word, _inside?, part}) when is_integer(part) do
+    {index, at, _line_end} =
+      if part == 0, do: {0, 0, nil}, else: Enum.at(word.points, part - 1)
+
+    before = word.tokens |> Enum.take(index) |> WordParts.letters_of()
+    whole = if part == length(word.points), do: WordParts.letters_of(word.tokens), else: 0
+    {before + at, whole}
+  end
+
+  defp item_letters({token, _inside?, nil}), do: {0, WordParts.letters(token)}
+  defp item_letters(token), do: {0, WordParts.letters(token)}
 
   # An item is a token, whether it goes on with the word before it, and nil; or
   # the part of a word that begins at one of its points, by number.
@@ -694,7 +820,7 @@ defmodule Tincture.Typography do
     }
   end
 
-  defp optimal_spans(line_index, max_width, penalties, align, justify_space_tuning) do
+  defp optimal_breaks(line_index, max_width, penalties, align, justify_space_tuning) do
     n = line_index.n
     fitness_classes = [:none, 0, 1, 2, 3]
     hyphen_states = [false, true]
@@ -706,7 +832,7 @@ defmodule Tincture.Typography do
         end)
       end)
 
-    {costs, next_break} =
+    {_costs, next_break} =
       Enum.reduce((n - 1)..0//-1, {base_costs, %{}}, fn idx, {cost_acc, next_acc} ->
         start_idx = skip_leading_spaces_index(line_index, idx)
 
@@ -798,8 +924,7 @@ defmodule Tincture.Typography do
         end)
       end)
 
-    _ = costs
-    build_spans(line_index, next_break, 0, :none, false, [])
+    next_break
   end
 
   # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(FunctionArity|CyclomaticComplexity|Nesting)$/
@@ -1086,12 +1211,6 @@ defmodule Tincture.Typography do
     end
   end
 
-  defp has_oversized_non_space_token?(tokens, max_width) do
-    Enum.any?(tokens, fn token ->
-      not match?(%Space{}, token) and token.width > max_width
-    end)
-  end
-
   defp line_fitness_class(width, max_width) when max_width > 0 do
     ratio = (max_width - width) / max_width
 
@@ -1236,9 +1355,7 @@ defmodule Tincture.Typography do
   defp line_x(width, max_width, :right), do: max(max_width - width, 0.0)
   defp line_x(_width, _max_width, _), do: 0.0
 
-  @doc false
-  @spec align_line(Line.t(), number(), map(), boolean()) :: Line.t()
-  def align_line(%Line{} = line, max_width, %{align: :justified, tuning: tuning}, last?) do
+  defp align_line(%Line{} = line, max_width, %{align: :justified, tuning: tuning}, last?) do
     space_count = Enum.count(line.tokens, &match?(%Space{}, &1))
 
     if space_count > 0 do
@@ -1258,7 +1375,7 @@ defmodule Tincture.Typography do
     end
   end
 
-  def align_line(%Line{} = line, _max_width, _settings, _last?), do: line
+  defp align_line(%Line{} = line, _max_width, _settings, _last?), do: line
 
   defp line_can_fit?(line, max_width, align, tuning) do
     line_adjustment_from_space_stats(

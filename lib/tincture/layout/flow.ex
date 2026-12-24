@@ -3,18 +3,12 @@ defmodule Tincture.Layout.Flow do
 
   # Rich text on its way through a list of boxes, on one page or many.
   #
-  # What does not fit in a box continues in the next one line by line: each
-  # line left over is a paragraph of its own there. Such a line nearly always
-  # comes out as the same single line again, in every box after that. So a
-  # line is broken once and kept, and a box breaks only the lines that are new
-  # to it, instead of all the text still to come.
-  #
-  # The text is a list of paragraphs. A paragraph holds its measured tokens
-  # and its lines, for each width it has been broken to. `repeats` says that
-  # its tokens, carried over whole, are known to come out as they are, so that
-  # where it is a single line, that line continues as this same paragraph:
-  # `:styled` when the runs keep their styles, as from box to box, and `:plain`
-  # when the text also takes the style of the first run, as from page to page.
+  # The text is a list of paragraphs, and each is broken into lines as a whole.
+  # A box takes the first lines that are left, and what is left of a paragraph
+  # goes on in the next box as the same paragraph: in the lines it has, where
+  # that box is as wide, and broken again from there on where it is not. So the
+  # lines of a long text are broken once, however many boxes of one width it
+  # runs through.
 
   alias Tincture.Font.Context
   alias Tincture.Typography
@@ -22,34 +16,29 @@ defmodule Tincture.Layout.Flow do
   alias Tincture.Typography.Line
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Break
-  alias Tincture.Typography.RichText.Run
-  alias Tincture.Typography.RichText.Word
   alias Tincture.Typography.WordParts
 
-  @enforce_keys [:context, :first_run, :size, :text, :paragraphs]
-  defstruct [:context, :first_run, :size, :text, :paragraphs, carried: [], unmeasured: []]
+  @enforce_keys [:context, :size, :text, :paragraphs]
+  defstruct [:context, :size, :text, :paragraphs, unmeasured: []]
 
-  # A line in the forms it can be drawn in: as it was broken, as it is when
-  # another line follows, and as it is when it ends the text. `size` is the
-  # largest font size in it.
-  @typep line_forms :: %{broken: Line.t(), followed: Line.t(), last: Line.t(), size: number()}
-
+  # The measured tokens still to be drawn, their text, and the lines they were
+  # broken into last, in the width `width`, each with the largest font size in
+  # it. `place` is how much of the paragraph was drawn before, and `plans` has
+  # what is known of its lines in each width.
   @typep paragraph :: %{
            tokens: [RichText.token()],
-           lines: %{number() => [line_forms()]},
-           repeats: nil | :styled | :plain
+           text: String.t(),
+           place: non_neg_integer(),
+           width: number() | nil,
+           lines: [{Line.t(), number()}],
+           plans: %{number() => map()}
          }
-
-  # A line and, when it is the only one of its paragraph, that paragraph.
-  @typep row :: {line_forms(), paragraph() | nil}
 
   @opaque t :: %__MODULE__{
             context: Context.t(),
-            first_run: Run.t(),
             size: number(),
             text: String.t(),
             paragraphs: [paragraph()],
-            carried: [row()],
             unmeasured: [String.t()]
           }
 
@@ -63,10 +52,20 @@ defmodule Tincture.Layout.Flow do
 
     %__MODULE__{
       context: context,
-      first_run: List.first(rich.runs, %Run{}),
-      size: Enum.reduce(rich.runs, 0, &max(&2, &1.size)),
+      size: largest_size(measured.tokens),
       text: rich_to_text(rich),
-      paragraphs: paragraphs(measured.tokens),
+      paragraphs:
+        for(
+          tokens <- Typography.split_paragraph_tokens(measured.tokens),
+          do: %{
+            tokens: tokens,
+            text: tokens_text(tokens),
+            place: 0,
+            width: nil,
+            lines: [],
+            plans: %{}
+          }
+        ),
       unmeasured: RichText.unmeasured_fonts(measured)
     }
   end
@@ -92,10 +91,15 @@ defmodule Tincture.Layout.Flow do
     Typography.ensure_measured!(flow.unmeasured)
     settings = Typography.line_settings(opts, flow.context)
 
-    rows = flow |> carry_over() |> Enum.flat_map(&rows(&1, width, settings))
-    {lines, spill_lines} = rows |> place(settings) |> Enum.split(max_lines)
-    carried = Enum.drop(rows, max_lines)
-    spill_text = WordParts.join_lines(spill_lines)
+    paragraphs = Enum.map(flow.paragraphs, &break(&1, width, settings))
+
+    {lines, spill_lines} =
+      for(paragraph <- paragraphs, {line, _size} <- paragraph.lines, do: line)
+      |> Typography.place_lines(settings)
+      |> Enum.split(max_lines)
+
+    left = drop_lines(paragraphs, length(lines), settings)
+    spill_text = Enum.map_join(left, "\n", & &1.text)
 
     result = %LayoutResult{
       lines: lines,
@@ -104,109 +108,49 @@ defmodule Tincture.Layout.Flow do
       overflow?: spill_lines != []
     }
 
-    rest = %__MODULE__{
-      flow
-      | paragraphs: [],
-        carried: carried,
-        text: spill_text,
-        size: Enum.reduce(carried, 0, fn {line, _paragraph}, size -> max(size, line.size) end)
-    }
-
-    {result, rest}
+    {result, %__MODULE__{flow | paragraphs: left, text: spill_text, size: size_left(left)}}
   end
 
-  # The text as it continues on a new page: all of it in the first run's style.
-  @doc false
-  @spec restyle(t()) :: t()
-  def restyle(%__MODULE__{first_run: run} = flow) do
-    paragraphs = flow |> carry_over() |> Enum.flat_map(&restyle_paragraph(&1, run, flow.context))
-    %__MODULE__{flow | paragraphs: paragraphs, carried: [], size: run.size}
-  end
-
-  defp restyle_paragraph(%{repeats: :plain} = paragraph, _run, _context), do: [paragraph]
-
-  defp restyle_paragraph(paragraph, run, context) do
-    tokens =
-      if divided?(paragraph.tokens) do
-        remeasure(WordParts.restyle(paragraph.tokens, run), context)
-      else
-        text = Enum.map_join(paragraph.tokens, "", & &1.text)
-        plain = %Run{text: text, font: run.font, size: run.size, style: run.style}
-        RichText.from_runs([plain], context: context).tokens
-      end
-
-    if paragraph.repeats == :styled and tokens == paragraph.tokens,
-      do: [%{paragraph | repeats: :plain}],
-      else: paragraphs(tokens)
-  end
-
-  # The paragraphs that the lines left over by the last box are in the next.
-  # This waits until there is a next box, since the last one needs none.
-  defp carry_over(%__MODULE__{carried: carried} = flow) do
-    flow.paragraphs ++ Enum.flat_map(carried, &carry_line(&1, flow.context))
-  end
-
-  defp carry_line({_line, %{repeats: repeats} = paragraph}, _context) when repeats != nil,
-    do: [paragraph]
-
-  defp carry_line({line, paragraph}, context) do
-    # Read again as text, a part of a word would be a word.
-    tokens =
-      if divided?(line.broken.tokens),
-        do: line.broken.tokens,
-        else: RichText.from_tokens(line.broken.tokens).tokens
-
-    case {remeasure(tokens, context), paragraph} do
-      {same, %{tokens: same}} -> [%{paragraph | repeats: :styled}]
-      {tokens, _paragraph} -> paragraphs(tokens)
+  defp size_left(paragraphs) do
+    for %{lines: lines} <- paragraphs, {_line, size} <- lines, reduce: 0 do
+      largest -> max(largest, size)
     end
   end
 
-  defp divided?(tokens), do: Enum.any?(tokens, &match?(%Word{part: %{}}, &1))
+  defp break(%{width: width} = paragraph, width, _settings), do: paragraph
 
-  defp remeasure(tokens, context),
-    do: RichText.remeasure(%RichText{tokens: tokens}, context).tokens
-
-  defp paragraphs(tokens) do
-    for tokens <- Typography.split_paragraph_tokens(tokens),
-        do: %{tokens: tokens, lines: %{}, repeats: nil}
+  defp break(%{tokens: tokens, place: place, plans: plans} = paragraph, width, settings) do
+    plan = plans[width] || Typography.paragraph_plan(tokens, place, width, settings)
+    {lines, plan} = Typography.lines_from(plan, tokens, place, settings)
+    %{paragraph | width: width, lines: lines, plans: Map.put(plans, width, plan)}
   end
 
-  defp rows(paragraph, width, settings) do
-    paragraph = break(paragraph, width, settings)
+  # What is left of the paragraphs after their first `count` lines. One of spaces
+  # has no lines, and nothing to draw.
+  defp drop_lines([], _count, _settings), do: []
 
-    case Map.fetch!(paragraph.lines, width) do
-      [line] -> [{line, paragraph}]
-      lines -> Enum.map(lines, &{&1, nil})
+  defp drop_lines([%{lines: lines} = paragraph | rest] = paragraphs, count, settings) do
+    cond do
+      count >= length(lines) -> drop_lines(rest, count - length(lines), settings)
+      count == 0 -> paragraphs
+      true -> [drop_lines_of(paragraph, count, settings) | rest]
     end
   end
 
-  defp break(%{lines: lines} = paragraph, width, _settings) when is_map_key(lines, width),
-    do: paragraph
-
-  defp break(paragraph, width, settings) do
-    lines =
-      for line <- Typography.break_lines(paragraph.tokens, width, settings) do
-        %{
-          broken: line,
-          followed: Typography.align_line(line, width, settings, false),
-          last: Typography.align_line(line, width, settings, true),
-          size: Enum.reduce(line.tokens, 0, &max(&2, &1.size))
-        }
-      end
-
-    %{paragraph | lines: Map.put(paragraph.lines, width, lines)}
+  defp drop_lines_of(paragraph, count, settings) do
+    {drawn, left} = Enum.split(paragraph.lines, count)
+    drawn = Enum.map(drawn, &elem(&1, 0))
+    {tokens, before} = WordParts.after_lines(paragraph.tokens, drawn, settings.hyphenation)
+    <<_drawn::binary-size(before), text::binary>> = paragraph.text
+    place = paragraph.place + Enum.reduce(drawn, 0, &(&2 + WordParts.letters_of(&1.tokens)))
+    %{paragraph | tokens: tokens, text: text, place: place, lines: left}
   end
 
-  defp place([], _settings), do: []
+  # Without the spaces at the end, which are never drawn.
+  defp tokens_text(tokens), do: tokens |> Enum.map_join("", & &1.text) |> String.trim_trailing()
 
-  defp place(rows, settings) do
-    [{last, _paragraph} | before] = Enum.reverse(rows)
-
-    before
-    |> Enum.reduce([last.last], fn {line, _paragraph}, lines -> [line.followed | lines] end)
-    |> Typography.place_lines(settings)
-  end
+  defp largest_size(tokens),
+    do: for(%{size: size} <- tokens, reduce: 0, do: (largest -> max(largest, size)))
 
   defp rich_to_text(%RichText{tokens: []} = rich), do: Enum.map_join(rich.runs, "", & &1.text)
 

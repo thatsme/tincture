@@ -14,7 +14,7 @@ defmodule Tincture.Layout.BoxTest do
       Tincture.new()
       |> Box.flow_text(50, 700, 30, 28, rich, line_height: 14)
 
-    assert %LayoutResult{overflow?: true, spill_text: "three\nfour"} = result
+    assert %LayoutResult{overflow?: true, spill_text: "three four"} = result
     assert Enum.map(result.lines, & &1.text) == ["one", "two"]
     assert Enum.map(result.spill_lines, & &1.text) == ["three", "four"]
 
@@ -85,7 +85,7 @@ defmodule Tincture.Layout.BoxTest do
     assert %FlowResult{
              boxes_used: 2,
              overflow?: true,
-             spill_text: "five\nsix",
+             spill_text: "five six",
              box_results: [%LayoutResult{}, %LayoutResult{}]
            } = result
 

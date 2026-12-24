@@ -203,43 +203,70 @@ defmodule Tincture.Typography.WordParts do
     end
   end
 
-  # The tokens in one style. The parts of a word that differed in style become one.
-  @spec restyle([RichText.token()], RichText.Run.t()) :: [RichText.token()]
-  def restyle(tokens, run) do
-    tokens
-    |> Enum.chunk_while(
-      [],
-      fn
-        %Word{} = word, [%Word{} | _] = words -> {:cont, [word | words]}
-        token, tokens -> {:cont, Enum.reverse(tokens), [token]}
-      end,
-      &{:cont, Enum.reverse(&1), []}
-    )
-    |> Enum.flat_map(fn
-      [] -> []
-      [%Word{} | _] = words -> [words |> one_token() |> in_style(run)]
-      [token] -> [in_style(token, run)]
-    end)
+  # The tokens of a paragraph that come after its first lines, and how many bytes
+  # of its text come before them. The lines hold the words in order, and leave out
+  # only the spaces they end at, so the letters in them say how far they go. That
+  # can be inside a word. Only the tokens of those lines are looked at.
+  @spec after_lines(
+          [RichText.token()],
+          [%{:tokens => [RichText.token()], optional(any()) => any()}],
+          rule() | nil
+        ) :: {[RichText.token()], non_neg_integer()}
+  def after_lines(tokens, lines, rule) do
+    drawn = Enum.reduce(lines, 0, &(&2 + letters_of(&1.tokens)))
+
+    drop_letters(tokens, drawn, 0, rule)
   end
 
-  defp one_token([word]), do: word
+  # The bytes of the text that a token stands for: all but spaces and the hyphens
+  # that are added.
+  @spec letters(RichText.token()) :: non_neg_integer()
+  def letters(%Word{part: %{line_end: :added}, text: text}), do: byte_size(text) - 1
+  def letters(%Word{text: text}), do: byte_size(text)
+  def letters(_token), do: 0
 
-  defp one_token(words) do
-    {points, _size} =
-      Enum.flat_map_reduce(words, 0, fn word, from ->
-        points = if word.part, do: word.part.points, else: []
+  @spec letters_of([RichText.token()]) :: non_neg_integer()
+  def letters_of(tokens), do: Enum.reduce(tokens, 0, &(&2 + letters(&1)))
 
-        {Enum.map(points, fn {at, line_end} -> {from + at, line_end} end),
-         from + byte_size(word.text)}
-      end)
+  defp drop_letters([%Space{} = space | rest], drawn, before, rule),
+    do: drop_letters(rest, drawn, before + byte_size(space.text), rule)
 
-    last = List.last(words)
-    part = if last.part, do: %{line_end: last.part.line_end, points: points}
-    %{last | text: Enum.map_join(words, & &1.text), part: part}
+  defp drop_letters(tokens, 0, before, _rule), do: {tokens, before}
+
+  defp drop_letters([%Word{} | _] = tokens, drawn, before, rule) do
+    {word, rest} = Enum.split_while(tokens, &match?(%Word{}, &1))
+    size = letters_of(word)
+
+    if size <= drawn,
+      do: drop_letters(rest, drawn - size, before + size, rule),
+      else: {drop_part(word, drawn, rule) ++ rest, before + drawn}
   end
 
-  defp in_style(%struct{} = token, run) when struct in [Word, Space],
-    do: %{token | font: run.font, size: run.size, style: run.style}
+  # Between two tokens the word was broken for being wider than the line. Inside
+  # one it was divided at a point.
+  defp drop_part([token | rest] = tokens, drawn, rule) do
+    size = letters(token)
 
-  defp in_style(token, _run), do: token
+    cond do
+      drawn == 0 -> tokens
+      size <= drawn and rule == nil -> drop_part(rest, drawn - size, rule)
+      true -> divide_after(tokens, drawn, rule)
+    end
+  end
+
+  defp divide_after(tokens, drawn, rule) do
+    word = word(tokens, rule)
+    starts = Enum.scan([0 | Enum.map(tokens, &letters/1)], &+/2)
+
+    case Enum.find(word.points, fn {index, at, _} -> Enum.at(starts, index) + at == drawn end) do
+      nil ->
+        tokens
+        |> Enum.zip(starts)
+        |> Enum.drop_while(&(elem(&1, 1) < drawn))
+        |> Enum.map(&elem(&1, 0))
+
+      point ->
+        (word |> divide(point, rule) |> elem(1)).tokens
+    end
+  end
 end
