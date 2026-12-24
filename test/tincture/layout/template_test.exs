@@ -118,6 +118,16 @@ defmodule Tincture.Layout.TemplateTest do
     assert content =~ "(Page 2) Tj"
   end
 
+  test "render_document/4 stops after a page on which no line fits" do
+    rich = RichText.from_plain("one two", font: "Helvetica", size: 24)
+    template = Template.new(page_size: {200, 120}, margins: {10, 10, 30, 30})
+
+    {pdf, result} = Template.render_document(Tincture.new(), template, rich)
+
+    assert %DocumentResult{pages_used: 1, overflow?: true, spill_text: "one two"} = result
+    assert Tincture.PDF.page_numbers(pdf) == [1]
+  end
+
   test "parse_xml/1 builds template layout and body rich text from XML" do
     xml = """
     <document page_size="letter" margins="40,45,50,55" columns="2" gutter="18">

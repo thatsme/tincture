@@ -385,8 +385,8 @@ defmodule Tincture.Layout.Template do
   Render `rich_text` across as many pages of the template as it needs.
 
   The first page is rendered onto the current page; each further page is added
-  with `Tincture.add_page/1`. Rendering stops when the text is used up or after
-  `:max_pages` pages. Text carried onto a new page takes the font, size and
+  with `Tincture.add_page/1`. Rendering stops when the text is used up, after
+  `:max_pages` pages, or after a page whose body is too low for a line. Text carried onto a new page takes the font, size and
   style of the first run of `rich_text`.
 
   Returns a `DocumentResult` with one `RenderResult` per page, the number of
@@ -444,9 +444,14 @@ defmodule Tincture.Layout.Template do
 
         {pdf, result, rest} = draw_page(pdf, template, flow, page_opts)
 
-        if result.overflow?,
-          do: {:cont, {pdf, rest, [result | results]}},
-          else: {:halt, {pdf, nil, [result | results]}}
+        results = [result | results]
+
+        cond do
+          not result.overflow? -> {:halt, {pdf, nil, results}}
+          drew_lines?(result) -> {:cont, {pdf, rest, results}}
+          # No box holds a line of this text, and the next page has the same.
+          true -> {:halt, {pdf, rest, results}}
+        end
       end)
 
     spill_text = if rest, do: Flow.text(rest), else: ""
@@ -460,6 +465,9 @@ defmodule Tincture.Layout.Template do
 
     {final_pdf, result}
   end
+
+  defp drew_lines?(%RenderResult{body_flow: %{box_results: boxes}}),
+    do: Enum.any?(boxes, &(&1.lines != []))
 
   @doc """
   Build a template and its body text from an XML document.
