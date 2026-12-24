@@ -160,6 +160,9 @@ defmodule Tincture do
           | {:optimal_cost_model, :quadratic | :box_glue}
           | {:justify_max_space_multiplier, number() | :infinity}
           | {:justify_min_space_multiplier, number()}
+          | {:hyphenate, false | Typography.Hyphen.locale()}
+          | {:hyphen_left_min, pos_integer()}
+          | {:hyphen_right_min, pos_integer()}
           | {:widow_penalty, number()}
           | {:orphan_penalty, number()}
           | {:hyphen_penalty, number()}
@@ -2772,7 +2775,14 @@ defmodule Tincture do
     # be resolved - its metrics live on this document. Re-measure before layout.
     rich_text = RichText.remeasure(rich_text, Context.from_pdf(pdf))
 
-    lines = Typography.layout_paragraph(rich_text, max_width, layout_opts)
+    context = Context.from_pdf(pdf)
+
+    lines =
+      Typography.layout_paragraph(
+        rich_text,
+        max_width,
+        [{:context, context} | layout_opts]
+      )
 
     Ops.check_missing_glyphs(fn ->
       PDF.append_each(pdf, lines, fn %Line{} = line, acc_pdf ->
@@ -2809,6 +2819,38 @@ defmodule Tincture do
       end)
 
     pdf
+  end
+
+  # An added hyphen is drawn by itself where it is to be read as one.
+  # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
+  defp render_token(
+         %Word{part: %{line_end: :added}} = word,
+         pdf,
+         cursor_x,
+         line_y,
+         rotate,
+         fallback_fonts,
+         shaping,
+         kerning
+       ) do
+    draw = fn token, pdf, x, y ->
+      render_token(token, pdf, x, y, rotate, fallback_fonts, shaping, kerning)
+    end
+
+    if PDF.tagged_content_open?(pdf) do
+      body = %{word | text: String.trim_trailing(word.text, "-"), part: nil}
+      {pdf, body_end} = draw.(body, pdf, cursor_x, line_y)
+      {x, y} = Ops.along({cursor_x, line_y}, body_end - cursor_x, rotate)
+
+      pdf =
+        PDF.with_replacement_text(pdf, "\u00AD", fn pdf ->
+          %{word | text: "-", part: nil} |> draw.(pdf, x, y) |> elem(0)
+        end)
+
+      {pdf, cursor_x + word.width}
+    else
+      draw.(%{word | part: nil}, pdf, cursor_x, line_y)
+    end
   end
 
   defp render_token(

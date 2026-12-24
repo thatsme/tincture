@@ -23,12 +23,15 @@ defmodule Tincture.Layout.LayoutGrowthTest do
     :greedy,
     :one_wide_line,
     :optimal,
+    :hyphenated_greedy,
+    :hyphenated_optimal,
     :break_text,
     :text_paragraph,
     :flow_text,
     :flow_across_boxes,
     :document_one_page,
     :document_every_page,
+    :hyphenated_document,
     :pages_one_by_one
   ]
 
@@ -111,6 +114,17 @@ defmodule Tincture.Layout.LayoutGrowthTest do
 
   defp lay_out(:optimal, rich),
     do: Typography.layout_paragraph(rich, 450, align: :justified, line_break: :optimal)
+
+  defp lay_out(:hyphenated_greedy, rich),
+    do: Typography.layout_paragraph(rich, 150, hyphenate: :en_gb)
+
+  defp lay_out(:hyphenated_optimal, rich),
+    do: Typography.layout_paragraph(rich, 150, hyphenate: :en_gb, line_break: :optimal)
+
+  defp lay_out(:hyphenated_document, rich) do
+    template = Template.new(columns: 3)
+    Template.render_document(Tincture.new(), template, rich, hyphenate: :en_gb, max_pages: 500)
+  end
 
   defp lay_out(:break_text, text), do: LineBreak.break_text(text, "Times-Roman", 11, 200)
 

@@ -75,6 +75,10 @@ defmodule Tincture.PDF.FigureBounds do
   defp step({:begin_artifact, _type}, %{depth: depth} = state, _mcid) when is_integer(depth),
     do: %{state | depth: depth + 1}
 
+  defp step({:begin_replacement_text, _text}, %{depth: depth} = state, _mcid)
+       when is_integer(depth),
+       do: %{state | depth: depth + 1}
+
   defp step({:end_marked_content}, %{depth: 0} = state, _mcid), do: %{state | depth: :closed}
 
   defp step({:end_marked_content}, %{depth: depth} = state, _mcid)

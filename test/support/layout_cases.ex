@@ -164,5 +164,8 @@ defmodule Tincture.Test.LayoutCases do
   defp bytes(term) when is_tuple(term),
     do: ["{", term |> Tuple.to_list() |> Enum.map(&bytes/1), "}"]
 
+  # Words have had a `part` since 0.5.6, which is nil in all that is recorded.
+  defp bytes(%{part: nil} = term), do: term |> Map.delete(:part) |> bytes()
+
   defp bytes(term) when is_map(term), do: ["%", term |> Map.to_list() |> Enum.sort() |> bytes()]
 end

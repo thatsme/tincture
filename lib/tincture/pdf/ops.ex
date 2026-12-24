@@ -335,8 +335,19 @@ defmodule Tincture.PDF.Ops do
   defp marked_content?({:begin_marked_content, _tag, _mcid}), do: true
   defp marked_content?({:begin_artifact}), do: true
   defp marked_content?({:begin_artifact, _type}), do: true
+  defp marked_content?({:begin_replacement_text, _text}), do: true
   defp marked_content?({:end_marked_content}), do: true
   defp marked_content?(_op), do: false
+
+  # The point `distance` further along a line of text that starts at `{x, y}`.
+  @doc false
+  @spec along({number(), number()}, number(), number() | nil) :: {number(), number()}
+  def along({x, y}, distance, nil), do: {x + distance, y}
+
+  def along({x, y}, distance, degrees) do
+    angle = degrees * :math.pi() / 180
+    {x + distance * :math.cos(angle), y + distance * :math.sin(angle)}
+  end
 
   # A path object may hold only path construction until it is painted (ISO
   # 32000-1, Figure 9). Text, an image, a gradient, a q or Q, or marked

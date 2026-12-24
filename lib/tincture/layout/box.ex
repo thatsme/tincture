@@ -246,6 +246,33 @@ defmodule Tincture.Layout.Box do
     next_pdf
   end
 
+  # An added hyphen is drawn by itself where it is to be read as one.
+  defp render_token(%Word{part: %{line_end: :added}} = word, pdf, cursor_x, line_y, rotate) do
+    if PDF.tagged_content_open?(pdf) do
+      hyphen = %{word | text: "-", part: nil}
+      width = Context.text_width(Context.from_pdf(pdf), word.font, word.size, "-")
+
+      body = %{
+        word
+        | text: String.trim_trailing(word.text, "-"),
+          width: word.width - width,
+          part: nil
+      }
+
+      {pdf, _x} = render_token(body, pdf, cursor_x, line_y, rotate)
+      {x, y} = Ops.along({cursor_x, line_y}, body.width, rotate)
+
+      pdf =
+        PDF.with_replacement_text(pdf, "\u00AD", fn pdf ->
+          pdf |> then(&render_token(hyphen, &1, x, y, rotate)) |> elem(0)
+        end)
+
+      {pdf, cursor_x + word.width}
+    else
+      render_token(%{word | part: nil}, pdf, cursor_x, line_y, rotate)
+    end
+  end
+
   defp render_token(%Word{} = word, pdf, cursor_x, line_y, rotate) do
     next_pdf =
       pdf

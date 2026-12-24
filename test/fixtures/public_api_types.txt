@@ -86,8 +86,8 @@ spec Tincture.Typography.RichText.from_runs/2	from_runs([Tincture.Typography.Ric
 spec Tincture.Typography.RichText.from_tokens/1	from_tokens([token()]) :: t()
 spec Tincture.Typography.RichText.remeasure/2	remeasure(t(), Tincture.Font.Context.t()) :: t()
 spec Tincture.Typography.RichText.unmeasured_fonts/1	unmeasured_fonts(t()) :: [String.t()]
-spec Tincture.Typography.layout_paragraph/3	layout_paragraph(Tincture.Typography.RichText.t(), number(), [option()]) :: [Tincture.Typography.Line.t()]
-spec Tincture.Typography.layout_paragraph_with_spill/4	layout_paragraph_with_spill(Tincture.Typography.RichText.t(), number(), pos_integer(), [option()]) :: Tincture.Typography.LayoutResult.t()
+spec Tincture.Typography.layout_paragraph/3	layout_paragraph(Tincture.Typography.RichText.t(), number(), [paragraph_option()]) :: [Tincture.Typography.Line.t()]
+spec Tincture.Typography.layout_paragraph_with_spill/4	layout_paragraph_with_spill(Tincture.Typography.RichText.t(), number(), pos_integer(), [paragraph_option()]) :: Tincture.Typography.LayoutResult.t()
 spec Tincture.add_bookmark/3	add_bookmark(Tincture.PDF.t(), String.t(), pos_integer()) :: Tincture.PDF.t()
 spec Tincture.add_page/1	add_page(Tincture.PDF.t()) :: Tincture.PDF.t()
 spec Tincture.artifact/2	artifact(Tincture.PDF.t(), (Tincture.PDF.t() -> Tincture.PDF.t())) :: Tincture.PDF.t()
@@ -215,7 +215,7 @@ type Tincture.PDF.line_style_op/0	line_style_op() :: {:set_line_width, number()}
 type Tincture.PDF.line_to_op/0	line_to_op() :: {:line_to, number(), number()}
 type Tincture.PDF.link_target/0	link_target() :: {:url, String.t()} | {:page, pos_integer()} | {:file, String.t()} | {:file, String.t(), pos_integer()} | String.t()
 type Tincture.PDF.move_to_op/0	move_to_op() :: {:move_to, number(), number()}
-type Tincture.PDF.op/0	op() :: text_op() | text_rotated_op() | draw_op() | rect_op() | circle_op() | move_to_op() | line_to_op() | bezier_op() | stroke_op() | fill_op() | fill_even_odd_op() | clip_op() | clip_even_odd_op() | line_style_op() | graphics_state_op() | color_op() | image_op() | alpha_op() | shading_op() | begin_marked_content_op() | begin_artifact_op() | end_marked_content_op() | form_xobject_op()
+type Tincture.PDF.op/0	op() :: text_op() | text_rotated_op() | draw_op() | rect_op() | circle_op() | move_to_op() | line_to_op() | bezier_op() | stroke_op() | fill_op() | fill_even_odd_op() | clip_op() | clip_even_odd_op() | line_style_op() | graphics_state_op() | color_op() | image_op() | alpha_op() | shading_op() | begin_marked_content_op() | begin_artifact_op() | begin_replacement_text_op() | end_marked_content_op() | form_xobject_op()
 type Tincture.PDF.page_size/0	page_size() :: :a4 | :letter | :legal | {number(), number()}
 type Tincture.PDF.paint/0	paint() :: :stroke | :fill | :fill_even_odd | :fill_and_stroke | :none
 type Tincture.PDF.radio_widget/0	radio_widget() :: %{:export_value => String.t(), :page_number => pos_integer(), :rect => {number(), number(), number(), number()}, optional(:annotation_id) => pos_integer()}
@@ -236,14 +236,14 @@ type Tincture.Typography.Line.t/0	t() :: %Tincture.Typography.Line{text: String.
 type Tincture.Typography.RichText.Break.t/0	t() :: %Tincture.Typography.RichText.Break{kind: :line}
 type Tincture.Typography.RichText.Run.t/0	t() :: %Tincture.Typography.RichText.Run{font: String.t(), size: number(), style: atom() | nil, text: String.t()}
 type Tincture.Typography.RichText.Space.t/0	t() :: %Tincture.Typography.RichText.Space{font: String.t(), measured?: boolean(), size: number(), style: atom() | nil, text: String.t(), width: number()}
-type Tincture.Typography.RichText.Word.t/0	t() :: %Tincture.Typography.RichText.Word{font: String.t(), measured?: boolean(), size: number(), style: atom() | nil, text: String.t(), width: number()}
+type Tincture.Typography.RichText.Word.t/0	t() :: %Tincture.Typography.RichText.Word{font: String.t(), measured?: boolean(), part: part() | nil, size: number(), style: atom() | nil, text: String.t(), width: number()}
 type Tincture.Typography.RichText.t/0	t() :: %Tincture.Typography.RichText{runs: [Tincture.Typography.RichText.Run.t()], tokens: [token()]}
 type Tincture.Typography.RichText.token/0	token() :: Tincture.Typography.RichText.Word.t() | Tincture.Typography.RichText.Space.t() | Tincture.Typography.RichText.Break.t()
 type Tincture.Typography.align/0	align() :: :left | :center | :right | :justified
 type Tincture.Typography.line_break_mode/0	line_break_mode() :: :greedy | :optimal
 type Tincture.Typography.optimal_cost_model/0	optimal_cost_model() :: :quadratic | :box_glue
-type Tincture.Typography.option/0	option() :: {:align, align()} | {:line_height, number()} | {:line_break, line_break_mode()} | {:optimal_cost_model, optimal_cost_model()} | {:justify_max_space_multiplier, number() | :infinity} | {:justify_min_space_multiplier, number()} | {:widow_penalty, number()} | {:orphan_penalty, number()} | {:hyphen_penalty, number()} | {:fitness_class_penalty, number()} | {:consecutive_hyphen_penalty, number()}
+type Tincture.Typography.option/0	option() :: {:align, align()} | {:line_height, number()} | {:line_break, line_break_mode()} | {:optimal_cost_model, optimal_cost_model()} | {:justify_max_space_multiplier, number() | :infinity} | {:justify_min_space_multiplier, number()} | {:hyphenate, false | Tincture.Typography.Hyphen.locale()} | {:hyphen_left_min, pos_integer()} | {:hyphen_right_min, pos_integer()} | {:widow_penalty, number()} | {:orphan_penalty, number()} | {:hyphen_penalty, number()} | {:fitness_class_penalty, number()} | {:consecutive_hyphen_penalty, number()}
 type Tincture.page_size/0	page_size() :: :a4 | :letter | :legal | {number(), number()}
 type Tincture.paint/0	paint() :: Tincture.PDF.paint()
-type Tincture.paragraph_option/0	paragraph_option() :: {:align, :left | :center | :right | :justified} | {:line_height, number()} | {:line_break, :greedy | :optimal} | {:optimal_cost_model, :quadratic | :box_glue} | {:justify_max_space_multiplier, number() | :infinity} | {:justify_min_space_multiplier, number()} | {:widow_penalty, number()} | {:orphan_penalty, number()} | {:hyphen_penalty, number()} | {:fitness_class_penalty, number()} | {:consecutive_hyphen_penalty, number()} | {:rotate, number()} | {:fallback_fonts, [String.t()]} | {:bidi, :off | :basic} | {:shaping, :off | :latin_ligatures | :gsub_ligatures} | {:kerning, :off | :gpos}
+type Tincture.paragraph_option/0	paragraph_option() :: {:align, :left | :center | :right | :justified} | {:line_height, number()} | {:line_break, :greedy | :optimal} | {:optimal_cost_model, :quadratic | :box_glue} | {:justify_max_space_multiplier, number() | :infinity} | {:justify_min_space_multiplier, number()} | {:hyphenate, false | Tincture.Typography.Hyphen.locale()} | {:hyphen_left_min, pos_integer()} | {:hyphen_right_min, pos_integer()} | {:widow_penalty, number()} | {:orphan_penalty, number()} | {:hyphen_penalty, number()} | {:fitness_class_penalty, number()} | {:consecutive_hyphen_penalty, number()} | {:rotate, number()} | {:fallback_fonts, [String.t()]} | {:bidi, :off | :basic} | {:shaping, :off | :latin_ligatures | :gsub_ligatures} | {:kerning, :off | :gpos}
 type Tincture.rich_text/0	rich_text() :: Tincture.Typography.RichText.t()

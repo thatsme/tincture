@@ -53,7 +53,18 @@ defmodule Tincture.Typography.RichText do
     token was built — the width is then a rough estimate from the point size.
     An embedded font is unresolvable until the document is known, so this is
     normal for text built ahead of layout; `RichText.remeasure/2` resolves it.
+
+    `part` is `nil` but in a line laid out with `:hyphenate`, on the parts of a
+    word that is divided. Its `line_end` is `:added` where the hyphen that ends
+    `text` was put there by the division, `:own` where the word has it, and `nil`
+    where the line does not end inside the word. `points` are the places in
+    `text` where the part may be divided further.
     """
+
+    @type part :: %{
+            line_end: :added | :own | nil,
+            points: [{pos_integer(), :added | :own}]
+          }
 
     @type t :: %__MODULE__{
             text: String.t(),
@@ -61,7 +72,8 @@ defmodule Tincture.Typography.RichText do
             size: number(),
             style: atom() | nil,
             width: number(),
-            measured?: boolean()
+            measured?: boolean(),
+            part: part() | nil
           }
 
     defstruct text: "",
@@ -69,7 +81,8 @@ defmodule Tincture.Typography.RichText do
               size: 12,
               style: nil,
               width: 0,
-              measured?: true
+              measured?: true,
+              part: nil
   end
 
   defmodule Space do

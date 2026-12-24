@@ -67,6 +67,13 @@ defmodule Tincture.PublicApiTest do
   # Tincture.Layout.Template's render/4 takes the new render_option/0, which
   # adds :page_number and :page_total to the box options it took.
   #
+  # Since v0.5.5, hyphenated paragraphs (0.5.6), all widenings:
+  # Tincture.paragraph_option/0 and Tincture.Typography.option/0 gained
+  # :hyphenate, :hyphen_left_min and :hyphen_right_min, the specs of
+  # Tincture.Typography's layout_paragraph/3 and layout_paragraph_with_spill/4
+  # take paragraph_option(), which adds :context, Tincture.Typography.RichText.Word's t/0 gained part, and
+  # Tincture.PDF.op/0 gained begin_replacement_text_op().
+  #
   # To regenerate it for a release, run in a worktree of that release's tag,
   # with test/support/api_snapshot.ex present:
   #

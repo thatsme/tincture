@@ -107,6 +107,7 @@ defmodule Tincture.PDF do
   @artifact_types [:header, :footer, :watermark, :pagination, :layout, :page, :background]
   @type artifact_type ::
           :header | :footer | :watermark | :pagination | :layout | :page | :background
+  @type begin_replacement_text_op :: {:begin_replacement_text, String.t()}
   @type begin_artifact_op :: {:begin_artifact} | {:begin_artifact, artifact_type()}
   @type bookmark :: %{required(:title) => String.t(), required(:page_number) => pos_integer()}
   @type link_target ::
@@ -221,6 +222,7 @@ defmodule Tincture.PDF do
           | shading_op()
           | begin_marked_content_op()
           | begin_artifact_op()
+          | begin_replacement_text_op()
           | end_marked_content_op()
           | form_xobject_op()
 
@@ -417,6 +419,7 @@ defmodule Tincture.PDF do
         {:begin_marked_content, _tag, _mcid}, depth -> depth + 1
         {:begin_artifact}, depth -> depth + 1
         {:begin_artifact, _type}, depth -> depth + 1
+        {:begin_replacement_text, _text}, depth -> depth + 1
         {:end_marked_content}, depth -> depth - 1
         _op, depth -> depth
       end)
@@ -783,6 +786,27 @@ defmodule Tincture.PDF do
                 Enum.map_join(@artifact_types, ", ", &inspect/1)
     end
   end
+
+  # Draws with `fun` what is to be read as `text`: a span with replacement text
+  # (ISO 32000-1, 14.9.4), inside the marked content of the open element, whose
+  # content it stays. Where no such element is open, `fun` draws and no more.
+  @doc false
+  @spec with_replacement_text(t(), String.t(), (t() -> t())) :: t()
+  def with_replacement_text(%__MODULE__{} = pdf, text, fun) do
+    if tagged_content_open?(pdf) do
+      pdf
+      |> append_current_op({:begin_replacement_text, text})
+      |> fun.()
+      |> append_current_op({:end_marked_content})
+    else
+      fun.(pdf)
+    end
+  end
+
+  @doc false
+  @spec tagged_content_open?(t()) :: boolean()
+  def tagged_content_open?(%__MODULE__{structure_stack: stack}),
+    do: Enum.any?(stack, &(&1.mcid != nil))
 
   @doc """
   Close the innermost open artifact.

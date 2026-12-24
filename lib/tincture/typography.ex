@@ -49,10 +49,13 @@ defmodule Tincture.Typography do
   `Tincture.text_paragraph/6` rather than calling it directly.
   """
 
+  alias Tincture.Font.Context
+  alias Tincture.Typography.Hyphen
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Break
   alias Tincture.Typography.RichText.Space
   alias Tincture.Typography.RichText.Word
+  alias Tincture.Typography.WordParts
 
   # The keys layout_paragraph/3 reads; any other warns (W11). The penalties and
   # the cost model are read only when line_break is :optimal.
@@ -62,6 +65,9 @@ defmodule Tincture.Typography do
     :justify_max_space_multiplier,
     :justify_min_space_multiplier,
     :line_height,
+    :hyphenate,
+    :hyphen_left_min,
+    :hyphen_right_min,
     :widow_penalty,
     :orphan_penalty,
     :hyphen_penalty,
@@ -74,6 +80,10 @@ defmodule Tincture.Typography do
   @spec layout_options() :: [atom()]
   def layout_options, do: @layout_options
 
+  # layout_paragraph/3 has no document to measure in. What calls it with one
+  # passes its fonts on, and does not take this option itself.
+  @paragraph_options [:context | @layout_options]
+
   @type align :: :left | :center | :right | :justified
   @type line_break_mode :: :greedy | :optimal
   @type optimal_cost_model :: :quadratic | :box_glue
@@ -84,11 +94,16 @@ defmodule Tincture.Typography do
           | {:optimal_cost_model, optimal_cost_model()}
           | {:justify_max_space_multiplier, number() | :infinity}
           | {:justify_min_space_multiplier, number()}
+          | {:hyphenate, false | Hyphen.locale()}
+          | {:hyphen_left_min, pos_integer()}
+          | {:hyphen_right_min, pos_integer()}
           | {:widow_penalty, number()}
           | {:orphan_penalty, number()}
           | {:hyphen_penalty, number()}
           | {:fitness_class_penalty, number()}
           | {:consecutive_hyphen_penalty, number()}
+  @typedoc "What the functions here take, which are given no document to measure in."
+  @type paragraph_option :: option() | {:context, Context.t()}
 
   defmodule Line do
     @moduledoc """
@@ -189,17 +204,17 @@ defmodule Tincture.Typography do
     * `:fitness_class_penalty` — cost of adjacent lines whose spacing falls in
       fitness classes more than one apart (tight next to loose).
   """
-  @spec layout_paragraph(RichText.t(), number(), [option()]) :: [Line.t()]
+  @spec layout_paragraph(RichText.t(), number(), [paragraph_option()]) :: [Line.t()]
   def layout_paragraph(%RichText{} = rich, max_width, opts \\ [])
       when is_number(max_width) and max_width > 0 and is_list(opts) do
     Tincture.Options.warn_unknown(
       opts,
       "Tincture.Typography.layout_paragraph/3",
-      @layout_options
+      @paragraph_options
     )
 
     rich |> RichText.unmeasured_fonts() |> ensure_measured!()
-    settings = line_settings(opts)
+    settings = line_settings(opts, Keyword.get(opts, :context) || Context.new())
     lines = break_lines(rich.tokens, max_width, settings)
     last_index = length(lines) - 1
 
@@ -212,8 +227,8 @@ defmodule Tincture.Typography do
   # it has already broken: the options read and checked, the lines broken, a
   # line justified, and the lines placed.
   @doc false
-  @spec line_settings([option()]) :: map()
-  def line_settings(opts) do
+  @spec line_settings([paragraph_option()], Context.t()) :: map()
+  def line_settings(opts, context) do
     line_break = normalize_line_break(Keyword.get(opts, :line_break, :greedy))
 
     %{
@@ -230,6 +245,7 @@ defmodule Tincture.Typography do
             Keyword.get(opts, :justify_min_space_multiplier, 1.0)
           )
       },
+      hyphenation: WordParts.rule(opts, context),
       penalties: if(line_break == :optimal, do: optimal_penalties(opts))
     }
   end
@@ -237,14 +253,12 @@ defmodule Tincture.Typography do
   @doc false
   @spec break_lines([RichText.token()], number(), map()) :: [Line.t()]
   def break_lines(tokens, max_width, %{line_break: :greedy} = settings),
-    do: greedy_lines(tokens, max_width, settings.align, settings.tuning)
+    do: greedy_lines(tokens, max_width, settings)
 
   def break_lines(tokens, max_width, %{line_break: :optimal} = settings) do
     tokens
     |> split_paragraph_tokens()
-    |> Enum.flat_map(
-      &optimal_paragraph_lines(&1, max_width, settings.align, settings.penalties, settings.tuning)
-    )
+    |> Enum.flat_map(&optimal_paragraph_lines(&1, max_width, settings))
   end
 
   defp normalize_line_break(:greedy), do: :greedy
@@ -272,7 +286,9 @@ defmodule Tincture.Typography do
   # The line being filled: its tokens, last first, and their running totals.
   @empty_line %{tokens: [], width: 0.0, space_count: 0, space_width: 0.0}
 
-  defp greedy_lines(tokens, max_width, align, justify_space_tuning) do
+  defp greedy_lines(tokens, max_width, %{hyphenation: nil} = settings) do
+    %{align: align, tuning: justify_space_tuning} = settings
+
     {lines, current} =
       tokens
       |> words(max_width)
@@ -286,6 +302,68 @@ defmodule Tincture.Typography do
 
     current |> emit_line(max_width, align, lines) |> Enum.reverse()
   end
+
+  # With hyphenation, a word that does not fit is divided at the last point where
+  # its first part does.
+  defp greedy_lines(tokens, max_width, settings) do
+    {lines, current} =
+      tokens
+      |> Enum.chunk_while([], &chunk_word/2, &{:cont, Enum.reverse(&1), []})
+      |> Enum.reduce({[], @empty_line}, fn
+        [], state ->
+          state
+
+        [%Word{} | _] = word, {lines, current} ->
+          place_word(%{tokens: word, points: nil}, max_width, settings, lines, current)
+
+        [token], {lines, current} ->
+          reduce_token(token, max_width, settings.align, settings.tuning, lines, current)
+      end)
+
+    current |> emit_line(max_width, settings.align, lines) |> Enum.reverse()
+  end
+
+  # `points` is nil until the word turns out not to fit.
+  defp place_word(word, max_width, %{align: align, tuning: tuning} = settings, lines, current) do
+    candidate = add_word(current, word.tokens)
+
+    if line_can_fit?(candidate, max_width, align, tuning) do
+      {lines, candidate}
+    else
+      word = if word.points, do: word, else: WordParts.word(word.tokens, settings.hyphenation)
+
+      divided =
+        word.points
+        |> Enum.reverse()
+        |> Stream.map(&WordParts.divide(word, &1, settings.hyphenation))
+        |> Enum.find(fn {head, _tail} ->
+          current |> add_word(head.tokens) |> line_can_fit?(max_width, align, tuning)
+        end)
+
+      case {divided, current.tokens, word.points} do
+        {{head, tail}, _tokens, _points} ->
+          lines = current |> add_word(head.tokens) |> emit_line(max_width, align, lines)
+          place_word(tail, max_width, settings, lines, @empty_line)
+
+        {nil, [_ | _], _points} ->
+          lines = emit_line(current, max_width, align, lines)
+          place_word(word, max_width, settings, lines, @empty_line)
+
+        # Wider than the line: what can stand alone stands alone.
+        {nil, [], [point | _]} ->
+          {head, tail} = WordParts.divide(word, point, settings.hyphenation)
+          lines = [build_line(head.tokens, max_width, align) | lines]
+          place_word(tail, max_width, settings, lines, @empty_line)
+
+        {nil, [], []} ->
+          Enum.reduce(word.tokens, {lines, current}, fn token, {lines, current} ->
+            reduce_token(token, max_width, align, tuning, lines, current)
+          end)
+      end
+    end
+  end
+
+  defp add_word(line, tokens), do: Enum.reduce(tokens, line, &add_to_line(&2, &1))
 
   # The tokens in the groups that no line ends inside. A word that changes
   # style is a token for each part, and one group. Where such a word is wider
@@ -307,16 +385,23 @@ defmodule Tincture.Typography do
     %{
       widow: normalize_penalty(Keyword.get(opts, :widow_penalty, 0), :widow_penalty),
       orphan: normalize_penalty(Keyword.get(opts, :orphan_penalty, 0), :orphan_penalty),
-      hyphen: normalize_penalty(Keyword.get(opts, :hyphen_penalty, 0), :hyphen_penalty),
+      hyphen: hyphen_penalty(opts, :hyphen_penalty),
       fitness_class:
         normalize_penalty(Keyword.get(opts, :fitness_class_penalty, 0), :fitness_class_penalty),
-      consecutive_hyphen:
-        normalize_penalty(
-          Keyword.get(opts, :consecutive_hyphen_penalty, 0),
-          :consecutive_hyphen_penalty
-        ),
+      consecutive_hyphen: hyphen_penalty(opts, :consecutive_hyphen_penalty),
       cost_model: normalize_optimal_cost_model(Keyword.get(opts, :optimal_cost_model, :box_glue))
     }
+  end
+
+  # Hyphens cost nothing by default in text that is not hyphenated. In text that
+  # is, the default depends on how lines are compared: see default_penalties/4.
+  defp hyphen_penalty(opts, field) do
+    default = if Keyword.get(opts, :hyphenate, false), do: :default, else: 0
+
+    case Keyword.get(opts, field, default) do
+      :default -> :default
+      value -> normalize_penalty(value, field)
+    end
   end
 
   defp normalize_penalty(value, _field) when is_number(value) and value >= 0, do: value * 1.0
@@ -356,10 +441,9 @@ defmodule Tincture.Typography do
   defp optimal_paragraph_lines(
          paragraph_tokens,
          max_width,
-         align,
-         penalties,
-         justify_space_tuning
+         %{hyphenation: nil} = settings
        ) do
+    %{align: align, penalties: penalties, tuning: justify_space_tuning} = settings
     trimmed_paragraph = trim_line_edges(paragraph_tokens)
 
     cond do
@@ -367,12 +451,15 @@ defmodule Tincture.Typography do
         []
 
       has_oversized_non_space_token?(trimmed_paragraph, max_width) ->
-        greedy_lines(trimmed_paragraph, max_width, align, justify_space_tuning)
+        greedy_lines(trimmed_paragraph, max_width, settings)
 
       true ->
-        case optimal_spans(trimmed_paragraph, max_width, penalties, align, justify_space_tuning) do
+        line_index =
+          build_line_index(trimmed_paragraph, inside_words(trimmed_paragraph, max_width))
+
+        case optimal_spans(line_index, max_width, penalties, align, justify_space_tuning) do
           nil ->
-            greedy_lines(trimmed_paragraph, max_width, align, justify_space_tuning)
+            greedy_lines(trimmed_paragraph, max_width, settings)
 
           spans ->
             Enum.map(spans, fn {start_idx, end_idx} ->
@@ -385,8 +472,189 @@ defmodule Tincture.Typography do
     end
   end
 
-  defp optimal_spans(tokens, max_width, penalties, align, justify_space_tuning) do
-    line_index = build_line_index(tokens, max_width)
+  # With hyphenation, a word that may be divided is several items, one for each
+  # part between its points, and the line breaker sees items as it sees tokens.
+  # What a line from one point to another measures is not the sum of its items:
+  # it has a hyphen, and other kerning. See measured_parts/3.
+  defp optimal_paragraph_lines(paragraph_tokens, max_width, settings) do
+    %{align: align, tuning: tuning, hyphenation: rule} = settings
+    tokens = trim_line_edges(paragraph_tokens)
+    items = items(tokens, max_width, rule)
+
+    spans =
+      if tokens != [] and Enum.all?(items, &item_fits?(&1, max_width, rule)) do
+        penalties = default_penalties(settings.penalties, max_width, align, tuning)
+
+        items
+        |> line_index_of_items(rule)
+        |> optimal_spans(max_width, penalties, align, tuning)
+      end
+
+    if spans do
+      items = List.to_tuple(items)
+
+      for {start_idx, end_idx} <- spans do
+        start_idx..(end_idx - 1)//1
+        |> Enum.map(&elem(items, &1))
+        |> tokens_of_items(rule)
+        |> trim_line_edges()
+        |> build_line(max_width, align)
+      end
+    else
+      greedy_lines(tokens, max_width, settings)
+    end
+  end
+
+  # An item is a token, whether it goes on with the word before it, and nil; or
+  # the part of a word that begins at one of its points, by number.
+  defp items(tokens, max_width, rule) do
+    tokens
+    |> Enum.chunk_while([], &chunk_word/2, &{:cont, Enum.reverse(&1), []})
+    |> Enum.flat_map(fn
+      [] ->
+        []
+
+      [%Word{} | _] = tokens ->
+        case WordParts.word(tokens, rule) do
+          %{points: []} -> Enum.zip_with(tokens, inside_words(tokens, max_width), &{&1, &2, nil})
+          word -> Enum.map(0..length(word.points), &{word, false, &1})
+        end
+
+      [token] ->
+        [{token, false, nil}]
+    end)
+  end
+
+  defp item_fits?({%Space{}, _inside?, nil}, _max_width, _rule), do: true
+  defp item_fits?({token, _inside?, nil}, max_width, _rule), do: token.width <= max_width
+
+  defp item_fits?({word, _inside?, part}, max_width, rule),
+    do: word |> WordParts.between(part, part + 1, rule) |> WordParts.width() <= max_width
+
+  defp tokens_of_items(items, rule) do
+    items
+    |> Enum.chunk_while([], &chunk_item/2, &{:cont, Enum.reverse(&1), []})
+    |> Enum.flat_map(fn
+      [] ->
+        []
+
+      [{token, _inside?, nil}] ->
+        [token]
+
+      [{word, _inside?, first} | _] = parts ->
+        last = first + length(parts)
+
+        if first == 0 and last > length(word.points),
+          do: word.tokens,
+          else: WordParts.between(word, first, last, rule)
+    end)
+  end
+
+  defp chunk_item({_word, _inside?, part} = item, [_ | _] = items)
+       when is_integer(part) and part > 0,
+       do: {:cont, [item | items]}
+
+  defp chunk_item(item, items), do: {:cont, Enum.reverse(items), [item]}
+
+  defp line_index_of_items(items, rule) do
+    # A word is measured whole at its first item, and its other items add nothing.
+    index =
+      items
+      |> Enum.map(fn
+        {token, _inside?, nil} -> token
+        {word, _inside?, 0} -> %Word{text: "-", width: WordParts.width(word.tokens)}
+        {word, _inside?, part} -> %Word{text: item_text(word, part), width: 0.0}
+      end)
+      |> build_line_index(
+        Enum.map(items, &elem(&1, 1)),
+        Enum.map(items, fn {_item, inside?, part} -> inside? or part not in [nil, 0] end)
+      )
+
+    measured_parts(index, items, rule)
+  end
+
+  # Every part but the last ends a line with a hyphen.
+  defp item_text(word, part) do
+    if part < length(word.points), do: "-", else: List.last(word.tokens).text
+  end
+
+  # A line from `from` to `to` measures `line_ends[to] - line_starts[from]`. At a
+  # space both are the sum of what stands before. At a point of a word, a line
+  # that ends there has the first part of the word with its hyphen, and one that
+  # starts there has the rest of it. Only a line from point to point of one word
+  # is measured by itself, in range_width/3.
+  defp measured_parts(index, items, rule) do
+    inside =
+      for {{word, _inside?, part}, position} <- Enum.with_index(items),
+          is_integer(part) and part > 0,
+          into: %{} do
+        word_start = position - part
+        point = Enum.at(word.points, part - 1)
+        {head, tail} = WordParts.divide(word, point, rule)
+        before = elem(index.prefix_width, word_start)
+
+        {position,
+         %{
+           word: word,
+           word_start: word_start,
+           line_end: before + WordParts.width(head.tokens),
+           line_start: before + WordParts.width(word.tokens) - WordParts.width(tail.tokens)
+         }}
+      end
+
+    pick = fn key ->
+      index.prefix_width
+      |> Tuple.to_list()
+      |> Enum.with_index(fn width, position ->
+        case inside do
+          %{^position => point} -> Map.fetch!(point, key)
+          _word_boundary -> width
+        end
+      end)
+      |> List.to_tuple()
+    end
+
+    # No hyphen is wider than the largest size.
+    sizes = for {%{tokens: tokens}, _inside?, 0} <- items, token <- tokens, do: token.size
+
+    %{
+      index
+      | line_ends: pick.(:line_end),
+        line_starts: pick.(:line_start),
+        inside: inside,
+        to_spare: 1.0 + Enum.max(sizes, fn -> 0 end),
+        rule: rule
+    }
+  end
+
+  # Each way to compare lines has costs of its own size, and the penalties are of
+  # that size. docs/design/0.5.6-hyphenated-paragraphs.md has what was measured.
+  defp default_penalties(penalties, max_width, align, tuning) do
+    {hyphen, consecutive} =
+      case {align, penalties.cost_model, tuning.max_multiplier} do
+        {:justified, :box_glue, :infinity} ->
+          {100.0, 300.0}
+
+        {:justified, :box_glue, _multiplier} ->
+          {1_000.0, 3_000.0}
+
+        _square ->
+          {0.01 * max_width * max_width, 0.03 * max_width * max_width}
+      end
+
+    default = fn
+      :default, value -> value
+      given, _value -> given
+    end
+
+    %{
+      penalties
+      | hyphen: default.(penalties.hyphen, hyphen),
+        consecutive_hyphen: default.(penalties.consecutive_hyphen, consecutive)
+    }
+  end
+
+  defp optimal_spans(line_index, max_width, penalties, align, justify_space_tuning) do
     n = line_index.n
     fitness_classes = [:none, 0, 1, 2, 3]
     hyphen_states = [false, true]
@@ -558,8 +826,10 @@ defmodule Tincture.Typography do
               if remaining_cost == :infinity do
                 acc
               else
+                # The first word may have begun on the line before.
                 token_count =
-                  range_non_space_count(line_index, start_idx, trimmed_end_idx)
+                  range_non_space_count(line_index, start_idx, trimmed_end_idx) +
+                    if(is_map_key(line_index.inside, start_idx), do: 1, else: 0)
 
                 base_penalty =
                   line_cost +
@@ -604,7 +874,7 @@ defmodule Tincture.Typography do
     (start_idx + 1)..n//1
     |> Enum.take_while(fn end_idx ->
       range_width(line_index, start_idx, end_idx) -
-        range_space_width(line_index, start_idx, end_idx) <= max_width + 1.0
+        range_space_width(line_index, start_idx, end_idx) <= max_width + line_index.to_spare
     end)
     |> Enum.reject(&inside_word?(line_index, &1))
   end
@@ -612,23 +882,29 @@ defmodule Tincture.Typography do
   defp inside_word?(%{n: n}, n), do: false
   defp inside_word?(%{inside_word: inside_word}, idx), do: elem(inside_word, idx)
 
-  defp build_line_index(tokens, max_width) do
-    n = length(tokens)
+  # Whether each token goes on with the word of the token before it.
+  defp inside_words(tokens, max_width) do
+    tokens
+    |> words(max_width)
+    |> Enum.flat_map(fn [_first | rest] -> [false | Enum.map(rest, fn _part -> true end)] end)
+  end
 
-    # Whether each token goes on with the word of the token before it.
-    inside_word =
-      tokens
-      |> words(max_width)
-      |> Enum.flat_map(fn [_first | rest] -> [false | Enum.map(rest, fn _part -> true end)] end)
+  defp build_line_index(tokens, inside_word),
+    do: build_line_index(tokens, inside_word, inside_word)
+
+  # `goes_on` says which tokens are not a new word. Between the parts of a word
+  # that may be divided a line can end, though the second is not a new word.
+  defp build_line_index(tokens, inside_word, goes_on) do
+    n = length(tokens)
 
     {prefix_width_rev, prefix_space_count_rev, prefix_space_width_rev, prefix_non_space_count_rev,
      hyphen_flags_rev, _width, _space_count, _space_width, _non_space_count} =
       Enum.zip_reduce(
         tokens,
-        inside_word,
+        goes_on,
         {[0.0], [0], [0.0], [0], [], 0.0, 0, 0.0, 0},
         fn token,
-           inside_word?,
+           goes_on?,
            {prefix_width_acc, prefix_space_count_acc, prefix_space_width_acc,
             prefix_non_space_count_acc, hyphen_flags_acc, width_acc, space_count_acc,
             space_width_acc, non_space_count_acc} ->
@@ -640,7 +916,7 @@ defmodule Tincture.Typography do
           next_space_width = if is_space, do: space_width_acc + token_width, else: space_width_acc
 
           next_non_space_count =
-            if is_space or inside_word?, do: non_space_count_acc, else: non_space_count_acc + 1
+            if is_space or goes_on?, do: non_space_count_acc, else: non_space_count_acc + 1
 
           hyphen? =
             case token do
@@ -687,6 +963,11 @@ defmodule Tincture.Typography do
       n: n,
       widths_add_up?: Enum.all?(tokens, &(&1.width >= 0)),
       prefix_width: prefix_width,
+      line_ends: prefix_width,
+      line_starts: prefix_width,
+      inside: %{},
+      to_spare: 1.0,
+      rule: nil,
       prefix_space_count: prefix_space_count,
       prefix_space_width: prefix_space_width,
       prefix_non_space_count: prefix_non_space_count,
@@ -716,8 +997,16 @@ defmodule Tincture.Typography do
     elem(hyphen_flags, trimmed_end_idx - 1)
   end
 
-  defp range_width(%{prefix_width: prefix_width}, start_idx, end_idx) do
-    elem(prefix_width, end_idx) - elem(prefix_width, start_idx)
+  defp range_width(%{inside: inside} = line_index, start_idx, end_idx) do
+    case inside do
+      %{^start_idx => %{word_start: word_start} = from, ^end_idx => %{word_start: word_start}} ->
+        from.word
+        |> WordParts.between(start_idx - word_start, end_idx - word_start, line_index.rule)
+        |> WordParts.width()
+
+      _other ->
+        elem(line_index.line_ends, end_idx) - elem(line_index.line_starts, start_idx)
+    end
   end
 
   defp range_space_count(%{prefix_space_count: prefix_space_count}, start_idx, end_idx) do
@@ -784,7 +1073,7 @@ defmodule Tincture.Typography do
 
   Takes the same options as `layout_paragraph/3`.
   """
-  @spec layout_paragraph_with_spill(RichText.t(), number(), pos_integer(), [option()]) ::
+  @spec layout_paragraph_with_spill(RichText.t(), number(), pos_integer(), [paragraph_option()]) ::
           LayoutResult.t()
   def layout_paragraph_with_spill(%RichText{} = rich, max_width, max_lines, opts \\ [])
       when is_number(max_width) and max_width > 0 and is_integer(max_lines) and max_lines > 0 and
@@ -792,16 +1081,16 @@ defmodule Tincture.Typography do
     Tincture.Options.warn_unknown(
       opts,
       "Tincture.Typography.layout_paragraph_with_spill/4",
-      @layout_options
+      @paragraph_options
     )
 
-    lines = layout_paragraph(rich, max_width, Tincture.Options.known(opts, @layout_options))
+    lines = layout_paragraph(rich, max_width, Tincture.Options.known(opts, @paragraph_options))
     {visible, spill} = Enum.split(lines, max_lines)
 
     %LayoutResult{
       lines: visible,
       spill_lines: spill,
-      spill_text: Enum.map_join(spill, "\n", & &1.text),
+      spill_text: WordParts.join_lines(spill),
       overflow?: spill != []
     }
   end

@@ -2367,6 +2367,10 @@ defmodule Tincture.PDF.Serialize do
       {:begin_artifact, type} ->
         "/Artifact <<#{artifact_properties(type)}>> BDC\n"
 
+      {:begin_replacement_text, text} ->
+        utf16 = :unicode.characters_to_binary(text, :utf8, {:utf16, :big})
+        "/Span <</ActualText <FEFF#{Base.encode16(utf16)}>>> BDC\n"
+
       {:end_marked_content} ->
         "EMC\n"
 

@@ -23,6 +23,8 @@ defmodule Tincture.Layout.Flow do
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Break
   alias Tincture.Typography.RichText.Run
+  alias Tincture.Typography.RichText.Word
+  alias Tincture.Typography.WordParts
 
   @enforce_keys [:context, :first_run, :size, :text, :paragraphs]
   defstruct [:context, :first_run, :size, :text, :paragraphs, carried: [], unmeasured: []]
@@ -88,12 +90,12 @@ defmodule Tincture.Layout.Flow do
   @spec layout(t(), number(), non_neg_integer(), keyword()) :: {LayoutResult.t(), t()}
   def layout(%__MODULE__{} = flow, width, max_lines, opts) do
     Typography.ensure_measured!(flow.unmeasured)
-    settings = Typography.line_settings(opts)
+    settings = Typography.line_settings(opts, flow.context)
 
     rows = flow |> carry_over() |> Enum.flat_map(&rows(&1, width, settings))
     {lines, spill_lines} = rows |> place(settings) |> Enum.split(max_lines)
     carried = Enum.drop(rows, max_lines)
-    spill_text = Enum.map_join(spill_lines, "\n", & &1.text)
+    spill_text = WordParts.join_lines(spill_lines)
 
     result = %LayoutResult{
       lines: lines,
@@ -124,9 +126,14 @@ defmodule Tincture.Layout.Flow do
   defp restyle_paragraph(%{repeats: :plain} = paragraph, _run, _context), do: [paragraph]
 
   defp restyle_paragraph(paragraph, run, context) do
-    text = Enum.map_join(paragraph.tokens, "", & &1.text)
-    plain = %Run{text: text, font: run.font, size: run.size, style: run.style}
-    tokens = RichText.from_runs([plain], context: context).tokens
+    tokens =
+      if divided?(paragraph.tokens) do
+        remeasure(WordParts.restyle(paragraph.tokens, run), context)
+      else
+        text = Enum.map_join(paragraph.tokens, "", & &1.text)
+        plain = %Run{text: text, font: run.font, size: run.size, style: run.style}
+        RichText.from_runs([plain], context: context).tokens
+      end
 
     if paragraph.repeats == :styled and tokens == paragraph.tokens,
       do: [%{paragraph | repeats: :plain}],
@@ -143,13 +150,22 @@ defmodule Tincture.Layout.Flow do
     do: [paragraph]
 
   defp carry_line({line, paragraph}, context) do
-    tokens = line.broken.tokens |> RichText.from_tokens() |> RichText.remeasure(context)
+    # Read again as text, a part of a word would be a word.
+    tokens =
+      if divided?(line.broken.tokens),
+        do: line.broken.tokens,
+        else: RichText.from_tokens(line.broken.tokens).tokens
 
-    case {tokens.tokens, paragraph} do
+    case {remeasure(tokens, context), paragraph} do
       {same, %{tokens: same}} -> [%{paragraph | repeats: :styled}]
       {tokens, _paragraph} -> paragraphs(tokens)
     end
   end
+
+  defp divided?(tokens), do: Enum.any?(tokens, &match?(%Word{part: %{}}, &1))
+
+  defp remeasure(tokens, context),
+    do: RichText.remeasure(%RichText{tokens: tokens}, context).tokens
 
   defp paragraphs(tokens) do
     for tokens <- Typography.split_paragraph_tokens(tokens),
