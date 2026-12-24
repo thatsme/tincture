@@ -5,7 +5,8 @@ defmodule Tincture.PDFFixtureLockTest do
   Exported with `compress: false`, each document must still be the bytes
   0.4.2 wrote for it: `<name>.sha256` was pinned before streams were
   compressed and is unchanged, so this proves compression changed nothing
-  else. Exported with the defaults, it is pinned by `<name>.compressed.sha256`.
+  else. The one exception is `table_layout`, pinned again in 0.5.8, which measures
+  an `:auto` column in the font of its header. Exported with the defaults, it is pinned by `<name>.compressed.sha256`.
   Both depend on the reference zlib; see `Tincture.ZlibCanaryTest`.
   """
   use ExUnit.Case
