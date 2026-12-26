@@ -7,22 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Large tables, and text in large fonts, take less time.** Nothing else changes: every
-document comes out as it did in 0.5.8, byte for byte
+## [0.5.9] — 2026-12-26
+
+**Faster, with the same output.** Large tables and text in an embedded font are drawn in
+a fraction of the time. No function, option or result changes, and every document that
+was compared came out as in 0.5.8, byte for byte
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/lookup-and-table-time.md)).
+
+| Drawing, without export | 0.5.8 | 0.5.9 |
+|---|---|---|
+| 100 pages of prose in an embedded font | 2.41 s | 0.38 s |
+| A table of 5,000 rows | 6.0 s | 0.05 s |
+| A table of 20,000 rows | 113 s | 0.21 s |
+| A tagged table of 5,000 rows | 70 s | 0.11 s |
+| A page of Japanese, in a font of 24,411 glyphs | 32 ms | 9 ms |
+
+With export, the 100 pages take 0.50 s and took 2.56 s. All were measured on one
+machine, an Intel Core i7-13700K with Windows 11, Elixir 1.19.5 and OTP 28. The prose is
+this changelog as of 0.5.8, 400 words to a page. The tables have four columns.
 
 ### Fixed
 
 - **`Layout.Table.render/6`** takes time that grows with its rows. Twice the rows took
-  four times as long. A table of 5,000 rows is drawn in 0.07 s instead of 6.8 s, one of
-  20,000 rows in 0.21 s instead of 116 s, and a tagged one of 5,000 rows in 0.11 s
-  instead of 71 s.
-- **Text in an embedded font with many glyphs**, such as a Japanese one, is measured in
-  time that does not depend on where in the font its glyphs are. A page of Japanese in a
-  font of 24,411 glyphs is laid out in 9 ms instead of 30 ms, and exported in 76 ms
-  instead of 103 ms.
-- **Text in any embedded font** is laid out in about a sixth of the time: 100 pages of
-  English prose take 0.4 s instead of 2.5 s.
+  four times as long.
+- **Text in an embedded font** is measured faster: a word that comes again in a text is
+  measured once, and most characters are no longer tested with a regular expression.
+- **Text in a font with many glyphs**, such as a Japanese one, is measured in time that
+  does not depend on where in the font its glyphs are.
 
 ## [0.5.8] — 2026-12-24
 
@@ -2055,7 +2066,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.8...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.9...HEAD
+[0.5.9]: https://github.com/thatsme/tincture/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/thatsme/tincture/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/thatsme/tincture/compare/v0.5.6...v0.5.7
 [0.5.6]: https://github.com/thatsme/tincture/compare/v0.5.5...v0.5.6

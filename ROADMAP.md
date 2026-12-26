@@ -18,8 +18,8 @@ covered by the test suite only)
 
 | | |
 |---|---|
-| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.8: 106 of 106 rules on each of ten documents, three of them forms. Every testable fault of the Matterhorn Protocol is tried in CI ([what that shows](README.md#what-106-of-106-means)). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
-| Archival — PDF/A-2b, 2u, 2a | passes veraPDF 1.30.2 in CI on every commit; at 0.5.8: up to 153 of 153 rules, on three documents: a report, a form and a signed document ([2](#2-archival--pdfa)) |
+| Accessibility — PDF/UA-1 | passes veraPDF 1.30.2 (PDF/UA-1 profile) in CI on every commit; at 0.5.9: 106 of 106 rules on each of ten documents, three of them forms. Every testable fault of the Matterhorn Protocol is tried in CI ([what that shows](README.md#what-106-of-106-means)). On a corpus that exercises 20 of 38 structure types ([1](#1-accessibility--tagged-pdf-pdfua), [coverage](README.md#what-the-validated-documents-actually-exercise)) |
+| Archival — PDF/A-2b, 2u, 2a | passes veraPDF 1.30.2 in CI on every commit; at 0.5.9: up to 153 of 153 rules, on three documents: a report, a form and a signed document ([2](#2-archival--pdfa)) |
 | Digital signatures | SHA-256, SHA-384 and SHA-512 verified by an independent verifier in the test suite; `signed.pdf` and `signed_archival.pdf` pass `openssl cms -verify` in CI on every commit, for integrity only, since their certificates are self-signed ([3](#3-digital-signatures)) |
 | Forms | every field type with its own appearance, embedded fonts in fields, tagged and archival forms; validated by veraPDF at PDF/UA-1 and PDF/A-2a, 2b and 2u in CI ([6](#6-forms-completed)) |
 | Electronic invoices — Factur-X (ZUGFeRD) | `facturx.pdf` passes veraPDF 1.30.2 at PDF/A-3a, 3b and 3u and at PDF/UA-1, and Mustang 2.27.0, in CI on every commit. Attaching XML the caller supplies; producing or validating it is not covered ([guide](docs/guides/electronic-invoices.md), [design](https://github.com/thatsme/tincture/blob/main/docs/design/facturx.md)) |
@@ -33,7 +33,7 @@ covered by the test suite only)
 
 This is the order of work, with no dates promised. Electronic invoices were
 0.5.0's subject, and nothing below was left out of them. Known defects come
-before other work, and eight releases have been for them.
+before other work, and nine releases have been for them.
 0.5.1: text in an OpenType font, and characters above U+FFFF in a TrueType
 font, are drawn with the right glyphs, on the page and in form fields.
 0.5.2: a TrueType subset holds every glyph the text draws, a character with a
@@ -56,6 +56,9 @@ and paragraphs can be hyphenated
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.7-rotated-paragraphs.md)).
 0.5.8: ten corrections in text boxes, page templates and tables
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.8-boxes-templates-tables.md)).
+0.5.9: large tables and text in embedded fonts take a fraction of the time, with the
+same output
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/lookup-and-table-time.md)).
 
 **Everything else, roughly in order**
 
@@ -122,8 +125,8 @@ GPOS kerning, GSUB ligatures), page templates with pagination, tables, JPEG and
 PNG images with alpha, interactive forms with every field type, AES-256
 encryption, tagged PDF for accessibility, PDF/A archival output, file
 attachments, Factur-X electronic invoices, digital signatures, links within and between documents, telemetry. No required runtime
-dependencies. At 0.5.8: 2,181 tests; coverage: CI fails below 80%, and
-measured 93.3% in CI at 0.5.8;
+dependencies. At 0.5.9: 2,193 tests; coverage: CI fails below 80%, and
+measured 93.3% in CI at 0.5.9;
 Credo `--strict` clean with pre-existing findings in `lib/` exempted inline one
 by one and `test/` and `scripts/` exempt from the structural checks, clean
 Dialyzer, CI on four Elixir versions.
@@ -224,7 +227,7 @@ publicly, and it should stay that way — that parser is the seed of
 ## 1. Accessibility — tagged PDF (PDF/UA)
 
 **Status:** `examples/output/accessible.pdf` passes veraPDF 1.30.2 (PDF/UA-1
-profile) in CI on every commit; at 0.5.8: 106 of 106 rules, 1686 of 1686
+profile) in CI on every commit; at 0.5.9: 106 of 106 rules, 1686 of 1686
 checks. The other nine PDF/UA examples pass it too.
 
 Reproduce it with:
@@ -331,7 +334,7 @@ What remains:
 ## 2. Archival — PDF/A
 
 **Status:** `examples/output/archival.pdf` passes veraPDF 1.30.2 in CI on
-every commit; at 0.5.8: PDF/A-2b (144 of 144 rules, 3488 of 3488 checks), PDF/A-2u
+every commit; at 0.5.9: PDF/A-2b (144 of 144 rules, 3488 of 3488 checks), PDF/A-2u
 (146 of 146 rules, 4170 of 4170 checks) and **PDF/A-2a** (153 of 153 rules,
 4514 of 4514 checks) — and the PDF/UA-1 profile at the same time (106 of 106
 rules, 2496 of 2496 checks), since 2a is the accessible archival level and
@@ -636,7 +639,7 @@ currently holds everything at once. What that costs is measured in
   CI checks that twice the text does not take three times the work or the
   memory, in each function that lays out text, and the same for the rows of a
   table and for text in a font with many glyphs. Tables and such fonts were
-  corrected after 0.5.8
+  corrected in 0.5.9
   ([design](https://github.com/thatsme/tincture/blob/main/docs/design/lookup-and-table-time.md)).
 - **Known limits: page results and tables.** `render_document/4` returns, for
   every page, all the text after it, so its memory grows with the square of

@@ -1,6 +1,6 @@
 # Width lookups and table time
 
-Status: **implemented**, not yet released.
+Status: **implemented** in 0.5.9.
 
 Two causes of slow documents that 0.5.3 left, and others that only take longer than
 they should. The output does not change.
