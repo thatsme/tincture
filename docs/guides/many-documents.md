@@ -79,14 +79,28 @@ Invoices.load()
 |> Stream.run()
 ```
 
-In an application, `Invoices.load()` belongs in `Application.start/2`, before
-the supervisor starts what makes the documents. A missing or unreadable font
-then stops the application from starting, rather than failing the first
-invoice.
+**Put it there once, when the application starts.** `Invoices.load()` belongs
+in `Application.start/2`, before the supervisor starts what makes the
+documents. A missing or unreadable font then stops the application from
+starting, rather than failing the first invoice.
 
-`:persistent_term` is for values that hardly ever change. Replacing or erasing
-one makes the VM check every process for it, and collect the garbage of those
-that hold it. Loading once at the start costs nothing of the kind.
+Replacing or erasing a persistent term makes the VM scan every process for the
+old value, and collect the garbage of those that hold it. A base document that
+changes with each request or each customer does not belong there.
+
+**The fonts stay in memory for as long as the VM runs**, also when no document
+is being made. The two fonts above take 2.3 MB: 1.5 MB of parsed tables, and
+the files themselves. A font with many glyphs, such as a Japanese one, takes
+more.
+
+## When it is not worth it
+
+- **A few documents.** Registering the two fonts takes about 45 ms, once for
+  each document.
+- **A new font each time**, such as one that each customer uploads. There is
+  nothing to share, and each one put in `:persistent_term` would stay there.
+- **The standard 14 fonts.** They are not registered, so there is no file to
+  read.
 
 ## Which to use
 
@@ -94,6 +108,3 @@ that hold it. Loading once at the start costs nothing of the kind.
   the document is made.
 - **A batch in one process:** a base document in a variable is enough.
 - **A process for each document:** the base document in `:persistent_term`.
-
-With the standard 14 fonts there is no file to read, and no need for any of
-this.

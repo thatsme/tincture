@@ -18,6 +18,9 @@ Tincture.new()
 |> Tincture.export()
 ```
 
+An application that makes many documents with the same fonts can register them
+once: [the guide](docs/guides/many-documents.md) shows how, and what it saves.
+
 Tincture is a **fork of [ex_guten](https://github.com/hwatkins/ex_guten)** by
 Hugh Watkins (MIT), itself an Elixir port of Joe Armstrong's Erlang
 [erlguten](https://github.com/CarlWright/NGerlguten). Most of the engine is his
@@ -301,7 +304,7 @@ section of this kind for each release between that changes a document.
 is mature and the standards output is checked by the validators above, but the
 API under this name is new and may still move before 1.0.
 
-At 0.5.9: 2,193 tests · coverage: CI fails below 80%; 93.3% in CI at 0.5.9
+At 0.5.9: 2,195 tests · coverage: CI fails below 80%; 93.3% in CI at 0.5.9
 · Credo `--strict` clean,
 with pre-existing findings in `lib/` exempted inline one by one and `test/` and
 `scripts/` exempt from the structural checks · Dialyzer clean · CI on Elixir

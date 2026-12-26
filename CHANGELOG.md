@@ -35,6 +35,12 @@ this changelog as of 0.5.8, 400 words to a page. The tables have four columns.
 - **Text in a font with many glyphs**, such as a Japanese one, is measured in time that
   does not depend on where in the font its glyphs are.
 
+### Documented
+
+- **[Many documents with the same fonts](https://github.com/thatsme/tincture/blob/main/docs/guides/many-documents.md)**,
+  a new guide: 1,000 invoices of one page, 16 at a time and with export, take 0.7 s from
+  one base document in `:persistent_term`, and 6.6 s when each registers its two fonts.
+
 ## [0.5.8] — 2026-12-24
 
 **Ten corrections in text boxes, page templates and tables.** Text stands inside its

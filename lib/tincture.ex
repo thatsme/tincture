@@ -1076,6 +1076,12 @@ defmodule Tincture do
       # Embed the whole font, e.g. for a template others will edit.
       Tincture.register_ttf_font(pdf, "Inter", path, subset: :none)
 
+  ## Many documents with the same fonts
+
+  Each call reads and parses the whole file. To make many documents, register
+  the fonts once and start each document from the result: see
+  [Many documents with the same fonts](many-documents.md).
+
   """
   @spec register_ttf_font(PDF.t(), String.t(), Path.t(), keyword()) :: PDF.t()
   def register_ttf_font(%PDF{} = pdf, font_name, path, opts) when is_list(opts) do
