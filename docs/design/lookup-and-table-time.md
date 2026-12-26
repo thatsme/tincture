@@ -2,8 +2,8 @@
 
 Status: **implemented**, not yet released.
 
-Two causes of slow documents that 0.5.3 left, and a third that only takes longer than
-it should. The output does not change.
+Two causes of slow documents that 0.5.3 left, and others that only take longer than
+they should. The output does not change.
 
 ## The defects
 
@@ -76,10 +76,10 @@ middle one of three rounds:
 Each removes nearly all of the same cost, so together they save no more than one
 does. The clauses still help text whose characters the font lacks.
 
-## What remains
+## Measuring text
 
-Where the time goes on those 100 pages now, from samples of the stack. None of it
-grows faster than the text, and none is changed here.
+Added after the changes above, and measured from them. Samples of the stack on those
+100 pages showed where the time went:
 
 | | Share of the time |
 |---|---|
@@ -89,9 +89,43 @@ grows faster than the text, and none is changed here.
 | `Font.font_available?/1`, asked for each word | 7% |
 | `Font.Context.without_missing_default_ignorables/2` | 6% |
 
-Two costs run through all of these. Every word is measured twice, when the rich text
-is built and when it is laid out (`RichText.remeasure/2`, 45%). And garbage
-collection is 36% of the time.
+Every word was measured twice, when the rich text is built and when it is laid out
+(`RichText.remeasure/2`, 45%), and garbage collection was 36% of the time. Three
+changes, one for each of the first three costs:
+
+- **`combining_mark_codepoint?/1`** answers `false` for a code point below U+0300
+  before it gets to the regular expression. No combining mark is below it.
+- **A word is measured once in a pass.** Building rich text and measuring it again
+  each keep the widths they have found, by font, size and text, and drop them at the
+  end. The second pass itself stays: the same font name can stand for another font in
+  the document that the text is laid out in, so what one pass found is not used in
+  the next.
+- **`total_pair_kerning_units/2`** walks the list of characters, and makes no list of
+  each pair.
+
+100 pages of 400 words in an embedded font, on the fast cores of one machine. The
+pages used so far have 12 different words, which suits the second change, so two
+other texts were measured too: this repository's changelog, and words of which none
+comes twice.
+
+| | 12 words | Changelog | No word twice |
+|---|---|---|---|
+| Before | 1.96 s | 1.85 s | 1.73 s |
+| Combining marks alone | 0.59 s | 0.57 s | |
+| Widths kept alone | 0.31 s | 1.28 s | 1.45 s |
+| Kerning alone | 1.82 s | 1.73 s | |
+| All three | 0.27 s | 0.38 s | 0.37 s |
+| of it, garbage collection | 58% | 53% | 45% |
+| Allocated, before and after | 591, 193 MB | 569, 247 MB | 522, 263 MB |
+
+The share of garbage collection is larger because the rest shrank more: in time it
+fell from 0.72 to 0.16 s, 0.64 to 0.20 s and 0.66 to 0.17 s.
+
+## What remains
+
+`Font.font_available?/1` is still asked for each measurement, and
+`Font.Context.without_missing_default_ignorables/2` still goes over each text. Both
+are done less often now, and neither is changed.
 
 ## Tests
 
@@ -108,3 +142,10 @@ collection is 36% of the time.
   0x10FFFF with a search of the ranges. A further 2,480 cases came out the same
   before and after: page text, paragraphs, fields and tables in ten fonts, with 24
   ignorable characters and 13 others, which the font has or lacks.
+- **Combining marks**: a test compares every code point with how it was answered
+  before, on each OTP version in CI, since the regular expression follows the Unicode
+  tables of OTP.
+- **Widths**: text built with one font under a name and laid out in a document where
+  the name is another font has the widths of the document. 700 random texts, in two
+  fonts and four sizes, with marks, ignorable characters, tabs and hyphenation, laid
+  out in three ways, came out the same before and after.
