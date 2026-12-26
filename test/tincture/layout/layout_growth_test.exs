@@ -6,14 +6,18 @@ defmodule Tincture.Layout.LayoutGrowthTest do
   # one does, but the copy is allocated.
   use ExUnit.Case, async: true
 
-  alias Tincture.Layout.{Box, Template}
+  alias Tincture.Font.Context
+  alias Tincture.Layout.{Box, Table, Template}
+  alias Tincture.Test.LargeFont
   alias Tincture.Typography
   alias Tincture.Typography.{LineBreak, RichText}
   alias Tincture.Typography.RichText.Run
 
   @words 4_000
   # Twice for twice the text; four times when all of it is gone over for each
-  # part of it.
+  # part of it. The rows of a table count as text. The CJK cases have twice the
+  # characters in a font of twice the glyphs: four times when a glyph is found
+  # by walking the list of them.
   @limit 3.0
 
   @cases [
@@ -32,7 +36,12 @@ defmodule Tincture.Layout.LayoutGrowthTest do
     :document_one_page,
     :document_every_page,
     :hyphenated_document,
-    :pages_one_by_one
+    :pages_one_by_one,
+    :table,
+    :tagged_table,
+    :cjk_measured,
+    :cjk_page,
+    :cjk_export
   ]
 
   for name <- @cases do
@@ -100,6 +109,20 @@ defmodule Tincture.Layout.LayoutGrowthTest do
 
   defp input(:from_tokens, words), do: RichText.from_runs(input(:from_runs, words)).tokens
   defp input(:pages_one_by_one, words), do: List.duplicate(rich(400), div(words, 400))
+
+  # One row for eight words: 500 rows, then 1,000.
+  defp input(name, words) when name in [:table, :tagged_table] do
+    for i <- 1..div(words, 8), do: ["Item #{i}", "The description of an item", "2", "#{i}.00"]
+  end
+
+  defp input(:cjk_export, words) do
+    pdf = LargeFont.register(Tincture.new(), "CJK", words)
+    pdf |> Tincture.set_font("CJK", 11) |> Tincture.text_at(50, 700, LargeFont.text(words))
+  end
+
+  defp input(name, words) when name in [:cjk_measured, :cjk_page],
+    do: {LargeFont.register(Tincture.new(), "CJK", words), LargeFont.text(words)}
+
   defp input(_name, words), do: rich(words)
 
   defp rich(words), do: RichText.from_plain(text(words), font: "Times-Roman", size: 11)
@@ -150,4 +173,19 @@ defmodule Tincture.Layout.LayoutGrowthTest do
       Tincture.add_page(pdf)
     end)
   end
+
+  defp lay_out(:table, rows), do: Table.render(Tincture.new(), 50, 800, :auto, rows)
+
+  defp lay_out(:tagged_table, rows),
+    do: Table.render(Tincture.new(), 50, 800, :auto, rows, header_rows: 1, tag: true)
+
+  defp lay_out(:cjk_measured, {pdf, text}),
+    do: pdf |> Context.from_pdf() |> Context.text_width("CJK", 11, text)
+
+  defp lay_out(:cjk_page, {pdf, text}) do
+    rich = RichText.from_plain(text, font: "CJK", size: 11, context: Context.from_pdf(pdf))
+    Tincture.text_paragraph(pdf, 50, 700, rich, 450)
+  end
+
+  defp lay_out(:cjk_export, pdf), do: Tincture.export(pdf)
 end

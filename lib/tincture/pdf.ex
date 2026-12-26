@@ -1266,7 +1266,7 @@ defmodule Tincture.PDF do
   defp parse_embedded_font_metadata(:ttf, data) do
     with true <- ttf_signature?(data),
          {:ok, ttf_metrics} <- TTF.parse_basic_tables(data) do
-      {:ok, %{ttf_metrics: ttf_metrics}}
+      {:ok, %{ttf_metrics: with_widths_by_id(ttf_metrics)}}
     else
       _ -> :error
     end
@@ -1274,12 +1274,17 @@ defmodule Tincture.PDF do
 
   defp parse_embedded_font_metadata(:otf, <<"OTTO", _::binary>> = data) do
     case TTF.parse_basic_tables(data) do
-      {:ok, ttf_metrics} -> {:ok, %{ttf_metrics: ttf_metrics}}
+      {:ok, ttf_metrics} -> {:ok, %{ttf_metrics: with_widths_by_id(ttf_metrics)}}
       :error -> {:ok, %{}}
     end
   end
 
   defp parse_embedded_font_metadata(:otf, _data), do: :error
+
+  # The widths a second time, as a tuple, for `Tincture.Font.Context` to look up
+  # by glyph ID. `advance_widths` stays a list, as its published type says.
+  defp with_widths_by_id(%{advance_widths: widths} = ttf_metrics),
+    do: Map.put(ttf_metrics, :advance_widths_by_id, List.to_tuple(widths))
 
   # A font with no cmap data the library reads cannot draw any character
   # correctly: glyphs are chosen as glyph = code, and widths with them. So it

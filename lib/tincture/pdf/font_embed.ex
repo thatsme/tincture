@@ -487,9 +487,10 @@ defmodule Tincture.PDF.FontEmbed do
       |> MapSet.to_list()
       |> Enum.filter(&(is_integer(&1) and &1 >= 0 and &1 < num_glyphs))
 
+    # Looked up by glyph ID for every glyph used, so a tuple.
     do_expand_ttf_composite_glyph_ids(
       glyf_table,
-      glyph_offsets,
+      List.to_tuple(glyph_offsets),
       num_glyphs,
       MapSet.new(initial_glyph_ids),
       initial_glyph_ids
@@ -553,11 +554,11 @@ defmodule Tincture.PDF.FontEmbed do
   end
 
   defp glyph_data_for_id(glyf_table, glyph_offsets, glyph_id)
-       when is_binary(glyf_table) and is_list(glyph_offsets) and is_integer(glyph_id) and
-              glyph_id >= 0 do
-    case Enum.at(glyph_offsets, glyph_id) do
+       when is_binary(glyf_table) and is_tuple(glyph_offsets) and is_integer(glyph_id) and
+              glyph_id >= 0 and glyph_id + 1 < tuple_size(glyph_offsets) do
+    case elem(glyph_offsets, glyph_id) do
       start_offset when is_integer(start_offset) ->
-        case Enum.at(glyph_offsets, glyph_id + 1) do
+        case elem(glyph_offsets, glyph_id + 1) do
           end_offset
           when is_integer(end_offset) and start_offset >= 0 and end_offset >= start_offset and
                  end_offset <= byte_size(glyf_table) ->
@@ -1085,6 +1086,8 @@ defmodule Tincture.PDF.FontEmbed do
     %{cmap_by_code: cmap, advance_widths: widths, units_per_em: units_per_em} =
       Map.fetch!(embedded_font, :ttf_metrics)
 
+    widths = List.to_tuple(widths)
+
     codes
     |> Enum.map(fn {unit, code} ->
       character = unit |> unit_characters() |> hd()
@@ -1275,7 +1278,7 @@ defmodule Tincture.PDF.FontEmbed do
     case Map.get(embedded_font, :ttf_metrics) do
       %{advance_widths: advance_widths, units_per_em: units_per_em}
       when is_list(advance_widths) and is_integer(units_per_em) and units_per_em > 0 ->
-        width_for_glyph_id(advance_widths, 0, units_per_em)
+        width_for_glyph_id(List.to_tuple(advance_widths), 0, units_per_em)
 
       _ ->
         600
@@ -1737,7 +1740,8 @@ defmodule Tincture.PDF.FontEmbed do
       when is_list(advance_widths) and advance_widths != [] and is_integer(units_per_em) and
              units_per_em > 0 ->
         default_glyph_id = missing_width_glyph_id(ttf_metrics)
-        " /MissingWidth #{width_for_glyph_id(advance_widths, default_glyph_id, units_per_em)}"
+        widths = List.to_tuple(advance_widths)
+        " /MissingWidth #{width_for_glyph_id(widths, default_glyph_id, units_per_em)}"
 
       _ ->
         ""
@@ -1803,11 +1807,12 @@ defmodule Tincture.PDF.FontEmbed do
       %{advance_widths: advance_widths, units_per_em: units_per_em} = ttf_metrics
       when is_list(advance_widths) and is_integer(units_per_em) and units_per_em > 0 ->
         cmap_by_code = Map.get(ttf_metrics, :cmap_by_code, %{})
+        widths = List.to_tuple(advance_widths)
 
         first_char..last_char
         |> Enum.map_join(" ", fn char_code ->
           glyph_id = glyph_id_for_char_code(char_code, cmap_by_code)
-          width = width_for_glyph_id(advance_widths, glyph_id, units_per_em)
+          width = width_for_glyph_id(widths, glyph_id, units_per_em)
           Integer.to_string(width)
         end)
 
@@ -1823,15 +1828,15 @@ defmodule Tincture.PDF.FontEmbed do
     end
   end
 
+  # The widths are a tuple, since a font of N glyphs is looked up in up to N
+  # times: each caller converts the list of the metrics once.
   defp width_for_glyph_id(advance_widths, glyph_id, units_per_em)
-       when is_list(advance_widths) and is_integer(glyph_id) and glyph_id >= 0 do
-    case Enum.fetch(advance_widths, glyph_id) do
-      {:ok, raw_width} when is_integer(raw_width) and raw_width >= 0 ->
-        max(0, round(raw_width * 1000 / units_per_em))
+       when is_tuple(advance_widths) and is_integer(glyph_id) and glyph_id >= 0 do
+    raw_width = if glyph_id < tuple_size(advance_widths), do: elem(advance_widths, glyph_id)
 
-      _ ->
-        600
-    end
+    if is_integer(raw_width) and raw_width >= 0,
+      do: max(0, round(raw_width * 1000 / units_per_em)),
+      else: 600
   end
 
   defp default_embedded_widths(first_char, last_char) do

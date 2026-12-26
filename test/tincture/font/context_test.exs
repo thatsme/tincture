@@ -13,6 +13,7 @@ defmodule Tincture.Font.ContextTest do
 
   alias Tincture.Font
   alias Tincture.Font.Context
+  alias Tincture.Test.LargeFont
   alias Tincture.Test.MeasurableFont
 
   setup do
@@ -53,6 +54,24 @@ defmodule Tincture.Font.ContextTest do
       # zero-outline glyphs would make every measured line too short.
       assert Context.text_width(context, "Probe", 10, "A B") ==
                Context.text_width(context, "Probe", 10, "AB") + 3.0
+    end
+
+    test "measures the same from metrics that hold the widths only as a list" do
+      pdf = LargeFont.register(Tincture.new(), "CJK", 50)
+      metrics = pdf.embedded_fonts["CJK"].ttf_metrics
+      assert is_list(metrics.advance_widths)
+
+      listed = Map.delete(metrics, :advance_widths_by_id)
+      assert map_size(listed) == map_size(metrics) - 1
+
+      text = LargeFont.text(50)
+      by_hand = %Context{embedded: %{"CJK" => %{ttf_metrics: listed}}}
+      # 50 characters are glyphs 2 to 51, in seven phrases with six spaces.
+      units =
+        Enum.sum(Enum.map(2..51, &LargeFont.advance_units/1)) + 6 * LargeFont.advance_units(1)
+
+      assert Context.text_width(by_hand, "CJK", 10, text) == units * 10 / 1000
+      assert Context.text_width(Context.from_pdf(pdf), "CJK", 10, text) == units * 10 / 1000
     end
 
     test "is not the fallback estimate in disguise", %{context: context} do

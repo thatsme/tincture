@@ -634,13 +634,15 @@ currently holds everything at once. What that costs is measured in
   | 1,000 pages, one `render/4` call each, embedded font | 337–342 s (0.4.0) | 69 s |
 
   CI checks that twice the text does not take three times the work or the
-  memory, in each function that lays out text.
+  memory, in each function that lays out text, and the same for the rows of a
+  table and for text in a font with many glyphs. Tables and such fonts were
+  corrected after 0.5.8
+  ([design](https://github.com/thatsme/tincture/blob/main/docs/design/lookup-and-table-time.md)).
 - **Known limits: page results and tables.** `render_document/4` returns, for
   every page, all the text after it, so its memory grows with the square of
   the page count; a document of many hundreds of pages is better built page by
-  page. `Layout.Table.render/6` takes more than twice as long for twice the
-  rows, when one call draws very many. Its cells do not wrap, and a table does
-  not continue on the next page.
+  page. The cells of `Layout.Table.render/6` do not wrap, and a table does not
+  continue on the next page.
 
 ## 10. Reading PDFs
 

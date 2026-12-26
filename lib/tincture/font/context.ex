@@ -206,7 +206,8 @@ defmodule Tincture.Font.Context do
   end
 
   defp embedded_text_width(ttf_metrics, size, text) do
-    %{advance_widths: advance_widths, units_per_em: units_per_em} = ttf_metrics
+    units_per_em = ttf_metrics.units_per_em
+    advance_widths = advance_widths_by_id(ttf_metrics)
     cmap_by_code = Map.get(ttf_metrics, :cmap_by_code, %{})
     gpos_pair_kerns = Map.get(ttf_metrics, :gpos_pair_kerns, %{})
     codepoints = String.to_charlist(text)
@@ -219,6 +220,13 @@ defmodule Tincture.Font.Context do
 
     units * size / units_per_em
   end
+
+  # The advance widths as a tuple. The metrics hold them as a list, in which
+  # finding a glyph's width takes time in proportion to its glyph ID: tens of
+  # thousands of steps for each character in a large CJK font. A registered font
+  # has the tuple already; metrics that were put into a context by hand may not.
+  defp advance_widths_by_id(%{advance_widths_by_id: widths}) when is_tuple(widths), do: widths
+  defp advance_widths_by_id(%{advance_widths: widths}), do: List.to_tuple(widths)
 
   @doc """
   The GPOS kerning adjustment between two codepoints, in font design units.
@@ -267,7 +275,7 @@ defmodule Tincture.Font.Context do
   defp total_pair_kerning_units(_codepoints, _gpos_pair_kerns), do: 0
 
   defp variation_aware_width_units(codepoints, ttf_metrics, advance_widths, cmap_by_code)
-       when is_list(codepoints) and is_map(ttf_metrics) and is_list(advance_widths) and
+       when is_list(codepoints) and is_map(ttf_metrics) and is_tuple(advance_widths) and
               is_map(cmap_by_code) do
     cmap_non_default_uvs = Map.get(ttf_metrics, :cmap_non_default_uvs, %{})
 
@@ -433,10 +441,12 @@ defmodule Tincture.Font.Context do
     end
   end
 
-  defp glyph_width_for_id(advance_widths, glyph_id) do
-    case Enum.fetch(advance_widths, glyph_id) do
-      {:ok, width} when is_integer(width) and width >= 0 -> width
+  defp glyph_width_for_id(advance_widths, glyph_id) when glyph_id < tuple_size(advance_widths) do
+    case elem(advance_widths, glyph_id) do
+      width when is_integer(width) and width >= 0 -> width
       _other -> @missing_glyph_width
     end
   end
+
+  defp glyph_width_for_id(_advance_widths, _glyph_id), do: @missing_glyph_width
 end

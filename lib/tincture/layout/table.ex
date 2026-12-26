@@ -204,7 +204,7 @@ defmodule Tincture.Layout.Table do
   end
 
   defp draw_rows(pdf, indexed_rows, layout) do
-    Enum.reduce(indexed_rows, pdf, fn {row, row_index}, acc_pdf ->
+    PDF.append_each(pdf, indexed_rows, fn {row, row_index}, acc_pdf ->
       maybe_tag(acc_pdf, layout.tag?, :tr, [], &draw_row(&1, row, row_index, layout))
     end)
   end

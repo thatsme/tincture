@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Large tables, and text in large fonts, take less time.** Nothing else changes: every
+document comes out as it did in 0.5.8, byte for byte
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/lookup-and-table-time.md)).
+
+### Fixed
+
+- **`Layout.Table.render/6`** takes time that grows with its rows. Twice the rows took
+  four times as long. A table of 5,000 rows is drawn in 0.07 s instead of 6.8 s, one of
+  20,000 rows in 0.21 s instead of 116 s, and a tagged one of 5,000 rows in 0.11 s
+  instead of 71 s.
+- **Text in an embedded font with many glyphs**, such as a Japanese one, is measured in
+  time that does not depend on where in the font its glyphs are. A page of Japanese in a
+  font of 24,411 glyphs is laid out in 9 ms instead of 30 ms, and exported in 76 ms
+  instead of 103 ms. Latin text gains little.
+
 ## [0.5.8] — 2026-12-24
 
 **Ten corrections in text boxes, page templates and tables.** Text stands inside its
