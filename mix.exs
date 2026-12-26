@@ -145,13 +145,20 @@ defmodule Tincture.MixProject do
       extras: [
         "README.md",
         "docs/guides/electronic-invoices.md",
+        "docs/guides/many-documents.md",
         "docs/architecture.md",
         "CHANGELOG.md",
         "ROADMAP.md",
         "NOTICE",
         "LICENSE"
       ],
-      groups_for_extras: [Guides: ["docs/guides/electronic-invoices.md", "docs/architecture.md"]],
+      groups_for_extras: [
+        Guides: [
+          "docs/guides/electronic-invoices.md",
+          "docs/guides/many-documents.md",
+          "docs/architecture.md"
+        ]
+      ],
       source_ref: "v#{@version}",
       source_url: @source_url,
       # Mermaid is rendered client-side; ExDoc ships no diagram support itself.
