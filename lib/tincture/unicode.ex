@@ -77,7 +77,11 @@ defmodule Tincture.Unicode do
   def join_control_codepoint?(0x2060), do: true
   def join_control_codepoint?(_codepoint), do: false
 
+  # No combining mark is below U+0300, and most text is.
   @spec combining_mark_codepoint?(integer()) :: boolean()
+  def combining_mark_codepoint?(codepoint) when is_integer(codepoint) and codepoint < 0x0300,
+    do: false
+
   def combining_mark_codepoint?(codepoint)
       when is_integer(codepoint) and codepoint >= 0x0300 and codepoint <= 0x036F,
       do: true

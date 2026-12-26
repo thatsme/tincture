@@ -16,6 +16,35 @@ defmodule Tincture.UnicodeTest do
     refute Unicode.default_ignorable?(0x110000)
   end
 
+  # The regular expression follows the Unicode tables of the OTP it runs on, so
+  # this is to be run on each version that CI has.
+  test "combining_mark_codepoint?/1 answers for every code point as through 0.5.8" do
+    different =
+      0..0x10FFFF
+      |> Stream.chunk_every(0x10000)
+      |> Task.async_stream(
+        fn codepoints ->
+          Enum.reject(codepoints, &(Unicode.combining_mark_codepoint?(&1) == mark_in_058?(&1)))
+        end,
+        timeout: 60_000
+      )
+      |> Enum.flat_map(fn {:ok, codepoints} -> codepoints end)
+
+    assert different == []
+    refute Unicode.combining_mark_codepoint?(-1)
+    refute Unicode.combining_mark_codepoint?(nil)
+  end
+
+  @blocks [0x0300..0x036F, 0x1AB0..0x1AFF, 0x1DC0..0x1DFF, 0x20D0..0x20FF, 0xFE20..0xFE2F]
+
+  defp mark_in_058?(codepoint) do
+    Enum.any?(@blocks, &(codepoint in &1)) or
+      Regex.match?(~r/^\p{M}$/u, <<codepoint::utf8>>)
+  rescue
+    # A surrogate has no UTF-8 form.
+    ArgumentError -> false
+  end
+
   test "zero_advance_codepoint?/1 returns true for variation selectors" do
     assert Unicode.zero_advance_codepoint?(0xFE0F)
     assert Unicode.zero_advance_codepoint?(0xE0100)
