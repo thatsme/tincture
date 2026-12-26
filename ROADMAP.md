@@ -575,8 +575,25 @@ dependency.
 
 Separately, `export/1` builds the entire document in memory. A streaming
 export would bound memory for large documents — a thousand-page statement run
-currently holds everything at once. What that costs is measured in
-[9](#9-operability).
+currently holds everything at once. Measured after 0.5.9, with pages of 400
+words in one embedded font, on one machine with OTP 28:
+
+| | 100 pages | 1,000 pages | 10,000 pages |
+|---|---|---|---|
+| The document before export | 6.6 MB | 59 MB | 583 MB |
+| Peak that export adds | 27 MB | 107 MB | 1.4 GB |
+| Export | 0.10 s | 1.3 s | 18 s |
+| of it, garbage collection | 37% | 50% | 65% |
+| The file | 0.5 MB | 5.1 MB | 50 MB |
+
+In proportion to 1,000 pages, 10,000 would take 13 s and add 1.1 GB. The
+figures in its column are measured, in one run each, and are higher because the garbage
+collector goes through the whole document again and again. It is the document that
+takes the memory, about 59 KB a page against 5 KB in the file, so a streaming
+export has to let go of finished pages. It **waits for someone who needs it**.
+What was tried without it is in
+[the design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md),
+and an earlier measurement, of longer pages, in [9](#9-operability).
 
 ## 9. Operability
 

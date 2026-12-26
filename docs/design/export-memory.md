@@ -1,6 +1,6 @@
 # Memory and time of export
 
-Status: step 1 to be made, step 2 an experiment.
+Status: step 1 **implemented**, not yet released. Step 2 measured and **dropped**.
 
 Exporting 1,000 pages takes 13 times as long as 100 pages. The output is not to
 change, and no option is added.
@@ -40,6 +40,18 @@ characters is made.
 - `used_char_codes_by_font/1`, `texts_by_font/1`, `unicode_text_by_font/1` and
   `font_names_from_operations/1` stay, with the same results.
 
+Measured, 0.5.9 against step 1:
+
+| | 100 pages | 1,000 pages |
+|---|---|---|
+| Export | 148 → 99 ms | 1,973 → 1,259 ms |
+| of it, garbage collection | 63 → 37 ms | 1,024 → 635 ms |
+| Peak that export adds, whole VM | 27 → 27 MB | 208 → 107 MB |
+
+The walk takes 38 ms at 1,000 pages. 3,000 random documents with TrueType and
+OpenType fonts, fields, form XObjects and turned text came out the same, byte for
+byte, and those with text that is not valid UTF-8 were refused with the same message.
+
 ## Step 2, an experiment: a process for each page
 
 Each page's content stream is built and compressed in a process of its own, so that its
@@ -55,3 +67,40 @@ It has to keep these:
   process and no message behind.
 
 It is kept only if it clearly wins both in time and in peak memory.
+
+### What was measured
+
+Measured on top of step 1, at 1,000 pages. Of the 1.1 s that the pages take, building
+the text takes 0.67 s, compressing it 0.29 s and collecting the resources 0.1 s, each
+with the garbage collection that falls in it. With the document off the heap they take
+0.26, 0.26 and 0.03 s: more than half of the time to build the text is garbage
+collection, and compression causes next to none.
+
+| | Export | Peak that export adds |
+|---|---|---|
+| Without processes | 1,259 ms | 107 MB |
+| One page at a time | 812 ms | 102 MB |
+| Two at a time | 538 ms | 102 MB |
+| Four at a time | 436 ms | 102 MB |
+| One for each of 16 schedulers | 345 ms | 94 MB |
+
+Starting the processes and copying the operations to them takes 75 to 91 ms of that.
+At 100 pages the export takes 99, 88 and 36 ms without processes, with one and with
+16, and the peak is 27 MB in all three. At 10 pages it takes 12, 12 and 8 ms, and a
+single page takes the same.
+
+### Why it was dropped
+
+It wins in time and not in memory. The peak is reached when the garbage collector
+copies the document itself, which a process for each page does not change: the document
+stays where it is.
+
+It would also have a cost of its own. An application that makes documents in parallel
+already uses its cores, and an export that takes all of them slows the others; how much
+was not measured. The duration in a page's telemetry span would be the time spent
+waiting for the page, and not the time it took to build. The order of the spans and the
+way errors reach the caller were written for the experiment, and not tested further.
+
+The time is there to be had if a long document must be exported faster. What limits
+memory is the size of the document, which only a streaming export changes
+([roadmap](https://github.com/thatsme/tincture/blob/main/ROADMAP.md#8-file-size-and-streaming)).
