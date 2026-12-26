@@ -95,8 +95,8 @@ more.
 
 ## When it is not worth it
 
-- **A few documents.** Registering the two fonts takes about 45 ms, once for
-  each document.
+- **A few documents.** Registering the two fonts takes about 28 ms for each
+  document, and about 50 ms for the first one after the VM starts.
 - **A new font each time**, such as one that each customer uploads. There is
   nothing to share, and each one put in `:persistent_term` would stay there.
 - **The standard 14 fonts.** They are not registered, so there is no file to
