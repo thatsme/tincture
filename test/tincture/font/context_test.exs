@@ -74,6 +74,27 @@ defmodule Tincture.Font.ContextTest do
       assert Context.text_width(Context.from_pdf(pdf), "CJK", 10, text) == units * 10 / 1000
     end
 
+    test "adds the kerning of each pair of neighbours, and of no others", %{pdf: pdf} do
+      metrics = pdf.embedded_fonts["Probe"].ttf_metrics
+      kerns = %{{?A, ?B} => -50, {?B, ?A} => 20, {?B, ?B} => -7}
+
+      kerned = %Context{
+        embedded: %{"Probe" => %{ttf_metrics: %{metrics | gpos_pair_kerns: kerns}}}
+      }
+
+      # At 1000 points a unit is a point. A is 700 wide and B 900.
+      for {text, units} <- [
+            {"", 0},
+            {"A", 700},
+            {"AB", 1550},
+            {"ABA", 2270},
+            {"ABBA", 3163},
+            {"AA", 1400}
+          ] do
+        assert Context.text_width(kerned, "Probe", 1000, text) == units
+      end
+    end
+
     test "is not the fallback estimate in disguise", %{context: context} do
       # The estimate for an unmeasurable font is 0.6 * size per character. If
       # that were being returned here the earlier exact assertions would be

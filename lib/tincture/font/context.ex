@@ -265,15 +265,17 @@ defmodule Tincture.Font.Context do
 
   defp total_pair_kerning_units(codepoints, gpos_pair_kerns)
        when is_list(codepoints) and is_map(gpos_pair_kerns) and map_size(gpos_pair_kerns) > 0 do
-    codepoints
-    |> Enum.chunk_every(2, 1, :discard)
-    |> Enum.reduce(0, fn
-      [left, right], acc -> acc + pair_kerning_units(left, right, gpos_pair_kerns)
-      _other, acc -> acc
-    end)
+    add_pair_kerning_units(codepoints, gpos_pair_kerns, 0)
   end
 
   defp total_pair_kerning_units(_codepoints, _gpos_pair_kerns), do: 0
+
+  defp add_pair_kerning_units([left | [right | _] = rest], gpos_pair_kerns, units) do
+    units = units + pair_kerning_units(left, right, gpos_pair_kerns)
+    add_pair_kerning_units(rest, gpos_pair_kerns, units)
+  end
+
+  defp add_pair_kerning_units(_last_or_none, _gpos_pair_kerns, units), do: units
 
   defp variation_aware_width_units(codepoints, ttf_metrics, advance_widths, cmap_by_code)
        when is_list(codepoints) and is_map(ttf_metrics) and is_tuple(advance_widths) and
