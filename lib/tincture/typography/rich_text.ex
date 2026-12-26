@@ -211,20 +211,31 @@ defmodule Tincture.Typography.RichText do
   """
   @spec remeasure(t(), Context.t()) :: t()
   def remeasure(%__MODULE__{} = rich, %Context{} = context) do
-    %__MODULE__{rich | tokens: Enum.map(rich.tokens, &remeasure_token(&1, context))}
+    %__MODULE__{rich | tokens: measure_tokens(rich.tokens, context)}
   end
 
-  defp remeasure_token(%Word{} = token, context) do
-    {width, measured?} = measure(token.text, token.font, token.size, context)
-    %Word{token | width: width, measured?: measured?}
+  # Text repeats its words, so each is measured once in a font and size. What was
+  # measured is known for this one pass and no longer: in another document the
+  # same font name can stand for another font.
+  defp measure_tokens(tokens, context) do
+    {tokens, _known} = Enum.map_reduce(tokens, %{}, &measure_token(&1, &2, context))
+    tokens
   end
 
-  defp remeasure_token(%Space{} = token, context) do
-    {width, measured?} = measure(token.text, token.font, token.size, context)
-    %Space{token | width: width, measured?: measured?}
-  end
+  defp measure_token(%Break{} = token, known, _context), do: {token, known}
 
-  defp remeasure_token(%Break{} = token, _context), do: token
+  defp measure_token(%kind{} = token, known, context) when kind in [Word, Space] do
+    key = {token.font, token.size, token.text}
+
+    case known do
+      %{^key => {width, measured?}} ->
+        {%{token | width: width, measured?: measured?}, known}
+
+      _new ->
+        {width, measured?} = measured = measure(token.text, token.font, token.size, context)
+        {%{token | width: width, measured?: measured?}, Map.put(known, key, measured)}
+    end
+  end
 
   @doc """
   Rebuild rich text from tokens, such as the tokens of laid-out lines.
@@ -273,10 +284,10 @@ defmodule Tincture.Typography.RichText do
   defp tokenize_runs(runs, context) do
     {tokens, current_word} =
       Enum.reduce(runs, {[], nil}, fn run, {acc_tokens, acc_word} ->
-        tokenize_run(run, acc_tokens, acc_word, context)
+        tokenize_run(run, acc_tokens, acc_word)
       end)
 
-    tokens |> maybe_emit_word(current_word, context) |> Enum.reverse()
+    tokens |> maybe_emit_word(current_word) |> Enum.reverse() |> measure_tokens(context)
   end
 
   defp tokens_to_runs(tokens) do
@@ -322,20 +333,20 @@ defmodule Tincture.Typography.RichText do
   defp maybe_emit_run(runs, nil), do: runs
   defp maybe_emit_run(runs, %Run{} = run), do: [run | runs]
 
-  # Tokens are collected last first, and a word is measured once, when it is
-  # complete: both keep the work proportional to the text.
+  # Tokens are collected last first, and measured when all are complete: both keep
+  # the work proportional to the text.
   # credo:disable-for-next-line /^Elixir\.Credo\.Check\.Refactor\.(ABCSize|CyclomaticComplexity)$/
-  defp tokenize_run(%Run{} = run, tokens, current_word, context) do
+  defp tokenize_run(%Run{} = run, tokens, current_word) do
     run.text
     |> String.to_charlist()
     |> Enum.reduce({tokens, current_word}, fn ch, {acc_tokens, acc_word} ->
       cond do
         ch == ?\n ->
-          {[%Break{} | maybe_emit_word(acc_tokens, acc_word, context)], nil}
+          {[%Break{} | maybe_emit_word(acc_tokens, acc_word)], nil}
 
         ch == ?\s or ch == ?\t ->
-          space = space_token(<<ch::utf8>>, run, context)
-          {[space | maybe_emit_word(acc_tokens, acc_word, context)], nil}
+          space = space_token(<<ch::utf8>>, run)
+          {[space | maybe_emit_word(acc_tokens, acc_word)], nil}
 
         true ->
           case acc_word do
@@ -347,45 +358,31 @@ defmodule Tincture.Typography.RichText do
               if same_style?(word, run) do
                 {acc_tokens, %Word{word | text: [ch | word.text]}}
               else
-                {maybe_emit_word(acc_tokens, word, context), word_token(ch, run)}
+                {maybe_emit_word(acc_tokens, word), word_token(ch, run)}
               end
           end
       end
     end)
   end
 
-  defp maybe_emit_word(tokens, nil, _context), do: tokens
+  defp maybe_emit_word(tokens, nil), do: tokens
 
-  defp maybe_emit_word(tokens, %Word{text: reversed} = word, context) do
-    text = reversed |> Enum.reverse() |> List.to_string()
-    [remeasure_token(%Word{word | text: text}, context) | tokens]
+  defp maybe_emit_word(tokens, %Word{text: reversed} = word) do
+    [%Word{word | text: reversed |> Enum.reverse() |> List.to_string()} | tokens]
   end
 
-  # The word being read holds its characters last first; maybe_emit_word/3
+  # The word being read holds its characters last first; maybe_emit_word/2
   # makes the string.
   defp word_token(ch, %Run{} = run) do
     %Word{text: [ch], font: run.font, size: run.size, style: run.style}
   end
 
-  defp space_token(text, %Run{} = run, context) do
-    {width, measured?} = width(text, run, context)
-
-    %Space{
-      text: text,
-      font: run.font,
-      size: run.size,
-      style: run.style,
-      width: width,
-      measured?: measured?
-    }
+  defp space_token(text, %Run{} = run) do
+    %Space{text: text, font: run.font, size: run.size, style: run.style}
   end
 
   defp same_style?(%Word{} = word, %Run{} = run) do
     word.font == run.font and word.size == run.size and word.style == run.style
-  end
-
-  defp width(text, %Run{} = run, context) do
-    measure(text, run.font, run.size, context)
   end
 
   defp measure(text, font, size, %Context{} = context) do

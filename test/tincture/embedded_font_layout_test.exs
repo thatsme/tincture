@@ -168,6 +168,72 @@ defmodule Tincture.EmbeddedFontLayoutTest do
     end
   end
 
+  describe "a font name that is another font in another document" do
+    setup %{pdf: pdf} do
+      other =
+        Tincture.new()
+        |> Tincture.page_size(:a4)
+        |> Tincture.register_ttf_font("Probe", "examples/fonts/LiberationSans-Regular.ttf")
+        |> Tincture.add_page()
+
+      # Each word comes more than once, so that its width is one already found.
+      text = String.duplicate("AB BA ", 20)
+      built = RichText.from_plain(text, font: "Probe", size: 10, context: Context.from_pdf(pdf))
+      {:ok, other: other, text: text, built: built}
+    end
+
+    test "text has the widths of the document it is laid out in", context do
+      %{other: other, text: text, built: built} = context
+      there = Context.from_pdf(other)
+      assert hd(built.tokens).width == 16.0
+
+      remeasured = RichText.remeasure(built, there)
+      assert Enum.map(remeasured.tokens, & &1.width) == widths(remeasured, there)
+      refute hd(remeasured.tokens).width == 16.0
+
+      # As if it had been built for that document, in each way to lay it out.
+      own = RichText.from_plain(text, font: "Probe", size: 10, context: there)
+      assert remeasured.tokens == own.tokens
+
+      paragraph = &Tincture.text_paragraph(other, 50, 700, &1, 100, align: :justified).pages
+      assert paragraph.(built) == paragraph.(own)
+
+      assert Box.flow_text(other, 50, 700, 100, 300, built) ==
+               Box.flow_text(other, 50, 700, 100, 300, own)
+    end
+
+    test "and those of the first document when it goes back", %{
+      pdf: pdf,
+      other: other,
+      built: built
+    } do
+      there_and_back =
+        built
+        |> RichText.remeasure(Context.from_pdf(other))
+        |> RichText.remeasure(Context.from_pdf(pdf))
+
+      assert there_and_back == built
+    end
+  end
+
+  test "the same word in another font or size has a width of its own", %{pdf: pdf} do
+    context = Context.from_pdf(pdf)
+    styles = [{"Probe", 10}, {"Probe", 20}, {"Helvetica", 10}, {"Probe", 10}]
+    runs = for {font, size} <- styles, do: %RichText.Run{text: "AB ", font: font, size: size}
+    rich = RichText.from_runs(runs, context: context)
+
+    assert [16.0, 32.0, helvetica, 16.0] =
+             for(%RichText.Word{width: width} <- rich.tokens, do: width)
+
+    assert helvetica == Context.text_width(context, "Helvetica", 10, "AB")
+    assert Enum.map(rich.tokens, & &1.width) == widths(rich, context)
+    assert RichText.remeasure(rich, context) == rich
+  end
+
+  # Each token measured by itself.
+  defp widths(rich, context),
+    do: Enum.map(rich.tokens, &Context.text_width(context, &1.font, &1.size, &1.text))
+
   describe "Typography.layout_paragraph/3" do
     test "refuses to lay out estimated widths" do
       # Laying these out would produce a plausible-looking but wrong paragraph.
