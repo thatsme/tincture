@@ -66,21 +66,9 @@ defmodule Tincture.PDF.FontEmbed do
     # published entry point, writes the streams as it always has.
     compress? = Keyword.get(opts, :compress, false)
 
-    used_char_codes_by_font = used_char_codes_by_font(streams)
-    texts_by_font = texts_by_font(streams)
-
-    unicode_text_by_font =
-      Enum.reduce(
-        Keyword.get(opts, :type0, MapSet.new()),
-        unicode_text_by_font(streams),
-        &Map.put(&2, &1, true)
-      )
-
-    embedded_font_names =
-      streams
-      |> Enum.flat_map(fn {_key, operations} -> font_names_from_operations(operations) end)
-      |> Enum.uniq()
-      |> Enum.filter(fn font_name -> Map.has_key?(pdf.embedded_fonts, font_name) end)
+    type0 = Keyword.get(opts, :type0, MapSet.new())
+    {drawn_font_names, usage} = font_usage(streams)
+    embedded_font_names = Enum.filter(drawn_font_names, &Map.has_key?(pdf.embedded_fonts, &1))
 
     {refs, objects, text_modes, next_object_id} =
       Enum.reduce(
@@ -88,9 +76,8 @@ defmodule Tincture.PDF.FontEmbed do
         {%{}, [], %{}, start_object_id},
         fn font_name, {acc_refs, acc_objects, acc_modes, next_id} ->
           embedded_font = Map.fetch!(pdf.embedded_fonts, font_name)
-          used_char_codes = Map.get(used_char_codes_by_font, font_name, [])
-          texts = Map.get(texts_by_font, font_name, [])
-          unicode_text? = Map.get(unicode_text_by_font, font_name, false)
+          {codes, texts} = Map.fetch!(usage, font_name)
+          unicode_text? = codes == :full_range or font_name in type0
           use_type0? = use_type0_embedded_font?(embedded_font, unicode_text?)
 
           other_characters =
@@ -111,11 +98,11 @@ defmodule Tincture.PDF.FontEmbed do
                   build_coded_font_objects(
                     embedded_font,
                     next_id,
-                    drawn_units(embedded_font, texts),
+                    drawn_units(embedded_font, Map.keys(texts)),
                     other_characters
                   )
                 else
-                  build_simple_font_objects(embedded_font, next_id, used_char_codes)
+                  build_simple_font_objects(embedded_font, next_id, sorted_codes(codes))
                 end
 
               {_ref, objects, _next, _mode} = result
@@ -219,7 +206,6 @@ defmodule Tincture.PDF.FontEmbed do
     one? = &(sequence_glyph(embedded_font, &1) != nil)
 
     texts
-    |> Enum.uniq()
     |> Enum.flat_map(&units(String.to_charlist(&1), one?))
     |> Enum.uniq()
   end
@@ -235,6 +221,78 @@ defmodule Tincture.PDF.FontEmbed do
       _ -> nil
     end
   end
+
+  # What each font draws, from one walk over the operations: the names of the
+  # fonts, in the order they are first used, and for each
+  #
+  #   {codes, texts}
+  #
+  # where `codes` has the characters from 32 to 127 as its keys, or is
+  # `:full_range` once the font draws one that is not ASCII, and `texts` has
+  # its different texts as its keys. A document draws the same words again and
+  # again, so a text that the font has drawn is not read a second time, and
+  # nothing is made for it. The walk is over the whole document, which stays in
+  # use meanwhile: what it leaves for the garbage collector costs more there
+  # than anywhere else.
+  @doc false
+  def font_usage(streams) do
+    {names, usage} =
+      for {_key, operations} <- streams, operation <- operations, reduce: {[], %{}} do
+        acc ->
+          case operation do
+            {:text_at, _x, _y, text, {font_name, _size}} ->
+              add_usage(acc, font_name, text)
+
+            {:text_at_rotated, _x, _y, _angle, text, {font_name, _size}} ->
+              add_usage(acc, font_name, text)
+
+            _ ->
+              acc
+          end
+      end
+
+    {Enum.reverse(names), usage}
+  end
+
+  defp add_usage({names, usage} = acc, font_name, text) do
+    case usage do
+      %{^font_name => {_codes, texts}} when is_map_key(texts, text) ->
+        acc
+
+      %{^font_name => {codes, texts}} ->
+        {names, %{usage | font_name => {add_codes(text, codes), Map.put(texts, text, [])}}}
+
+      _ ->
+        {[font_name | names], Map.put(usage, font_name, {add_codes(text, %{}), %{text => []}})}
+    end
+  end
+
+  # Raises what String.to_charlist/1 raises for a text that is not valid UTF-8.
+  defp add_codes(text, codes) do
+    case ascii_codes(text, codes) do
+      :other ->
+        _ = String.to_charlist(text)
+        :full_range
+
+      codes ->
+        codes
+    end
+  end
+
+  defp ascii_codes(_text, :full_range), do: :other
+  defp ascii_codes(<<>>, codes), do: codes
+  defp ascii_codes(<<code, rest::binary>>, codes) when code < 32, do: ascii_codes(rest, codes)
+
+  defp ascii_codes(<<code, rest::binary>>, codes) when code < 128 do
+    if is_map_key(codes, code),
+      do: ascii_codes(rest, codes),
+      else: ascii_codes(rest, Map.put(codes, code, []))
+  end
+
+  defp ascii_codes(_text, _codes), do: :other
+
+  defp sorted_codes(:full_range), do: []
+  defp sorted_codes(codes), do: codes |> Map.keys() |> Enum.sort()
 
   @doc false
   def texts_by_font(streams) do
@@ -258,64 +316,14 @@ defmodule Tincture.PDF.FontEmbed do
 
   @doc false
   def used_char_codes_by_font(streams) do
-    streams
-    |> Enum.flat_map(fn {_key, operations} -> operations end)
-    |> Enum.reduce(%{}, fn
-      {:text_at, _x, _y, text, {font_name, _size}}, acc ->
-        merge_used_char_codes(acc, font_name, text)
-
-      {:text_at_rotated, _x, _y, _angle_degrees, text, {font_name, _size}}, acc ->
-        merge_used_char_codes(acc, font_name, text)
-
-      _op, acc ->
-        acc
-    end)
-    |> Enum.into(%{}, fn
-      {font_name, :full_range} -> {font_name, []}
-      {font_name, set} -> {font_name, set |> Enum.sort()}
-    end)
-  end
-
-  defp merge_used_char_codes(acc, font_name, text) do
-    codepoints = String.to_charlist(text)
-
-    if Enum.any?(codepoints, &(&1 > 127)) do
-      Map.put(acc, font_name, :full_range)
-    else
-      codes = Enum.filter(codepoints, &(&1 >= 32 and &1 <= 255))
-
-      Map.update(acc, font_name, MapSet.new(codes), fn
-        :full_range ->
-          :full_range
-
-        existing ->
-          Enum.reduce(codes, existing, &MapSet.put(&2, &1))
-      end)
-    end
+    {_names, usage} = font_usage(streams)
+    Map.new(usage, fn {font_name, {codes, _texts}} -> {font_name, sorted_codes(codes)} end)
   end
 
   @doc false
   def unicode_text_by_font(streams) do
-    streams
-    |> Enum.flat_map(fn {_key, operations} -> operations end)
-    |> Enum.reduce(%{}, fn
-      {:text_at, _x, _y, text, {font_name, _size}}, acc ->
-        merge_unicode_text_usage(acc, font_name, text)
-
-      {:text_at_rotated, _x, _y, _angle_degrees, text, {font_name, _size}}, acc ->
-        merge_unicode_text_usage(acc, font_name, text)
-
-      _op, acc ->
-        acc
-    end)
-  end
-
-  defp merge_unicode_text_usage(acc, font_name, text) do
-    if Object.unicode_text?(text) do
-      Map.put(acc, font_name, true)
-    else
-      Map.put_new(acc, font_name, false)
-    end
+    {_names, usage} = font_usage(streams)
+    Map.new(usage, fn {font_name, {codes, _texts}} -> {font_name, codes == :full_range} end)
   end
 
   # The font program as it will be embedded - a subset, or the whole font

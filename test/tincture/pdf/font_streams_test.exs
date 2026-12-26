@@ -49,6 +49,85 @@ defmodule Tincture.PDF.FontStreamsTest do
     end
   end
 
+  describe "font_usage/1, the one walk behind them" do
+    test "finds what the walks for each through 0.5.9 found" do
+      :rand.seed(:exsss, {5, 9, 1})
+
+      for _ <- 1..300 do
+        streams = random_streams()
+        {names, usage} = FontEmbed.font_usage(streams)
+
+        assert names == names_in_059(streams)
+        assert FontEmbed.used_char_codes_by_font(streams) == codes_in_059(streams)
+        assert FontEmbed.unicode_text_by_font(streams) == unicode_in_059(streams)
+
+        texts = Map.new(FontEmbed.texts_by_font(streams), fn {f, t} -> {f, MapSet.new(t)} end)
+        assert Map.new(usage, fn {f, {_, t}} -> {f, MapSet.new(Map.keys(t))} end) == texts
+      end
+    end
+
+    test "raises for text that is not valid UTF-8, also after text that is not ASCII" do
+      for before <- ["a", "é"], bad <- [<<0xFF>>, "ab" <> <<0xFF>>, "é" <> <<0xFF>>] do
+        operations = for text <- [before, bad], do: {:text_at, 0, 0, text, {"F", 10}}
+        old = assert_raise UnicodeConversionError, fn -> String.to_charlist(bad) end
+
+        assert_raise UnicodeConversionError, old.message, fn ->
+          FontEmbed.font_usage([{{:page, 1}, operations}])
+        end
+      end
+    end
+  end
+
+  @texts ["", "a", "ab", "b a", "Ab~", "\x7F", "\t", "a\nb", "é", "aé", "漢字", "😀", "a\uFE0F"]
+
+  defp random_streams do
+    for page <- 1..:rand.uniform(4) do
+      operations =
+        for _ <- 1..:rand.uniform(8) do
+          font = {Enum.random(["One", "Two", "Three"]), 10}
+
+          case :rand.uniform(4) do
+            1 -> :stroke
+            2 -> {:text_at_rotated, 0, 0, 90, Enum.random(@texts), font}
+            _ -> {:text_at, 0, 0, Enum.random(@texts), font}
+          end
+        end
+
+      {{:page, page}, operations}
+    end
+  end
+
+  defp drawn_in(streams) do
+    Enum.flat_map(streams, fn {_key, operations} ->
+      Enum.flat_map(operations, fn
+        {:text_at, _, _, text, {font, _}} -> [{font, text}]
+        {:text_at_rotated, _, _, _, text, {font, _}} -> [{font, text}]
+        _ -> []
+      end)
+    end)
+  end
+
+  defp names_in_059(streams), do: streams |> drawn_in() |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+  defp characters_in_059(streams) do
+    streams
+    |> drawn_in()
+    |> Enum.group_by(&elem(&1, 0), &String.to_charlist(elem(&1, 1)))
+    |> Map.new(fn {font, characters} -> {font, Enum.concat(characters)} end)
+  end
+
+  defp unicode_in_059(streams) do
+    Map.new(characters_in_059(streams), fn {f, all} -> {f, Enum.any?(all, &(&1 > 127))} end)
+  end
+
+  defp codes_in_059(streams) do
+    Map.new(characters_in_059(streams), fn {font, all} ->
+      if Enum.any?(all, &(&1 > 127)),
+        do: {font, []},
+        else: {font, all |> Enum.filter(&(&1 >= 32)) |> Enum.uniq() |> Enum.sort()}
+    end)
+  end
+
   describe "PDF.stream_keys/1" do
     test "is the page keys, in page order" do
       pdf = Tincture.new() |> Tincture.add_page() |> Tincture.add_page() |> Tincture.set_page(1)

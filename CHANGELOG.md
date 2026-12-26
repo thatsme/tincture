@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`export/2` and `save/3`** find the characters of the embedded fonts in one pass, and
+  read a repeated word once. A document of 1,000 pages is exported in 1.3 s instead of
+  2.0 s, and adds 107 MB of memory at its peak instead of 208 MB. The output does not
+  change ([design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md)).
+
 ## [0.5.9] — 2026-12-26
 
 **Faster, with the same output.** Large tables and text in an embedded font are drawn in
