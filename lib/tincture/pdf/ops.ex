@@ -92,8 +92,8 @@ defmodule Tincture.PDF.Ops do
     case Map.get(pdf.embedded_fonts, font_name) do
       %{ttf_metrics: %{cmap_by_code: cmap}} when map_size(cmap) > 0 ->
         for codepoint <- String.to_charlist(text),
-            not Unicode.default_ignorable?(codepoint),
             Map.get(cmap, codepoint, 0) == 0,
+            not Unicode.default_ignorable?(codepoint),
             do: {font_name, codepoint}
 
       _other ->

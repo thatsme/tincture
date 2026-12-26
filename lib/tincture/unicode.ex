@@ -37,8 +37,20 @@ defmodule Tincture.Unicode do
     0xE0000..0xE0FFF
   ]
 
+  # One clause for each range, made from the list above: this is asked about
+  # every character that is measured or drawn.
   @spec default_ignorable?(integer()) :: boolean()
-  def default_ignorable?(codepoint), do: Enum.any?(@default_ignorable, &(codepoint in &1))
+  for first..last//1 <- @default_ignorable do
+    def default_ignorable?(codepoint)
+        when is_integer(codepoint) and codepoint >= unquote(first) and codepoint <= unquote(last),
+        do: true
+  end
+
+  def default_ignorable?(_codepoint), do: false
+
+  @doc false
+  @spec default_ignorable_ranges() :: [Range.t()]
+  def default_ignorable_ranges, do: @default_ignorable
 
   @spec zero_advance_codepoint?(integer()) :: boolean()
   def zero_advance_codepoint?(codepoint) when is_integer(codepoint) do

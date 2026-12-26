@@ -20,7 +20,9 @@ document comes out as it did in 0.5.8, byte for byte
 - **Text in an embedded font with many glyphs**, such as a Japanese one, is measured in
   time that does not depend on where in the font its glyphs are. A page of Japanese in a
   font of 24,411 glyphs is laid out in 9 ms instead of 30 ms, and exported in 76 ms
-  instead of 103 ms. Latin text gains little.
+  instead of 103 ms.
+- **Text in any embedded font** is laid out in about a fifth less time: 100 pages of
+  Latin text take 2.0 s instead of 2.4 s.
 
 ## [0.5.8] — 2026-12-24
 

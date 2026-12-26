@@ -163,8 +163,9 @@ defmodule Tincture.Font.Context do
     codepoints = String.to_charlist(text)
     selectors = Map.get(ttf_metrics, :cmap_var_selectors, [])
 
+    # The cmap first: it has nearly every character, which settles it.
     missing? = fn codepoint ->
-      Unicode.default_ignorable?(codepoint) and Map.get(cmap, codepoint, 0) == 0 and
+      Map.get(cmap, codepoint, 0) == 0 and Unicode.default_ignorable?(codepoint) and
         not (Unicode.variation_selector_codepoint?(codepoint) and codepoint in selectors)
     end
 

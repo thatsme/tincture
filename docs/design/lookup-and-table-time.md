@@ -2,7 +2,8 @@
 
 Status: **implemented**, not yet released.
 
-Two causes of slow documents that 0.5.3 left. The output does not change.
+Two causes of slow documents that 0.5.3 left, and a third that only takes longer than
+it should. The output does not change.
 
 ## The defects
 
@@ -49,13 +50,48 @@ the largest heap of the process.
 The tables have four columns, borders and `:auto` widths. The export of the page of
 Japanese takes 76 ms, and took 103. The other exports take what they took.
 
+## Default-ignorable characters
+
+Added after the changes above, and measured from them.
+
+`Tincture.Unicode.default_ignorable?/1` compared a character with up to 17 ranges
+through `Enum.any?/2`, when a text was measured, when it was drawn and when it was
+checked for missing glyphs. Two changes:
+
+- The function has one clause with a guard for each range, made at compile time
+  from the same list.
+- The two places that ask it look in the font's cmap first. Both conditions have to
+  hold, and the font nearly always has the character, so that settles it.
+
+100 pages of Latin text in an embedded font, on the fast cores of one machine, the
+middle one of three rounds:
+
+| | Time | of it, garbage collection | Allocated | Peak |
+|---|---|---|---|---|
+| Before | 2.44 s | 0.76 s | 615 MB | 16 MB |
+| Clauses alone | 1.97 s | 0.71 s | 591 MB | 16 MB |
+| cmap first alone | 1.96 s | 0.70 s | 591 MB | 16 MB |
+| Both | 1.97 s | 0.73 s | 591 MB | 16 MB |
+
+Each removes nearly all of the same cost, so together they save no more than one
+does. The clauses still help text whose characters the font lacks.
+
 ## What remains
 
-**Latin text in an embedded font gains little**, about 6%, since its glyph IDs are
-low. In a profile of one such page most of the time is in
-`Tincture.Unicode.default_ignorable?/1`, which compares every character with up to
-17 ranges, several times for each character. It grows with the text and no faster,
-so it is not one of these defects, and is not changed here.
+Where the time goes on those 100 pages now, from samples of the stack. None of it
+grows faster than the text, and none is changed here.
+
+| | Share of the time |
+|---|---|
+| `Unicode.combining_mark_codepoint?/1`: a regular expression for each character | 23% |
+| The rest of adding up widths, in `Font.Context` | 21% |
+| `Font.Context.total_pair_kerning_units/2`: a list of each pair of characters | 18% |
+| `Font.font_available?/1`, asked for each word | 7% |
+| `Font.Context.without_missing_default_ignorables/2` | 6% |
+
+Two costs run through all of these. Every word is measured twice, when the rich text
+is built and when it is laid out (`RichText.remeasure/2`, 45%). And garbage
+collection is 36% of the time.
 
 ## Tests
 
@@ -68,3 +104,7 @@ so it is not one of these defects, and is not changed here.
   document, and text in ten fonts with each subset option. Compared were the
   operations, the results, the structure, the exported bytes and the messages of
   the calls that are refused.
+- **Default-ignorable characters**: a test compares every code point from 0 to
+  0x10FFFF with a search of the ranges. A further 2,480 cases came out the same
+  before and after: page text, paragraphs, fields and tables in ten fonts, with 24
+  ignorable characters and 13 others, which the font has or lacks.
