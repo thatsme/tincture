@@ -29,7 +29,8 @@ covered by the test suite only)
 
 | | |
 |---|---|
-| 0.6.0 | **Signatures for Europe.** The PAdES signature format, and incremental updates, so that a document can carry more than one signature ([3](#3-digital-signatures)). An unknown option raises everywhere, as 0.5.0's warning says |
+| 0.6.0 | **Tables for real invoices.** Cells that wrap, columns aligned left, right or centre, and tables that continue on new pages with their headers repeated ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.6.0-tables.md)). An unknown option raises everywhere, as 0.5.0's warning says |
+| 0.7.0 | **Signatures for Europe.** The PAdES signature format, and incremental updates, so that a document can carry more than one signature ([3](#3-digital-signatures)) |
 
 This is the order of work, with no dates promised. Electronic invoices were
 0.5.0's subject, and nothing below was left out of them. Known defects come
@@ -92,7 +93,7 @@ with the same output
    - **4b. Object and cross-reference streams** — file size, for a document
      of many small objects.
    - **4c. Incremental updates** — what a second signature, or any later
-     stamping, depends on. Planned for 0.6.0.
+     stamping, depends on. Planned for 0.7.0.
 
    4b and 4c are grouped because both rewrite the file's byte layout and both
    collide with signing.
@@ -428,7 +429,7 @@ What remains:
   so this lands as `tincture_tsa` rather than in the core. See
   [How this is packaged](#how-this-is-packaged). What the core owes it is an
   extension point good enough to build on without reaching for internals.
-- **Incremental updates**, planned for 0.6.0, without which a document can carry only one
+- **Incremental updates**, planned for 0.7.0, without which a document can carry only one
   signature and cannot be counter-signed or amended after signing.
 - ~~**Signed archival documents.**~~ **Done** in 0.4.0. A visible signature
   field carries its own appearance, empty or with a `:label`, and an
@@ -440,7 +441,7 @@ What remains:
 - **Signing an encrypted document.** `sign/3` and `encrypt/2` refuse to be
   combined, naming the combination. The combination never produced a file in
   any release.
-- **PAdES subfilters**, planned for 0.6.0. `/adbe.pkcs7.detached` is the widely supported form;
+- **PAdES subfilters**, planned for 0.7.0. `/adbe.pkcs7.detached` is the widely supported form;
   `/ETSI.CAdES.detached` is what the European regulation names.
 
 ## 4. Colour beyond RGB
