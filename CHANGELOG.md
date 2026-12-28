@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**A paragraph with `fallback_fonts:` could run off the page, and one with `shaping:` past its
+margin; both stay in their column now.** This was so since 0.1.0, in
+`Tincture.text_paragraph/6`: a word was measured in the font that was asked for, whatever font
+drew it, and a ligature as its letters. In a standard font a Greek or Cyrillic letter has no
+width, so a Greek paragraph in Helvetica with a fallback font was a single line, however long.
+**Paragraphs with these options can break into other lines, and a document can need more
+pages.** Documents without them are written as before, byte for byte
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.13-fallback-and-ligature-widths.md)).
+
+<a id="upgrading-from-0512"></a>
+
+### Upgrading from 0.5.12
+
+- **Without `fallback_fonts:` and `shaping:`** nothing changes.
+- **With `fallback_fonts:`** a paragraph with characters from a fallback font breaks into
+  lines by the widths of the fonts that draw it. One that ran off the page gets the lines it
+  needs, and what follows it may need more room.
+- **With `shaping:`** a paragraph in a font that has ligatures can break elsewhere, and its
+  right-aligned, centred and justified lines move to where they belong.
+- **Code** needs no change: no function, option or type is different.
+
+### Fixed
+
+- **The width of a word is the width that is drawn** with `fallback_fonts:`, with `shaping:`
+  (`:latin_ligatures` or `:gsub_ligatures`) and with both, in `Tincture.text_paragraph/6`: left-
+  and right-aligned, centred, justified, rotated, hyphenated and with `bidi: :basic`.
+
+### Changed
+
+- **Paragraphs with `shaping:` take about a quarter of the time**, 8 ms a page where it was 35:
+  the ligatures of a font are looked up once for a paragraph, not for every word.
+
+### Testing
+
+- `test/tincture/measured_width_test.exs` covers fallback fonts, ligatures and both, and long
+  Greek and Cyrillic paragraphs in Helvetica.
+- `scripts/measured_width_check.py`, run by CI, asks PDFium and pdf.js where the lines of such
+  paragraphs end, and has to catch every wrong line in files laid out as through 0.5.12.
+
 ## [0.5.12] — 2026-12-28
 
 **Text is as wide on the page as it was measured, so it stays inside its margin.** Text was
@@ -53,7 +92,8 @@ many embedded fonts, ran up to a few points past its margin, and so did justifie
 
 - **In `Tincture.text_paragraph/6`, text with `fallback_fonts:` or `shaping:`** can still be
   wider or narrower than it was measured, by up to 8.6 points at size 10 in the texts tried.
-  See the [README](README.md#known-defect). A fix is planned for 0.5.13.
+  See the [README of 0.5.12](https://github.com/thatsme/tincture/blob/v0.5.12/README.md#known-defect).
+  A fix is planned for 0.5.13.
 
 ### Testing
 

@@ -29,12 +29,11 @@ covered by the test suite only)
 
 | | |
 |---|---|
-| 0.5.13 | **Fallback fonts and ligatures in paragraphs** are measured as they are drawn. Until then lines with them can miss their margin ([known defect](README.md#known-defect)) |
 | 0.6.0 | **Signatures for Europe.** The PAdES signature format, and incremental updates, so that a document can carry more than one signature ([3](#3-digital-signatures)). An unknown option raises everywhere, as 0.5.0's warning says |
 
 This is the order of work, with no dates promised. Electronic invoices were
 0.5.0's subject, and nothing below was left out of them. Known defects come
-before other work, and twelve releases have been for them.
+before other work, and thirteen releases have been for them.
 0.5.1: text in an OpenType font, and characters above U+FFFF in a TrueType
 font, are drawn with the right glyphs, on the page and in form fields.
 0.5.2: a TrueType subset holds every glyph the text draws, a character with a
@@ -71,6 +70,9 @@ although Helvetica has it.
 0.5.12: text is as wide on the page as it was measured, so right-aligned amounts stand under
 each other and lines stay inside their margin
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.12-measured-width.md)).
+0.5.13: a paragraph with fallback fonts or ligatures is measured as it is drawn, so Greek
+in Helvetica with a fallback font breaks into lines and no longer runs off the page
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.13-fallback-and-ligature-widths.md)).
 
 **Everything else, roughly in order**
 
