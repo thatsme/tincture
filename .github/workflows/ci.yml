@@ -512,6 +512,14 @@ jobs:
             test "$(grep -c '^PASS ' "tmp/glyphs/$flavour.txt")" -eq "$(ls tmp/glyphs/*.pdf | wc -l)"
           done
 
+      # Every character of the standard 14 fonts, which are not embedded, against
+      # the glyph of that name at the place that Adobe's widths give it.
+      - name: Check the standard fonts in PDFium and pdf.js
+        run: |
+          mix run scripts/standard_font_documents.exs tmp/standard-fonts
+          $CHECKS scripts/standard_font_check.py tmp/standard-fonts --self-test
+          $CHECKS scripts/standard_font_check.py tmp/standard-fonts
+
       # The text a reader copies, searches or reads aloud, form fields
       # included, must be the text in test/expected_text, in both engines.
       # The self-test breaks a document two ways and requires both caught.
