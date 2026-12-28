@@ -520,6 +520,14 @@ jobs:
           $CHECKS scripts/standard_font_check.py tmp/standard-fonts --self-test
           $CHECKS scripts/standard_font_check.py tmp/standard-fonts
 
+      # Where a text ends on the page must be where Tincture measured that it
+      # does. The documents include some laid out with the defect of 0.5.11, and
+      # every wrong line in those has to be caught.
+      - name: Check the measured widths in PDFium and pdf.js
+        run: |
+          mix run scripts/measured_width_documents.exs tmp/measured-width
+          $CHECKS scripts/measured_width_check.py tmp/measured-width
+
       # The text a reader copies, searches or reads aloud, form fields
       # included, must be the text in test/expected_text, in both engines.
       # The self-test breaks a document two ways and requires both caught.

@@ -5,6 +5,7 @@
 //   node scripts/viewer_pdfjs/pdfjs.mjs render IN.pdf OUT.png
 //   node scripts/viewer_pdfjs/pdfjs.mjs fill IN.pdf OUT.pdf NAME=VALUE [...]
 //   node scripts/viewer_pdfjs/pdfjs.mjs text IN.pdf [...]
+//   node scripts/viewer_pdfjs/pdfjs.mjs places IN.pdf
 //
 // render draws page 1 with annotations, from their appearance streams unless
 // pdf.js decides to regenerate them. fill sets field values the way the
@@ -12,6 +13,8 @@
 // pdf.js writes a new appearance. Values may use \uXXXX escapes.
 // text prints a JSON object: for each file, the text of each page, with the
 // characters as the file maps them rather than normalised.
+// places prints a JSON list for page 1: each piece of text, the x and y where it
+// starts, and its width, for scripts/measured_width_check.py.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { getDocument, AnnotationMode, version } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -87,13 +90,21 @@ async function text(inputs) {
   console.log(JSON.stringify(files));
 }
 
+async function places(input) {
+  const page = await (await open(input)).getPage(1);
+  const { items } = await page.getTextContent({ disableNormalization: true });
+  const pieces = items.map(({ str, transform, width }) => [str, transform[4], transform[5], width]);
+  console.log(JSON.stringify(pieces));
+}
+
 const [command, ...args] = process.argv.slice(2);
 
 if (command === "version") console.log(version);
 else if (command === "render") await render(args[0], args[1]);
 else if (command === "fill") await fill(args[0], args[1], args.slice(2));
 else if (command === "text") await text(args);
+else if (command === "places") await places(args[0]);
 else {
-  console.error("usage: pdfjs.mjs version | render IN OUT | fill IN OUT NAME=VALUE... | text IN...");
+  console.error("usage: pdfjs.mjs version | render IN OUT | fill IN OUT NAME=VALUE... | text IN... | places IN");
   process.exit(2);
 }
