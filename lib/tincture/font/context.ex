@@ -25,12 +25,18 @@ defmodule Tincture.Font.Context do
   ## What it measures
 
   For an embedded font: per-glyph advance widths from `hmtx`, resolved through
-  `cmap`, scaled by the font's units-per-em, with GPOS pair kerning applied and
-  Unicode variation sequences honoured. That is the same arithmetic the drawing
-  path uses, so a measured width matches what is actually rendered.
+  `cmap`, scaled by the font's units-per-em, with Unicode variation sequences
+  honoured. That is the same arithmetic the drawing path uses, so a measured
+  width matches what is actually rendered.
+
+  Text is drawn without kerning unless it is asked for, and is measured without
+  it. For text that is drawn with `kerning: :gpos`, `from_pdf/2` takes the same
+  option, and the width then includes the font's GPOS pair kerning. Through
+  0.5.11 every width included kerning.
 
   For everything else it defers to the static metrics — the standard 14 and any
-  AFM file on the configured path.
+  AFM file on the configured path. Kerning is not drawn in these fonts, and is
+  not measured.
 
   ## Name precedence
 
@@ -68,11 +74,43 @@ defmodule Tincture.Font.Context do
   Build a context from a document, carrying every font registered on it.
   """
   @spec from_pdf(map()) :: t()
-  def from_pdf(%{embedded_fonts: embedded}) when is_map(embedded) do
-    %__MODULE__{embedded: embedded}
+  def from_pdf(pdf), do: from_pdf(pdf, [])
+
+  @doc """
+  Build a context from a document, for text drawn with the given options.
+
+  ## Options
+
+    * `:kerning` — `:off` (default), or `:gpos` to measure text in an embedded
+      font with its GPOS kerning, as the same option of
+      `Tincture.text_paragraph/6` and `Tincture.text_at_with_fallback/6` draws it.
+  """
+  @spec from_pdf(map(), keyword()) :: t()
+  def from_pdf(%{embedded_fonts: embedded}, opts) when is_map(embedded) do
+    case kerning(opts) do
+      :gpos -> %__MODULE__{embedded: embedded}
+      :off -> %__MODULE__{embedded: Map.new(embedded, &without_kerning/1)}
+    end
   end
 
-  def from_pdf(_pdf), do: new()
+  def from_pdf(_pdf, opts) do
+    kerning(opts)
+    new()
+  end
+
+  defp kerning(opts) do
+    Tincture.Options.warn_unknown(opts, "Tincture.Font.Context.from_pdf/2", [:kerning])
+
+    case Keyword.get(opts, :kerning, :off) do
+      kerning when kerning in [:off, :gpos] -> kerning
+      _other -> raise ArgumentError, "kerning option must be :off or :gpos"
+    end
+  end
+
+  defp without_kerning({name, %{ttf_metrics: %{gpos_pair_kerns: _} = metrics} = font}),
+    do: {name, %{font | ttf_metrics: %{metrics | gpos_pair_kerns: %{}}}}
+
+  defp without_kerning(entry), do: entry
 
   @doc """
   Whether this context can measure the given font without falling back.

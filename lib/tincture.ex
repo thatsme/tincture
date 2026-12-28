@@ -2760,6 +2760,11 @@ defmodule Tincture do
   degrees, the paragraph is laid out as without it and then turned as a whole about
   that point, anticlockwise.
 
+  Lines are broken and aligned by the width the text is drawn with, which includes
+  kerning only with `kerning: :gpos`. With `:fallback_fonts` or `:shaping` a line can
+  be wider or narrower than it was measured: its breaks are found before the fallback
+  font or the ligature is chosen.
+
   Calling this while a path is open raises `ArgumentError`, as for
   `text_at/4`.
   """
@@ -2798,9 +2803,8 @@ defmodule Tincture do
 
     # Token widths are baked in at construction, where an embedded font cannot
     # be resolved - its metrics live on this document. Re-measure before layout.
-    rich_text = RichText.remeasure(rich_text, Context.from_pdf(pdf))
-
-    context = Context.from_pdf(pdf)
+    context = Context.from_pdf(pdf, kerning: kerning)
+    rich_text = RichText.remeasure(rich_text, context)
 
     lines =
       Typography.layout_paragraph(
@@ -2865,6 +2869,11 @@ defmodule Tincture do
     if PDF.tagged_content_open?(pdf) do
       body = %{word | text: String.trim_trailing(word.text, "-"), part: nil}
       {pdf, body_end} = draw.(body, pdf, cursor_x, line_y)
+
+      # Drawn by itself, the hyphen is kerned here with the letter before it.
+      context = Context.from_pdf(pdf, kerning: kerning)
+      width = &Context.text_width(context, word.font, word.size, &1, on_unknown: :estimate)
+      body_end = body_end + width.(word.text) - width.(body.text) - width.("-")
 
       pdf =
         PDF.with_replacement_text(pdf, "\u00AD", fn pdf ->

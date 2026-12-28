@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Text is as wide on the page as it was measured, so it stays inside its margin.** Text was
+measured with kerning and drawn without it: right-aligned text, among it amounts with "11" in
+many embedded fonts, ran up to a few points past its margin, and so did justified lines.
+**Lines can break differently now, and a document that just fits its page can need one more.**
+`Tincture.Font.Context.text_width/5` gives other widths by default, without kerning
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.12-measured-width.md)).
+
+<a id="upgrading-from-0511"></a>
+
+### Upgrading from 0.5.11
+
+- **Text in a font with kerning moves**, unless it is left-aligned and fits its line. Lines
+  that were wider than their column break earlier, so a paragraph can get a line more, and a
+  document a page. Right-aligned and centred text moves to the left, and `:auto` columns, the
+  areas of links and the bounding boxes of figures get wider. In Courier nothing changes.
+- **`Tincture.Font.Context.text_width/5` and `measure/4`** leave out kerning for a context
+  from `from_pdf/1`. Code that measures text and then draws it needs no change: the width is
+  now the one that is drawn.
+- **Code that measures text by hand and draws it with `kerning: :gpos`** builds the context
+  with `Tincture.Font.Context.from_pdf(pdf, kerning: :gpos)`.
+
+### Added
+
+- **`Tincture.Font.Context.from_pdf/2`**, with the option `:kerning`: `:off`, the default, or
+  `:gpos`, for the width of text that is drawn with `kerning: :gpos`.
+
+### Fixed
+
+- **The measured width is the drawn width** in the standard fonts, in fonts from `:afm_path`
+  and in embedded fonts: in paragraphs, `Layout.Box`, `Layout.Template`, `Layout.Table`, form
+  fields, links, figures, and for the text that follows a piece in a fallback font. In
+  Liberation Sans at size 10, "1.111,11" was measured 2.2 points too narrow, and "AVATAR" in
+  Helvetica 3.9.
+- **`kerning: :gpos` in `Tincture.text_paragraph/6`** no longer measures kerning in text in a
+  standard font, where none is drawn, and draws the kerning between an added hyphen and the
+  letter before it in tagged text.
+
+### Known defect
+
+- **In `Tincture.text_paragraph/6`, text with `fallback_fonts:` or `shaping:`** can still be
+  wider or narrower than it was measured, by up to 8.6 points at size 10 in the texts tried.
+  See the [README](README.md#known-defect). A fix is planned for 0.5.13.
+
+### Testing
+
+- `test/tincture/measured_width_test.exs` lays text out against a right margin in every way
+  the library offers, and adds up where it ends from the widths in the font files.
+- `scripts/measured_width_check.py`, run by CI, asks PDFium and pdf.js the same about finished
+  files, and has to catch the defect in files that are written with it.
+
 ## [0.5.11] — 2026-12-28
 
 **Text in the standard fonts is right with "ä", "€" and quotation marks.** Since 0.1.0,

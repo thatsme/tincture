@@ -5,8 +5,12 @@ defmodule Tincture.PDFFixtureLockTest do
   Exported with `compress: false`, each document must still be the bytes
   0.4.2 wrote for it: `<name>.sha256` was pinned before streams were
   compressed and is unchanged, so this proves compression changed nothing
-  else. The one exception is `table_layout`, pinned again in 0.5.8, which measures
-  an `:auto` column in the font of its header. Exported with the defaults, it is pinned by `<name>.compressed.sha256`.
+  else. Three were pinned again, since their layout changed. `table_layout` in
+  0.5.8, which measures an `:auto` column in the font of its header.
+  `invoice_showcase` and `bank_statement_joint_fee_interest_showcase` in 0.5.12,
+  which measures text without the kerning that is not drawn: their `:auto` columns
+  got wider, by up to 1.57 points. Decoded, both have the same text in the same
+  fonts and order as before, and only places and the widths of cells differ. Exported with the defaults, it is pinned by `<name>.compressed.sha256`.
   Both depend on the reference zlib; see `Tincture.ZlibCanaryTest`.
   """
   use ExUnit.Case
@@ -21,7 +25,7 @@ defmodule Tincture.PDFFixtureLockTest do
                read_fixture_hash!("test/fixtures/pdf/#{unquote(name)}.compressed.sha256")
     end
 
-    test "#{name} exported with compress: false keeps its 0.4.x hash" do
+    test "#{name} exported with compress: false keeps its pinned hash" do
       pdf_binary = FixtureDocuments.build(unquote(name), compress: false)
 
       assert sha256_hex(pdf_binary) ==

@@ -318,6 +318,18 @@ basic bidi. With `hyphenate: :en_gb` words are divided at the ends of lines, by
 TeX's patterns for British English, Danish, Finnish, Norwegian and Swedish; it is
 off by default, and there are no patterns for other languages.
 
+<a id="known-defect"></a>
+
+**Known defect:** in `text_paragraph/6` two options make a line wider or narrower
+than Tincture measured it, so right-aligned, centred and justified text can miss
+its margin. With `fallback_fonts:`, a character drawn in a fallback font is
+measured in the font that was asked for, where it may have no width: up to 8.6
+points off at size 10 in the texts tried, and more with more such characters in
+the line. With `shaping:` (`:latin_ligatures` or `:gsub_ligatures`), a ligature is
+measured as its letters: up to 1.9 points. A fix is planned for 0.5.13. Until
+then, a paragraph in one font that has all its characters, without `shaping:`, is
+not affected.
+
 **Fonts** — the standard 14, plus TrueType and OpenType embedding with
 **subsetting on by default**, typically 70–90% off an embedded font. Full
 `cmap`, `glyf`, `CFF`, `name` and `OS/2` parsing.

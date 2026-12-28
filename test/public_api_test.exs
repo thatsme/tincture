@@ -193,6 +193,7 @@ defmodule Tincture.PublicApiTest do
     {Tincture.Font.CFF, :parse_index_objects, 3},
     {Tincture.Font.CFF, :parse_real_number, 1},
     {Tincture.Font.Context, :from_pdf, 1},
+    {Tincture.Font.Context, :from_pdf, 2},
     {Tincture.Font.Context, :kerning_codepoint, 1},
     {Tincture.Font.Context, :measurable?, 2},
     {Tincture.Font.Context, :measure, 4},

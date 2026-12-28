@@ -2523,7 +2523,7 @@ defmodule TinctureTest do
     File.rm(ligature_path)
   end
 
-  test "text_at_with_fallback/5 applies embedded GPOS kerning to segment advance widths" do
+  test "text_at_with_fallback/5 places the next piece after a text without its GPOS kerning, which is not drawn" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av!()
 
@@ -2540,7 +2540,19 @@ defmodule TinctureTest do
            ] = pdf.operations
 
     assert_in_delta x1, 50.0, 0.001
-    assert_in_delta x2, 62.0, 0.001
+    # "A" and "V" are drawn 6.6 wide each. Through 0.5.11 the kerning of -1.2 was
+    # taken off here, although the text is drawn without it.
+    assert_in_delta x2, 63.2, 0.001
+
+    kerned =
+      Tincture.new()
+      |> Tincture.register_ttf_font("PrimaryX", primary_path)
+      |> Tincture.register_ttf_font("FallbackKerningAV", kerning_path)
+      |> Tincture.set_font("PrimaryX", 12)
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAV"], kerning: :gpos)
+
+    assert {:text_at, x3, 700, "X", {"PrimaryX", 12}} = List.last(kerned.operations)
+    assert_in_delta x3, 62.0, 0.001
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -2598,7 +2610,7 @@ defmodule TinctureTest do
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 applies embedded GPOS ValueRecord2 kerning to segment advance widths" do
+  test "text_at_with_fallback/5 places the next piece after a text without its GPOS ValueRecord2 kerning" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_value2!()
 
@@ -2615,13 +2627,27 @@ defmodule TinctureTest do
            ] = pdf.operations
 
     assert_in_delta x1, 50.0, 0.001
-    assert_in_delta x2, 62.0, 0.001
+    # "A" and "V" are drawn 6.6 wide each. Through 0.5.11 the kerning of -1.2 was
+    # taken off here, although the text is drawn without it.
+    assert_in_delta x2, 63.2, 0.001
+
+    kerned =
+      Tincture.new()
+      |> Tincture.register_ttf_font("PrimaryX", primary_path)
+      |> Tincture.register_ttf_font("FallbackKerningAVValue2", kerning_path)
+      |> Tincture.set_font("PrimaryX", 12)
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVValue2"],
+        kerning: :gpos
+      )
+
+    assert {:text_at, x3, 700, "X", {"PrimaryX", 12}} = List.last(kerned.operations)
+    assert_in_delta x3, 62.0, 0.001
 
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips malformed embedded GPOS pair-kerning subtables when coverage count mismatches pair-set count" do
+  test "text_at_with_fallback/6 skips malformed embedded GPOS pair-kerning subtables when coverage count mismatches pair-set count" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_coverage_mismatch!()
 
@@ -2630,7 +2656,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackKerningAVCoverageMismatch", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVCoverageMismatch"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVCoverageMismatch"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackKerningAVCoverageMismatch", 12}},
@@ -2642,6 +2670,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackKerningAVCoverageMismatch"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -2658,7 +2689,9 @@ defmodule TinctureTest do
           |> Tincture.register_ttf_font("PrimaryX", primary_path)
           |> Tincture.register_ttf_font("FallbackKerningAVCoverageMismatch", kerning_path)
           |> Tincture.set_font("PrimaryX", 12)
-          |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVCoverageMismatch"])
+          |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVCoverageMismatch"],
+            kerning: :gpos
+          )
 
         assert [
                  {:text_at, _x1, 700, "AV", {"FallbackKerningAVCoverageMismatch", 12}},
@@ -2672,11 +2705,14 @@ defmodule TinctureTest do
     assert log =~ "coverage_glyph_count=2"
     assert log =~ "pair_set_count=1"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips oversized embedded GPOS pair-set value records" do
+  test "text_at_with_fallback/6 skips oversized embedded GPOS pair-set value records" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_oversized!()
 
@@ -2685,7 +2721,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackKerningAVOversized", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVOversized"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVOversized"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackKerningAVOversized", 12}},
@@ -2696,11 +2734,14 @@ defmodule TinctureTest do
     assert_in_delta x2, 63.2, 0.001
     assert pdf.embedded_fonts["FallbackKerningAVOversized"].ttf_metrics.gpos_guardrail_skips == 1
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 ignores malformed embedded GPOS pair-set with truncated pair-value records" do
+  test "text_at_with_fallback/6 ignores malformed embedded GPOS pair-set with truncated pair-value records" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_truncated!()
 
@@ -2709,7 +2750,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackKerningAVTruncated", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVTruncated"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVTruncated"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackKerningAVTruncated", 12}},
@@ -2719,6 +2762,9 @@ defmodule TinctureTest do
     assert_in_delta x1, 50.0, 0.001
     assert_in_delta x2, 63.2, 0.001
     assert pdf.embedded_fonts["FallbackKerningAVTruncated"].ttf_metrics.gpos_guardrail_skips == 0
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -2735,7 +2781,9 @@ defmodule TinctureTest do
           |> Tincture.register_ttf_font("PrimaryX", primary_path)
           |> Tincture.register_ttf_font("FallbackKerningAVOversized", kerning_path)
           |> Tincture.set_font("PrimaryX", 12)
-          |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVOversized"])
+          |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVOversized"],
+            kerning: :gpos
+          )
 
         assert [
                  {:text_at, _x1, 700, "AV", {"FallbackKerningAVOversized", 12}},
@@ -2748,11 +2796,14 @@ defmodule TinctureTest do
     assert log =~ "GPOS pair-set skipped"
     assert log =~ "pair_value_count=10001"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 applies embedded GPOS kerning across zero-advance combining marks" do
+  test "text_at_with_fallback/5 places the next piece after a text with a combining mark without its GPOS kerning" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_a_combining_v!()
 
@@ -2769,13 +2820,27 @@ defmodule TinctureTest do
            ] = pdf.operations
 
     assert_in_delta x1, 50.0, 0.001
-    assert_in_delta x2, 62.0, 0.001
+    # "A" and "V" are drawn 6.6 wide each. Through 0.5.11 the kerning of -1.2 was
+    # taken off here, although the text is drawn without it.
+    assert_in_delta x2, 63.2, 0.001
+
+    kerned =
+      Tincture.new()
+      |> Tincture.register_ttf_font("PrimaryX", primary_path)
+      |> Tincture.register_ttf_font("FallbackKerningACombiningV", kerning_path)
+      |> Tincture.set_font("PrimaryX", 12)
+      |> Tincture.text_at_with_fallback(50, 700, "A\u0301VX", ["FallbackKerningACombiningV"],
+        kerning: :gpos
+      )
+
+    assert {:text_at, x3, 700, "X", {"PrimaryX", 12}} = List.last(kerned.operations)
+    assert_in_delta x3, 62.0, 0.001
 
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 applies embedded GPOS class kerning from format-2 lookups" do
+  test "text_at_with_fallback/5 places the next piece after a text without its GPOS class kerning" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx!()
 
@@ -2792,14 +2857,28 @@ defmodule TinctureTest do
            ] = pdf.operations
 
     assert_in_delta x1, 50.0, 0.001
-    assert_in_delta x2, 62.0, 0.001
+    # "A" and "V" are drawn 6.6 wide each. Through 0.5.11 the kerning of -1.2 was
+    # taken off here, although the text is drawn without it.
+    assert_in_delta x2, 63.2, 0.001
+
+    kerned =
+      Tincture.new()
+      |> Tincture.register_ttf_font("PrimaryX", primary_path)
+      |> Tincture.register_ttf_font("FallbackClassKerningAVX", kerning_path)
+      |> Tincture.set_font("PrimaryX", 12)
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackClassKerningAVX"],
+        kerning: :gpos
+      )
+
+    assert {:text_at, x3, 700, "X", {"PrimaryX", 12}} = List.last(kerned.operations)
+    assert_in_delta x3, 62.0, 0.001
     assert pdf.embedded_fonts["FallbackClassKerningAVX"].ttf_metrics.gpos_guardrail_skips == 0
 
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips oversized embedded GPOS class kerning matrices" do
+  test "text_at_with_fallback/6 skips oversized embedded GPOS class kerning matrices" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx_oversized!()
 
@@ -2808,7 +2887,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackClassKerningAVXOversized", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackClassKerningAVXOversized"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackClassKerningAVXOversized"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackClassKerningAVXOversized", 12}},
@@ -2820,6 +2901,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackClassKerningAVXOversized"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -2836,7 +2920,9 @@ defmodule TinctureTest do
           |> Tincture.register_ttf_font("PrimaryX", primary_path)
           |> Tincture.register_ttf_font("FallbackClassKerningAVXOversized", kerning_path)
           |> Tincture.set_font("PrimaryX", 12)
-          |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackClassKerningAVXOversized"])
+          |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackClassKerningAVXOversized"],
+            kerning: :gpos
+          )
 
         assert [
                  {:text_at, _x1, 700, "AV", {"FallbackClassKerningAVXOversized", 12}},
@@ -2850,11 +2936,14 @@ defmodule TinctureTest do
     assert log =~ "class1_count=128"
     assert log =~ "class2_count=128"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips malformed embedded GPOS class pair-kerning subtables with invalid class counts" do
+  test "text_at_with_fallback/6 skips malformed embedded GPOS class pair-kerning subtables with invalid class counts" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx_invalid_class_counts!()
 
@@ -2867,7 +2956,8 @@ defmodule TinctureTest do
         50,
         700,
         "AVX",
-        ["FallbackClassKerningAVXInvalidClassCounts"]
+        ["FallbackClassKerningAVXInvalidClassCounts"],
+        kerning: :gpos
       )
 
     assert [
@@ -2880,6 +2970,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackClassKerningAVXInvalidClassCounts"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -2900,7 +2993,8 @@ defmodule TinctureTest do
             50,
             700,
             "AVX",
-            ["FallbackClassKerningAVXInvalidClassCounts"]
+            ["FallbackClassKerningAVXInvalidClassCounts"],
+            kerning: :gpos
           )
 
         assert [
@@ -2915,11 +3009,14 @@ defmodule TinctureTest do
     assert log =~ "class1_count=1"
     assert log =~ "class2_count=0"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips malformed embedded GPOS class pair-kerning subtables with truncated class-adjustment records" do
+  test "text_at_with_fallback/6 skips malformed embedded GPOS class pair-kerning subtables with truncated class-adjustment records" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx_truncated_records!()
 
@@ -2932,7 +3029,8 @@ defmodule TinctureTest do
         50,
         700,
         "AVX",
-        ["FallbackClassKerningAVXTruncatedRecords"]
+        ["FallbackClassKerningAVXTruncatedRecords"],
+        kerning: :gpos
       )
 
     assert [
@@ -2945,6 +3043,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackClassKerningAVXTruncatedRecords"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -2965,7 +3066,8 @@ defmodule TinctureTest do
             50,
             700,
             "AVX",
-            ["FallbackClassKerningAVXTruncatedRecords"]
+            ["FallbackClassKerningAVXTruncatedRecords"],
+            kerning: :gpos
           )
 
         assert [
@@ -2981,11 +3083,14 @@ defmodule TinctureTest do
     assert log =~ "class1_count=2"
     assert log =~ "class2_count=3"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips malformed embedded GPOS class pair-kerning subtables with invalid class-definition offsets" do
+  test "text_at_with_fallback/6 skips malformed embedded GPOS class pair-kerning subtables with invalid class-definition offsets" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx_invalid_class_def_offsets!()
 
@@ -2998,7 +3103,8 @@ defmodule TinctureTest do
         50,
         700,
         "AVX",
-        ["FallbackClassKerningAVXInvalidClassDefOffsets"]
+        ["FallbackClassKerningAVXInvalidClassDefOffsets"],
+        kerning: :gpos
       )
 
     assert [
@@ -3011,6 +3117,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackClassKerningAVXInvalidClassDefOffsets"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -3034,7 +3143,8 @@ defmodule TinctureTest do
             50,
             700,
             "AVX",
-            ["FallbackClassKerningAVXInvalidClassDefOffsets"]
+            ["FallbackClassKerningAVXInvalidClassDefOffsets"],
+            kerning: :gpos
           )
 
         assert [
@@ -3051,11 +3161,14 @@ defmodule TinctureTest do
     assert log =~ "class1_count=2"
     assert log =~ "class2_count=3"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips oversized expanded embedded GPOS class kerning mappings" do
+  test "text_at_with_fallback/6 skips oversized expanded embedded GPOS class kerning mappings" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx_expansion_oversized!()
 
@@ -3064,9 +3177,15 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackClassKerningAVXExpansionOversized", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", [
-        "FallbackClassKerningAVXExpansionOversized"
-      ])
+      |> Tincture.text_at_with_fallback(
+        50,
+        700,
+        "AVX",
+        [
+          "FallbackClassKerningAVXExpansionOversized"
+        ],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackClassKerningAVXExpansionOversized", 12}},
@@ -3078,6 +3197,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackClassKerningAVXExpansionOversized"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -3098,7 +3220,8 @@ defmodule TinctureTest do
             50,
             700,
             "AVX",
-            ["FallbackClassKerningAVXExpansionOversized"]
+            ["FallbackClassKerningAVXExpansionOversized"],
+            kerning: :gpos
           )
 
         assert [
@@ -3112,11 +3235,14 @@ defmodule TinctureTest do
     assert log =~ "GPOS class-pair expansion skipped"
     assert log =~ "estimated_pairs="
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips oversized embedded GPOS class-definition expansions" do
+  test "text_at_with_fallback/6 skips oversized embedded GPOS class-definition expansions" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_class_kerning_avx_classdef_oversized!()
 
@@ -3129,7 +3255,8 @@ defmodule TinctureTest do
         50,
         700,
         "AVX",
-        ["FallbackClassKerningAVXClassDefOversized"]
+        ["FallbackClassKerningAVXClassDefOversized"],
+        kerning: :gpos
       )
 
     assert [
@@ -3142,6 +3269,9 @@ defmodule TinctureTest do
 
     assert pdf.embedded_fonts["FallbackClassKerningAVXClassDefOversized"].ttf_metrics.gpos_guardrail_skips ==
              1
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -3162,7 +3292,8 @@ defmodule TinctureTest do
             50,
             700,
             "AVX",
-            ["FallbackClassKerningAVXClassDefOversized"]
+            ["FallbackClassKerningAVXClassDefOversized"],
+            kerning: :gpos
           )
 
         assert [
@@ -3176,11 +3307,14 @@ defmodule TinctureTest do
     assert log =~ "GPOS class definition skipped"
     assert log =~ "entries=10002"
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_class_kerning_avx!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 skips embedded GPOS kerning when kern feature does not link lookup" do
+  test "text_at_with_fallback/6 skips embedded GPOS kerning when kern feature does not link lookup" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_kern_without_lookup!()
 
@@ -3189,7 +3323,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackKerningAVNoKernLookup", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVNoKernLookup"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVNoKernLookup"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackKerningAVNoKernLookup", 12}},
@@ -3199,11 +3335,14 @@ defmodule TinctureTest do
     assert_in_delta x1, 50.0, 0.001
     assert_in_delta x2, 63.2, 0.001
 
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
+
     File.rm(primary_path)
     File.rm(kerning_path)
   end
 
-  test "text_at_with_fallback/5 prefers default GPOS LangSys over named LangSys for kern lookups" do
+  test "text_at_with_fallback/6 prefers default GPOS LangSys over named LangSys for kern lookups" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_default_langsys_without_lookup!()
 
@@ -3212,7 +3351,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackKerningAVDefaultLangSys", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVDefaultLangSys"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVDefaultLangSys"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackKerningAVDefaultLangSys", 12}},
@@ -3221,6 +3362,9 @@ defmodule TinctureTest do
 
     assert_in_delta x1, 50.0, 0.001
     assert_in_delta x2, 63.2, 0.001
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -3370,7 +3514,7 @@ defmodule TinctureTest do
     File.rm(ligature_path)
   end
 
-  test "text_at_with_fallback/5 prefers latn script over arab script for GPOS kern lookups" do
+  test "text_at_with_fallback/6 prefers latn script over arab script for GPOS kern lookups" do
     primary_path = write_test_ttf_primary_x!()
     kerning_path = write_test_ttf_gpos_kerning_av_only_on_arab_script!()
 
@@ -3379,7 +3523,9 @@ defmodule TinctureTest do
       |> Tincture.register_ttf_font("PrimaryX", primary_path)
       |> Tincture.register_ttf_font("FallbackKerningAVArabOnly", kerning_path)
       |> Tincture.set_font("PrimaryX", 12)
-      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVArabOnly"])
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["FallbackKerningAVArabOnly"],
+        kerning: :gpos
+      )
 
     assert [
              {:text_at, x1, 700, "AV", {"FallbackKerningAVArabOnly", 12}},
@@ -3388,6 +3534,9 @@ defmodule TinctureTest do
 
     assert_in_delta x1, 50.0, 0.001
     assert_in_delta x2, 63.2, 0.001
+
+    # Without the fault, the same text is kerned.
+    assert_kerned(primary_path, write_test_ttf_gpos_kerning_av!())
 
     File.rm(primary_path)
     File.rm(kerning_path)
@@ -4967,6 +5116,20 @@ defmodule TinctureTest do
     path = Path.join(System.tmp_dir!(), "tincture_test_#{System.unique_integer([:positive])}.ttf")
     :ok = File.write(path, test_ttf_fallback_snowman_wide_binary())
     path
+  end
+
+  # "A" and "V" are 6.6 wide each, with a kerning of -1.2 between them.
+  defp assert_kerned(primary_path, kerning_path) do
+    pdf =
+      Tincture.new()
+      |> Tincture.register_ttf_font("PrimaryX", primary_path)
+      |> Tincture.register_ttf_font("Kerned", kerning_path)
+      |> Tincture.set_font("PrimaryX", 12)
+      |> Tincture.text_at_with_fallback(50, 700, "AVX", ["Kerned"], kerning: :gpos)
+
+    assert {:text_at, x, 700, "X", {"PrimaryX", 12}} = List.last(pdf.operations)
+    assert_in_delta x, 62.0, 0.001
+    File.rm(kerning_path)
   end
 
   defp write_test_ttf_primary_x! do

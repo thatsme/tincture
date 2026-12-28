@@ -113,6 +113,12 @@ defmodule Tincture.Test.LayoutCases do
   @doc "The text of case `i`."
   def text_of(i), do: i |> runs(picker(i)) |> Enum.map_join(& &1.text)
 
+  @doc "The words of case `i`, each as `{font, text}`: a word of two fonts is two."
+  def words_of(i) do
+    for %RichText.Word{} = word <- RichText.from_runs(runs(i, picker(i))).tokens,
+        do: {word.font, word.text}
+  end
+
   @doc "The font sizes in the text of case `i`."
   def sizes_of(i), do: i |> runs(picker(i)) |> Enum.map(& &1.size) |> Enum.uniq()
 

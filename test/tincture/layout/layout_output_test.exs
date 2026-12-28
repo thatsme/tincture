@@ -8,9 +8,11 @@ defmodule Tincture.Layout.LayoutOutputTest do
   # 0.5.8 corrects where lines stand and how text goes on from box to box, which
   # changed those in the fifth: nearly all, since the first line of a box moved.
   # Version 0.5.11 measures a no-break space in the standard fonts, which had no
-  # width: the cases in the sixth.
+  # width: the cases in the sixth. Version 0.5.12 measures text without kerning
+  # unless it is drawn: the cases in the seventh.
   use ExUnit.Case, async: true
 
+  alias Tincture.Font.Standard
   alias Tincture.Test.LayoutCases
 
   @fixture "test/fixtures/layout/0.5.2.txt"
@@ -19,7 +21,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
     "test/fixtures/layout/0.5.6.txt" => 9,
     "test/fixtures/layout/0.5.7.txt" => 114,
     "test/fixtures/layout/0.5.8.txt" => 238,
-    "test/fixtures/layout/0.5.11.txt" => 7
+    "test/fixtures/layout/0.5.11.txt" => 7,
+    "test/fixtures/layout/0.5.12.txt" => 209
   }
 
   @exercised MapSet.new([
@@ -46,7 +49,7 @@ defmodule Tincture.Layout.LayoutOutputTest do
     assert length(recorded) == LayoutCases.count()
 
     for {file, count} <- @changed, do: assert(map_size(changed_cases(file)) == count)
-    expected = recorded_until("0.5.11")
+    expected = recorded_until("0.5.12")
 
     pdf = LayoutCases.document()
 
@@ -123,6 +126,31 @@ defmodule Tincture.Layout.LayoutOutputTest do
       for i <- 1..LayoutCases.count(), LayoutCases.text_of(i) =~ "\u00A0", do: i
 
     assert changed == with_no_break_space
+  end
+
+  test "0.5.12 changed exactly the cases with a kerning inside a word" do
+    changed = changed_cases("test/fixtures/layout/0.5.12.txt") |> Map.keys() |> Enum.sort()
+    pdf = LayoutCases.document()
+
+    kerned =
+      for i <- 1..LayoutCases.count(),
+          Enum.any?(LayoutCases.words_of(i), &kerned?(pdf, &1)),
+          do: i
+
+    assert changed == kerned
+  end
+
+  defp kerned?(pdf, {font, text}) do
+    pairs =
+      case pdf.embedded_fonts[font] do
+        nil -> font |> Standard.fetch_metrics() |> elem(1) |> Map.fetch!(:kern_by_code)
+        %{ttf_metrics: metrics} -> metrics.gpos_pair_kerns
+      end
+
+    text
+    |> String.to_charlist()
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.any?(fn [left, right] -> Map.get(pairs, {left, right}, 0) != 0 end)
   end
 
   # What every case gives in `version`: as in 0.5.2, but for what changed since.
