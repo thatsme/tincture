@@ -3418,8 +3418,9 @@ defmodule Tincture do
 
   # `set_font/3` does not validate, so a document can be drawing with a font
   # nothing knows about. Estimating keeps that cosmetic rather than fatal.
+  # Called for every word, so the context holds the one font that is measured.
   defp text_width_for_font(%PDF{} = pdf, font_name, size, text) do
-    pdf
+    %{embedded_fonts: Map.take(pdf.embedded_fonts, [font_name])}
     |> Context.from_pdf()
     |> Context.text_width(font_name, size, text, on_unknown: :estimate)
   end

@@ -74,7 +74,10 @@ defmodule Tincture.Font.Context do
   Build a context from a document, carrying every font registered on it.
   """
   @spec from_pdf(map()) :: t()
-  def from_pdf(pdf), do: from_pdf(pdf, [])
+  def from_pdf(%{embedded_fonts: embedded}) when is_map(embedded),
+    do: %__MODULE__{embedded: Map.new(embedded, &without_kerning/1)}
+
+  def from_pdf(_pdf), do: new()
 
   @doc """
   Build a context from a document, for text drawn with the given options.
@@ -89,7 +92,7 @@ defmodule Tincture.Font.Context do
   def from_pdf(%{embedded_fonts: embedded}, opts) when is_map(embedded) do
     case kerning(opts) do
       :gpos -> %__MODULE__{embedded: embedded}
-      :off -> %__MODULE__{embedded: Map.new(embedded, &without_kerning/1)}
+      :off -> from_pdf(%{embedded_fonts: embedded})
     end
   end
 

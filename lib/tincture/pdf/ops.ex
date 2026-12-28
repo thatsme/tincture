@@ -34,8 +34,10 @@ defmodule Tincture.PDF.Ops do
     PDF.append_current_op(pdf, op)
   end
 
+  # Called for every text, and measures nothing: so not Context.from_pdf/1, which
+  # goes through every registered font to leave out its kerning.
   defp drawn_text(%PDF{current_font: {font_name, _size}} = pdf, text),
-    do: pdf |> Context.from_pdf() |> Context.drawn_text(font_name, text)
+    do: Context.drawn_text(%Context{embedded: pdf.embedded_fonts}, font_name, text)
 
   @missing_glyphs_key {__MODULE__, :missing_glyphs}
 
