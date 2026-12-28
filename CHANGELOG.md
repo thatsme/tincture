@@ -8,9 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 **A paragraph with `fallback_fonts:` could run off the page, and one with `shaping:` past its
-margin; both stay in their column now.** This was so since 0.1.0, in
-`Tincture.text_paragraph/6`: a word was measured in the font that was asked for, whatever font
-drew it, and a ligature as its letters. In a standard font a Greek or Cyrillic letter has no
+margin; both stay in their column now.** The first was so since 0.1.0 and the second since
+0.2.0, in `Tincture.text_paragraph/6`: a word was measured in the font that was asked for,
+whatever font drew it, and a ligature as its letters. In a standard font a Greek or Cyrillic letter has no
 width, so a Greek paragraph in Helvetica with a fallback font was a single line, however long.
 **Paragraphs with these options can break into other lines, and a document can need more
 pages.** Documents without them are written as before, byte for byte
