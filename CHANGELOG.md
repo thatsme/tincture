@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.11] — 2026-12-28
+
 **Text in the standard fonts is right with "ä", "€" and quotation marks.** Since 0.1.0,
 page text in Helvetica, Times or Courier was drawn wrong as soon as it had a character
 outside ASCII: "Geräte" appeared as "þÿG e r ä t e". Documents whose text in these fonts is
@@ -2120,7 +2122,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.10...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.11...HEAD
+[0.5.11]: https://github.com/thatsme/tincture/compare/v0.5.10...v0.5.11
 [0.5.10]: https://github.com/thatsme/tincture/compare/v0.5.9...v0.5.10
 [0.5.9]: https://github.com/thatsme/tincture/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/thatsme/tincture/compare/v0.5.7...v0.5.8
