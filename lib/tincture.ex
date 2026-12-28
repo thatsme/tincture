@@ -1204,22 +1204,20 @@ defmodule Tincture do
   # Both arities warn under their own name, then draw here; the segments are
   # drawn with Ops.text_at/4, which does not warn again.
   defp draw_fallback_text(pdf, x, y, text, fallback_fonts, opts) do
-    shaping = normalize_shaping_option(Keyword.get(opts, :shaping, :off))
-    kerning = normalize_kerning_option(Keyword.get(opts, :kerning, :off))
+    drawing = fallback_drawing(pdf, fallback_fonts, opts)
 
     {next_pdf, _rendered_width} =
-      draw_text_with_fallback(
-        pdf,
-        x,
-        y,
-        text,
-        %{fallback_fonts: fallback_fonts, shaping: shaping, kerning: kerning},
-        fn doc, draw_x, draw_y, segment ->
-          Ops.text_at(doc, draw_x, draw_y, segment)
-        end
-      )
+      draw_text_with_fallback(pdf, x, y, text, drawing, fn doc, draw_x, draw_y, segment ->
+        Ops.text_at(doc, draw_x, draw_y, segment)
+      end)
 
     next_pdf
+  end
+
+  defp fallback_drawing(%PDF{current_font: {font, _size}} = pdf, fallback_fonts, opts) do
+    shaping = normalize_shaping_option(Keyword.get(opts, :shaping, :off))
+    kerning = normalize_kerning_option(Keyword.get(opts, :kerning, :off))
+    %{choices: choices(pdf, [font], fallback_fonts, shaping), kerning: kerning}
   end
 
   @doc """
@@ -1291,21 +1289,13 @@ defmodule Tincture do
   # As draw_fallback_text/6, rotated.
   # credo:disable-for-next-line Credo.Check.Refactor.FunctionArity
   defp draw_rotated_fallback_text(pdf, x, y, angle_degrees, text, fallback_fonts, opts) do
-    shaping = normalize_shaping_option(Keyword.get(opts, :shaping, :off))
-    kerning = normalize_kerning_option(Keyword.get(opts, :kerning, :off))
+    drawing = fallback_drawing(pdf, fallback_fonts, opts)
 
     {next_pdf, _rendered_width} =
-      draw_text_with_fallback(
-        pdf,
-        x,
-        y,
-        text,
-        %{fallback_fonts: fallback_fonts, shaping: shaping, kerning: kerning},
-        fn doc, draw_x, draw_y, segment ->
-          {turned_x, turned_y} = Ops.turned({draw_x, draw_y}, {x, y}, angle_degrees)
-          Ops.text_at_rotated(doc, turned_x, turned_y, angle_degrees, segment)
-        end
-      )
+      draw_text_with_fallback(pdf, x, y, text, drawing, fn doc, draw_x, draw_y, segment ->
+        {turned_x, turned_y} = Ops.turned({draw_x, draw_y}, {x, y}, angle_degrees)
+        Ops.text_at_rotated(doc, turned_x, turned_y, angle_degrees, segment)
+      end)
 
     next_pdf
   end
@@ -1362,12 +1352,21 @@ defmodule Tincture do
 
   # The text as it is drawn: with its ligatures, in pieces, each with the font that
   # draws it. Drawing and measuring (measure_drawn/6) both go by this.
-  defp drawn_pieces(pdf, primary_font, text, %{fallback_fonts: fallback_fonts, shaping: shaping}) do
-    font_order = [primary_font | normalize_fallback_fonts(pdf, fallback_fonts, primary_font)]
+  defp drawn_pieces(pdf, primary_font, text, %{choices: choices}) do
+    %{^primary_font => {font_order, ligatures}} = choices
 
-    text
-    |> shape_text_for_fonts(shaping, pdf, font_order)
+    ligatures
+    |> Enum.reduce(text, fn {source, target}, text -> String.replace(text, source, target) end)
     |> split_text_by_fallback_font(pdf, font_order, primary_font)
+  end
+
+  # For each font that text is set in, the fonts that can draw it, in order, and
+  # the ligatures. They are the same for all its words, so they are found once.
+  defp choices(pdf, fonts, fallback_fonts, shaping) do
+    Map.new(fonts, fn font ->
+      font_order = [font | normalize_fallback_fonts(pdf, fallback_fonts, font)]
+      {font, {font_order, drawn_ligatures(pdf, font_order, shaping)}}
+    end)
   end
 
   # Answers as Context.measure/4 does, for a word as text_paragraph/6 draws it.
@@ -2819,7 +2818,9 @@ defmodule Tincture do
     # Token widths are baked in at construction, where an embedded font cannot
     # be resolved - its metrics live on this document. Re-measure before layout.
     context = Context.from_pdf(pdf, kerning: kerning)
-    drawing = %{fallback_fonts: fallback_fonts, shaping: shaping, kerning: kerning, bidi: bidi}
+    fonts = for %{font: font} <- rich_text.tokens, uniq: true, do: font
+    choices = choices(pdf, fonts, fallback_fonts, shaping)
+    drawing = %{choices: choices, kerning: kerning, bidi: bidi}
 
     measure =
       if fallback_fonts == [] and shaping == :off,
@@ -3108,39 +3109,29 @@ defmodule Tincture do
     |> Enum.join()
   end
 
-  defp shape_text_for_fonts(text, :off, _pdf, _font_order), do: text
+  # The ligatures that one of the fonts has, in the order they are put in.
+  defp drawn_ligatures(_pdf, _font_order, :off), do: []
 
-  defp shape_text_for_fonts(text, shaping_mode, pdf, font_order)
+  defp drawn_ligatures(pdf, font_order, shaping_mode)
        when shaping_mode in [:latin_ligatures, :gsub_ligatures] do
-    Enum.reduce(
-      ordered_ligature_replacements(pdf, font_order, shaping_mode),
-      text,
-      fn {source, target}, acc ->
-        target_codepoint =
-          target
-          |> String.to_charlist()
-          |> hd()
+    pdf
+    |> ordered_ligature_replacements(font_order, shaping_mode)
+    |> Enum.filter(fn {source, target} ->
+      target_codepoint = target |> String.to_charlist() |> hd()
+      source_length = source |> String.graphemes() |> length()
 
-        source_length = source |> String.graphemes() |> length()
-
-        # credo:disable-for-next-line Credo.Check.Refactor.Nesting
-        if Enum.any?(font_order, fn font_name ->
-             font_supports_ligature_replacement?(
-               pdf,
-               font_name,
-               source,
-               target,
-               target_codepoint,
-               source_length,
-               shaping_mode
-             )
-           end) do
-          String.replace(acc, source, target)
-        else
-          acc
-        end
-      end
-    )
+      Enum.any?(font_order, fn font_name ->
+        font_supports_ligature_replacement?(
+          pdf,
+          font_name,
+          source,
+          target,
+          target_codepoint,
+          source_length,
+          shaping_mode
+        )
+      end)
+    end)
   end
 
   defp ordered_ligature_replacements(%PDF{} = pdf, font_order, shaping_mode)
