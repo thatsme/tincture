@@ -40,6 +40,7 @@ defmodule Tincture.DocVersionLabelsTest do
   @history [
     {"ROADMAP.md", "at 0.3.2, browser-embedded viewers did not follow these links"},
     {"ROADMAP.md", "at 0.3.3 neither did macOS Preview"},
+    {"ROADMAP.md", "at 0.5.10, with pages of 400 words in one embedded font, on one machine"},
     {"examples/README.md", "at 0.3.2, SumatraPDF followed them"},
     {"examples/README.md", "at 0.3.3, macOS Preview"}
   ]
