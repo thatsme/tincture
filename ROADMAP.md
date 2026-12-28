@@ -33,7 +33,7 @@ covered by the test suite only)
 
 This is the order of work, with no dates promised. Electronic invoices were
 0.5.0's subject, and nothing below was left out of them. Known defects come
-before other work, and ten releases have been for them.
+before other work, and eleven releases have been for them.
 0.5.1: text in an OpenType font, and characters above U+FFFF in a TrueType
 font, are drawn with the right glyphs, on the page and in form fields.
 0.5.2: a TrueType subset holds every glyph the text draws, a character with a
@@ -62,6 +62,11 @@ same output
 0.5.10: a long document is exported in a third less time, and usually with less memory,
 with the same output
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md)).
+0.5.11: text in the standard fonts is right with every character they have, such as "ä"
+and "€", and not only in ASCII
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.11-standard-font-text.md)).
+For 0.6.0 it leaves one change: with fallback fonts, "€" is still drawn in the fallback font
+although Helvetica has it.
 
 **Everything else, roughly in order**
 
