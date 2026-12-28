@@ -210,21 +210,27 @@ defmodule Tincture.Typography.RichText do
   apply to text that has already been through a layout pass.
   """
   @spec remeasure(t(), Context.t()) :: t()
-  def remeasure(%__MODULE__{} = rich, %Context{} = context) do
-    %__MODULE__{rich | tokens: measure_tokens(rich.tokens, context)}
-  end
+  def remeasure(%__MODULE__{} = rich, %Context{} = context),
+    do: remeasure_by(rich, &Context.measure(context, &1, &2, &3))
+
+  # As remeasure/2, by a function that answers as Context.measure/4 does:
+  # Tincture.text_paragraph/6 can draw a text in other fonts and with ligatures.
+  @doc false
+  @spec remeasure_by(t(), Tincture.Typography.WordParts.measure()) :: t()
+  def remeasure_by(%__MODULE__{} = rich, measure) when is_function(measure, 3),
+    do: %__MODULE__{rich | tokens: measure_tokens(rich.tokens, measure)}
 
   # Text repeats its words, so each is measured once in a font and size. What was
   # measured is known for this one pass and no longer: in another document the
   # same font name can stand for another font.
-  defp measure_tokens(tokens, context) do
-    {tokens, _known} = Enum.map_reduce(tokens, %{}, &measure_token(&1, &2, context))
+  defp measure_tokens(tokens, measure) do
+    {tokens, _known} = Enum.map_reduce(tokens, %{}, &measure_token(&1, &2, measure))
     tokens
   end
 
-  defp measure_token(%Break{} = token, known, _context), do: {token, known}
+  defp measure_token(%Break{} = token, known, _measure), do: {token, known}
 
-  defp measure_token(%kind{} = token, known, context) when kind in [Word, Space] do
+  defp measure_token(%kind{} = token, known, measure) when kind in [Word, Space] do
     key = {token.font, token.size, token.text}
 
     case known do
@@ -232,7 +238,7 @@ defmodule Tincture.Typography.RichText do
         {%{token | width: width, measured?: measured?}, known}
 
       _new ->
-        {width, measured?} = measured = measure(token.text, token.font, token.size, context)
+        {width, measured?} = measured = width(measure.(token.font, token.size, token.text))
         {%{token | width: width, measured?: measured?}, Map.put(known, key, measured)}
     end
   end
@@ -287,7 +293,10 @@ defmodule Tincture.Typography.RichText do
         tokenize_run(run, acc_tokens, acc_word)
       end)
 
-    tokens |> maybe_emit_word(current_word) |> Enum.reverse() |> measure_tokens(context)
+    tokens
+    |> maybe_emit_word(current_word)
+    |> Enum.reverse()
+    |> measure_tokens(&Context.measure(context, &1, &2, &3))
   end
 
   defp tokens_to_runs(tokens) do
@@ -385,12 +394,8 @@ defmodule Tincture.Typography.RichText do
     word.font == run.font and word.size == run.size and word.style == run.style
   end
 
-  defp measure(text, font, size, %Context{} = context) do
-    case Context.measure(context, font, size, text) do
-      {:ok, width} -> {width, true}
-      {:unresolved, estimate} -> {estimate, false}
-    end
-  end
+  defp width({:ok, width}), do: {width, true}
+  defp width({:unresolved, estimate}), do: {estimate, false}
 
   @doc """
   The font names whose widths are still estimates, because no context supplied

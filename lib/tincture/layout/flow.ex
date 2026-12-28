@@ -94,7 +94,7 @@ defmodule Tincture.Layout.Flow do
   @spec layout(t(), number(), number(), keyword()) :: {LayoutResult.t(), [part()], t()}
   def layout(%__MODULE__{} = flow, width, height, opts) do
     Typography.ensure_measured!(flow.unmeasured)
-    settings = Typography.line_settings(opts, flow.context)
+    settings = settings(flow, opts)
 
     paragraphs = Enum.map(flow.paragraphs, &break(&1, width, settings))
 
@@ -118,6 +118,9 @@ defmodule Tincture.Layout.Flow do
     rest = %__MODULE__{flow | paragraphs: left, text: spill_text}
     {result, parts(paragraphs, length(lines)), begun(rest, lines)}
   end
+
+  defp settings(%__MODULE__{context: context}, opts),
+    do: Typography.line_settings(opts, &Context.measure(context, &1, &2, &3))
 
   defp begun(flow, []), do: flow
   defp begun(%__MODULE__{} = flow, _lines), do: %__MODULE__{flow | begun?: true}

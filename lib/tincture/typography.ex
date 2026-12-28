@@ -260,8 +260,17 @@ defmodule Tincture.Typography do
       @paragraph_options
     )
 
+    context = Keyword.get(opts, :context) || Context.new()
+    layout_measured(rich, max_width, opts, &Context.measure(context, &1, &2, &3))
+  end
+
+  # For a text whose words were measured with `measure`, which measures the parts
+  # of the divided ones too: see Tincture.text_paragraph/6.
+  @doc false
+  @spec layout_measured(RichText.t(), number(), [option()], WordParts.measure()) :: [Line.t()]
+  def layout_measured(%RichText{} = rich, max_width, opts, measure) do
     rich |> RichText.unmeasured_fonts() |> ensure_measured!()
-    settings = line_settings(opts, Keyword.get(opts, :context) || Context.new())
+    settings = line_settings(opts, measure)
 
     rich.tokens
     |> split_paragraph_tokens()
@@ -273,8 +282,8 @@ defmodule Tincture.Typography do
   # it has already broken: the options read and checked, the lines of a
   # paragraph broken and justified, and the lines placed.
   @doc false
-  @spec line_settings([paragraph_option()], Context.t()) :: map()
-  def line_settings(opts, context) do
+  @spec line_settings([paragraph_option()], WordParts.measure()) :: map()
+  def line_settings(opts, measure) do
     line_break = normalize_line_break(Keyword.get(opts, :line_break, :greedy))
 
     %{
@@ -291,7 +300,7 @@ defmodule Tincture.Typography do
             Keyword.get(opts, :justify_min_space_multiplier, 1.0)
           )
       },
-      hyphenation: WordParts.rule(opts, context),
+      hyphenation: WordParts.rule(opts, measure),
       penalties: if(line_break == :optimal, do: optimal_penalties(opts))
     }
   end

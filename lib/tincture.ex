@@ -1213,9 +1213,7 @@ defmodule Tincture do
         x,
         y,
         text,
-        fallback_fonts,
-        shaping,
-        kerning,
+        %{fallback_fonts: fallback_fonts, shaping: shaping, kerning: kerning},
         fn doc, draw_x, draw_y, segment ->
           Ops.text_at(doc, draw_x, draw_y, segment)
         end
@@ -1302,9 +1300,7 @@ defmodule Tincture do
         x,
         y,
         text,
-        fallback_fonts,
-        shaping,
-        kerning,
+        %{fallback_fonts: fallback_fonts, shaping: shaping, kerning: kerning},
         fn doc, draw_x, draw_y, segment ->
           {turned_x, turned_y} = Ops.turned({draw_x, draw_y}, {x, y}, angle_degrees)
           Ops.text_at_rotated(doc, turned_x, turned_y, angle_degrees, segment)
@@ -1320,22 +1316,17 @@ defmodule Tincture do
          x,
          y,
          text,
-         fallback_fonts,
-         shaping,
-         kerning,
+         drawing,
          draw_fun
        ) do
     {primary_font, size} = pdf.current_font
     entry_font = pdf.current_font
-    fallback_fonts = normalize_fallback_fonts(pdf, fallback_fonts, primary_font)
-    font_order = [primary_font | fallback_fonts]
-    shaped_text = shape_text_for_fonts(text, shaping, pdf, font_order)
+    pieces = drawn_pieces(pdf, primary_font, text, drawing)
 
-    if shaped_text == "" do
+    if pieces == [] do
       {pdf, 0.0}
     else
-      shaped_text
-      |> split_text_by_fallback_font(pdf, font_order, primary_font)
+      pieces
       |> Enum.reduce({pdf, x * 1.0, 0.0}, fn {font_name, segment},
                                              {acc_pdf, cursor_x, total_width} ->
         {next_pdf, segment_width} =
@@ -1347,7 +1338,7 @@ defmodule Tincture do
             segment,
             font_name,
             size,
-            kerning,
+            drawing.kerning,
             draw_fun
           )
 
@@ -1366,6 +1357,31 @@ defmodule Tincture do
 
         {restored_pdf, total_width}
       end)
+    end
+  end
+
+  # The text as it is drawn: with its ligatures, in pieces, each with the font that
+  # draws it. Drawing and measuring (measure_drawn/6) both go by this.
+  defp drawn_pieces(pdf, primary_font, text, %{fallback_fonts: fallback_fonts, shaping: shaping}) do
+    font_order = [primary_font | normalize_fallback_fonts(pdf, fallback_fonts, primary_font)]
+
+    text
+    |> shape_text_for_fonts(shaping, pdf, font_order)
+    |> split_text_by_fallback_font(pdf, font_order, primary_font)
+  end
+
+  # Answers as Context.measure/4 does, for a word as text_paragraph/6 draws it.
+  defp measure_drawn(pdf, context, drawing, font_name, size, text) do
+    with {:ok, _width} <- Context.measure(context, font_name, size, text) do
+      width =
+        pdf
+        |> drawn_pieces(font_name, visual_text(text, drawing.bidi), drawing)
+        |> Enum.map(fn {piece_font, piece} ->
+          Context.text_width(context, piece_font, size, piece, on_unknown: :estimate)
+        end)
+        |> Enum.sum()
+
+      {:ok, width}
     end
   end
 
@@ -2760,10 +2776,9 @@ defmodule Tincture do
   degrees, the paragraph is laid out as without it and then turned as a whole about
   that point, anticlockwise.
 
-  Lines are broken and aligned by the width the text is drawn with, which includes
-  kerning only with `kerning: :gpos`. With `:fallback_fonts` or `:shaping` a line can
-  be wider or narrower than it was measured: its breaks are found before the fallback
-  font or the ligature is chosen.
+  Lines are broken and aligned by the width the text is drawn with: each character in
+  the font that draws it, ligatures as ligatures, and kerning only with
+  `kerning: :gpos`.
 
   Calling this while a path is open raises `ArgumentError`, as for
   `text_at/4`.
@@ -2804,14 +2819,17 @@ defmodule Tincture do
     # Token widths are baked in at construction, where an embedded font cannot
     # be resolved - its metrics live on this document. Re-measure before layout.
     context = Context.from_pdf(pdf, kerning: kerning)
-    rich_text = RichText.remeasure(rich_text, context)
+    drawing = %{fallback_fonts: fallback_fonts, shaping: shaping, kerning: kerning, bidi: bidi}
+
+    measure =
+      if fallback_fonts == [] and shaping == :off,
+        do: &Context.measure(context, &1, &2, &3),
+        else: &measure_drawn(pdf, context, drawing, &1, &2, &3)
 
     lines =
-      Typography.layout_paragraph(
-        rich_text,
-        max_width,
-        [{:context, context} | layout_opts]
-      )
+      rich_text
+      |> RichText.remeasure_by(measure)
+      |> Typography.layout_measured(max_width, layout_opts, measure)
 
     Ops.check_missing_glyphs(fn ->
       PDF.append_each(pdf, lines, fn %Line{} = line, acc_pdf ->
@@ -2821,17 +2839,15 @@ defmodule Tincture do
           y + line.y,
           line.tokens,
           rotate && {{x, y}, rotate},
-          fallback_fonts,
-          bidi,
-          shaping,
-          kerning
+          drawing,
+          measure
         )
       end)
     end)
   end
 
-  defp render_line(pdf, start_x, line_y, tokens, turn, fallback_fonts, bidi, shaping, kerning) do
-    visual_tokens = bidi_visual_tokens(tokens, bidi)
+  defp render_line(pdf, start_x, line_y, tokens, turn, drawing, measure) do
+    visual_tokens = bidi_visual_tokens(tokens, drawing.bidi)
 
     {pdf, _cursor_x} =
       Enum.reduce(visual_tokens, {pdf, start_x * 1.0}, fn token, {acc_pdf, cursor_x} ->
@@ -2841,9 +2857,8 @@ defmodule Tincture do
           cursor_x,
           line_y * 1.0,
           turn,
-          fallback_fonts,
-          shaping,
-          kerning
+          drawing,
+          measure
         )
       end)
 
@@ -2858,12 +2873,11 @@ defmodule Tincture do
          cursor_x,
          line_y,
          turn,
-         fallback_fonts,
-         shaping,
-         kerning
+         drawing,
+         measure
        ) do
     draw = fn token, pdf, x, y ->
-      render_token(token, pdf, x, y, turn, fallback_fonts, shaping, kerning)
+      render_token(token, pdf, x, y, turn, drawing, measure)
     end
 
     if PDF.tagged_content_open?(pdf) do
@@ -2871,8 +2885,7 @@ defmodule Tincture do
       {pdf, body_end} = draw.(body, pdf, cursor_x, line_y)
 
       # Drawn by itself, the hyphen is kerned here with the letter before it.
-      context = Context.from_pdf(pdf, kerning: kerning)
-      width = &Context.text_width(context, word.font, word.size, &1, on_unknown: :estimate)
+      width = &elem(measure.(word.font, word.size, &1), 1)
       body_end = body_end + width.(word.text) - width.(body.text) - width.("-")
 
       pdf =
@@ -2892,9 +2905,8 @@ defmodule Tincture do
          cursor_x,
          line_y,
          turn,
-         fallback_fonts,
-         shaping,
-         kerning
+         drawing,
+         _measure
        ) do
     {next_pdf, rendered_width} =
       pdf
@@ -2907,9 +2919,7 @@ defmodule Tincture do
               cursor_x,
               line_y,
               word.text,
-              fallback_fonts,
-              shaping,
-              kerning,
+              drawing,
               fn draw_doc, draw_x, draw_y, segment ->
                 {x, y} = Ops.turned({draw_x, draw_y}, origin, degrees)
                 Ops.text_at_rotated(draw_doc, x, y, degrees, segment)
@@ -2922,9 +2932,7 @@ defmodule Tincture do
               cursor_x,
               line_y,
               word.text,
-              fallback_fonts,
-              shaping,
-              kerning,
+              drawing,
               # credo:disable-for-next-line Credo.Check.Refactor.Nesting
               fn draw_doc, draw_x, draw_y, segment ->
                 Ops.text_at(draw_doc, draw_x, draw_y, segment)
@@ -2942,9 +2950,8 @@ defmodule Tincture do
          cursor_x,
          _line_y,
          _turn,
-         _fallback_fonts,
-         _shaping,
-         _kerning
+         _drawing,
+         _measure
        ) do
     {pdf, cursor_x + space.width}
   end
@@ -2955,9 +2962,8 @@ defmodule Tincture do
          cursor_x,
          _line_y,
          _turn,
-         _fallback_fonts,
-         _shaping,
-         _kerning
+         _drawing,
+         _measure
        ) do
     {pdf, cursor_x}
   end
@@ -3082,6 +3088,12 @@ defmodule Tincture do
 
     Enum.reverse([{current_dir, Enum.reverse(current_entries)} | runs_reversed])
   end
+
+  # A word in the order in which bidi_visual_tokens/2 puts its characters.
+  defp visual_text(text, :basic),
+    do: if(word_direction(text) == :rtl, do: reverse_graphemes(text), else: text)
+
+  defp visual_text(text, :off), do: text
 
   defp reverse_rtl_token_text(%Word{text: text} = word) do
     %Word{word | text: reverse_graphemes(text)}

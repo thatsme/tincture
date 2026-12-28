@@ -12,16 +12,20 @@ defmodule Tincture.Typography.WordParts do
   # part that goes on to another box is divided where the whole word would be: the
   # patterns depend on where a word begins and ends.
 
-  alias Tincture.Font.Context
   alias Tincture.Typography.Hyphen
   alias Tincture.Typography.RichText
   alias Tincture.Typography.RichText.Space
   alias Tincture.Typography.RichText.Word
 
+  # The width of a text in a font and size, as Tincture.Font.Context.measure/4
+  # answers it.
+  @type measure ::
+          (font :: String.t(), size :: number(), text :: String.t() ->
+             {:ok, number()} | {:unresolved, number()})
   @type rule :: %{
           language: Hyphen.locale(),
           mins: [Hyphen.option()],
-          context: Context.t()
+          measure: measure()
         }
   @type point :: {token :: non_neg_integer(), at :: pos_integer(), :added | :own}
   @type t :: %{tokens: [Word.t()], points: [point()]}
@@ -30,8 +34,8 @@ defmodule Tincture.Typography.WordParts do
   # would be read as part of it.
   @whole ~r/[\d@\/\\_]|[^\s.:][.:][^\s.:]/u
 
-  @spec rule(keyword(), Context.t()) :: rule() | nil
-  def rule(opts, %Context{} = context) do
+  @spec rule(keyword(), measure()) :: rule() | nil
+  def rule(opts, measure) do
     mins = [
       left_min: Keyword.get(opts, :hyphen_left_min, 2),
       right_min: Keyword.get(opts, :hyphen_right_min, 3)
@@ -45,7 +49,7 @@ defmodule Tincture.Typography.WordParts do
         # Raises for a language or a number that is not one, also when no word of
         # the text is divided.
         _parts = Hyphen.hyphenate("hyphenate", language, mins)
-        %{language: language, mins: mins, context: context}
+        %{language: language, mins: mins, measure: measure}
     end
   end
 
@@ -135,7 +139,7 @@ defmodule Tincture.Typography.WordParts do
   end
 
   defp measure(token, rule) do
-    case Context.measure(rule.context, token.font, token.size, token.text) do
+    case rule.measure.(token.font, token.size, token.text) do
       {:ok, width} ->
         %{token | width: width}
 
