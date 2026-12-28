@@ -7,12 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.10] — 2026-12-28
+
+**Lighter, with the same output.** Exporting a long document adds less memory at its
+peak: 160 MB instead of 258 MB for 1,000 pages. It is faster too: 2.1 s instead of
+3.2 s. There is nothing to change when upgrading from 0.5.9: no function, option or
+result changes, and the exported files were the same, byte for byte
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md)).
+
+| Export | 0.5.9 | 0.5.10 |
+|---|---|---|
+| 1,000 pages: memory added at the peak | 258 MB | 160 MB |
+| 1,000 pages: time | 3.15 s | 2.12 s |
+| 100 pages: memory added at the peak | 51 MB | 32 MB |
+| 100 pages: time | 0.25 s | 0.19 s |
+
+Memory and time are from the same runs, on one machine: an Intel Core i7-13700 with
+Windows 11, Elixir 1.19.5 and OTP 27. Each figure is the middle one of three runs at
+1,000 pages and of five at 100. The pages hold 400 words of prose in one embedded font.
+
+How much memory is saved depends on when the VM collects garbage. From 250 to 1,500
+pages, on OTP 27 and 28, it was between 8% and 45%. At 100 pages on OTP 28 the peak
+did not go down.
+
 ### Fixed
 
-- **`export/2` and `save/3`** find the characters of the embedded fonts in one pass, and
-  read a repeated word once. A document of 1,000 pages is exported in 1.3 s instead of
-  2.0 s, and adds 107 MB of memory at its peak instead of 208 MB. The output does not
-  change ([design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md)).
+- **`export/2` and `save/3`** find the characters of the embedded fonts in one pass over
+  the document instead of four, and read a repeated text once.
 
 ## [0.5.9] — 2026-12-26
 
@@ -2079,7 +2100,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.9...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.10...HEAD
+[0.5.10]: https://github.com/thatsme/tincture/compare/v0.5.9...v0.5.10
 [0.5.9]: https://github.com/thatsme/tincture/compare/v0.5.8...v0.5.9
 [0.5.8]: https://github.com/thatsme/tincture/compare/v0.5.7...v0.5.8
 [0.5.7]: https://github.com/thatsme/tincture/compare/v0.5.6...v0.5.7

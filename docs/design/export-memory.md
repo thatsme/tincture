@@ -1,6 +1,6 @@
 # Memory and time of export
 
-Status: step 1 **implemented**, not yet released. Step 2 measured and **dropped**.
+Status: step 1 **implemented** in 0.5.10. Step 2 measured and **dropped**.
 
 Exporting 1,000 pages takes 13 times as long as 100 pages. The output is not to
 change, and no option is added.
@@ -51,6 +51,35 @@ Measured, 0.5.9 against step 1:
 The walk takes 38 ms at 1,000 pages. 3,000 random documents with TrueType and
 OpenType fonts, fields, form XObjects and turned text came out the same, byte for
 byte, and those with text that is not valid UTF-8 were refused with the same message.
+
+### Measured again for 0.5.10
+
+On another machine, an Intel Core i7-13700 with Windows 11, Elixir 1.19.5 and OTP 27,
+with other text: the changelog as of 0.5.8, 400 words to a page. Each export ran in a
+fresh VM, straight after the document was drawn. Time and peak are from the same
+export, with a second process that read the memory of the VM without pause. Each figure
+is the middle one of three runs at 1,000 pages and of five at 100.
+
+| | 100 pages | 1,000 pages |
+|---|---|---|
+| Export | 249 → 186 ms | 3,150 → 2,120 ms |
+| Peak that export adds, whole VM | 51 → 32 MB | 258 → 160 MB |
+
+The peak depends on when the garbage collector copies the document, so the saving is
+not the same everywhere. One run of each, with OTP 27 on Windows and OTP 28 on Linux:
+
+| Pages | Peak, OTP 27 | Peak, OTP 28 |
+|---|---|---|
+| 100 | in the table above | 31 → 32 MB |
+| 250 | 61 → 56 MB | 78 → 69 MB |
+| 500 | 102 → 77 MB | 150 → 110 MB |
+| 750 | 271 → 149 MB | 216 → 159 MB |
+| 1,000 | in the table above | 210 → 142 MB |
+| 1,500 | 381 → 327 MB | 380 → 306 MB |
+
+With a garbage collection forced just before the export, which `export/2` does not do,
+1,000 pages of the same text on OTP 27 showed no saving: 227 and 226 MB. The time was
+still shorter.
 
 ## Step 2, an experiment: a process for each page
 
