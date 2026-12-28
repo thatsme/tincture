@@ -16,8 +16,15 @@ pdf.js the start and the width of every piece of text.
 
 Through 0.5.11 the measured width had kerning in it that was not drawn. The files
 that end in -broken are laid out that way, and every line whose text has a pair
-with kerning has to be caught in them, in each engine. The exit status is 1 if a
-line is wrong, or if a broken one is not caught.
+with kerning has to be caught in them, in each engine.
+
+Through 0.5.12 a paragraph with fallback fonts or ligatures was measured in the
+font that was asked for, and by the letters of a ligature. The files whose names
+begin with column- hold such paragraphs, right-aligned, justified, turned by 90
+degrees, hyphenated and right-to-left. Every line has to end at the margin, and in
+those that end in -broken every line that does not has to be caught.
+
+The exit status is 1 if a line is wrong, or if a broken one is not caught.
 """
 import ctypes
 import json
@@ -29,6 +36,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 LEFT, MARGIN, TOP, LEADING = 20, 300, 380, 20
+COLUMN_LEFT, COLUMN_RIGHT, COLUMN_TOP = 100, 300, 360
 ALLOWED = 0.05  # points; the smallest kerning in the texts is ten times that
 
 
@@ -54,13 +62,17 @@ def pdfium_ends(path):
     return ends
 
 
-def pdfjs_ends(path):
+def pdfjs_places(path):
     command = ["node", "scripts/viewer_pdfjs/pdfjs.mjs", "places", str(path)]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         raise RuntimeError(f"pdf.js failed: {result.stderr.strip()}")
+    return json.loads(result.stdout)
+
+
+def pdfjs_ends(path):
     lines = {}
-    for text, x, y, width in json.loads(result.stdout):
+    for text, x, y, width in pdfjs_places(path):
         if text.strip():
             lines.setdefault(round((TOP - y) / LEADING), []).append((x, x + width))
     # The last line is a bar alone, and shows its width.
@@ -73,6 +85,79 @@ def pdfjs_ends(path):
         )
         for line, pieces in lines.items()
     }
+
+
+def along(x, y, turned):
+    """(where a point is along its line, which line it is on) in a column"""
+    if turned:  # by 90 degrees, about the corner where the first line begins
+        x, y = COLUMN_LEFT + y - COLUMN_TOP, COLUMN_TOP - (x - COLUMN_LEFT)
+    return x, round((COLUMN_TOP - y) / LEADING)
+
+
+def pdfium_column(path, turned):
+    """How far each line of the column ends from its margin."""
+    text = pdfium.PdfDocument(path)[0].get_textpage()
+    x, y, box = ctypes.c_double(), ctypes.c_double(), raw.FS_RECTF()
+    lines = {}
+    for i in range(text.count_chars()):
+        character = chr(raw.FPDFText_GetUnicode(text.raw, i))
+        if raw.FPDFText_IsGenerated(text.raw, i) == 1 or not character.strip():
+            continue
+        raw.FPDFText_GetCharOrigin(text.raw, i, ctypes.byref(x), ctypes.byref(y))
+        # The loose box of a character is as wide as its advance.
+        assert raw.FPDFText_GetLooseCharBox(text.raw, i, ctypes.byref(box))
+        line = along(x.value, y.value, turned)[1]
+        end = along(box.right, box.top, turned)[0]
+        lines[line] = max(lines.get(line, 0), end)
+    return [lines[line] - COLUMN_RIGHT for line in sorted(lines)]
+
+
+def pdfjs_column(path, turned):
+    lines = {}
+    for text, x, y, width in pdfjs_places(path):
+        if text.strip():
+            start, line = along(x, y, turned)
+            lines[line] = max(lines.get(line, 0), start + width)
+    return [lines[line] - COLUMN_RIGHT for line in sorted(lines)]
+
+
+def off_the_margin(ends, justified):
+    """The lines that do not end where they have to. The last one of a justified
+    column may end before the margin, and not after it."""
+    last = len(ends) - 1
+    return [
+        line
+        for line, off in enumerate(ends)
+        if (off if justified and line == last else abs(off)) > ALLOWED
+    ]
+
+
+def check_columns(out):
+    """The columns with fallback fonts and ligatures; returns how many failed."""
+    failed = files = 0
+    for row in (out / "columns.tsv").read_text(encoding="utf-8").splitlines():
+        name, turned, justified, ends = row.split("\t")
+        turned, justified = turned == "true", justified == "true"
+        expected = list(map(float, ends.split()))
+        broken = name.endswith("-broken")
+        files += 1
+        for engine, read in (("PDFium", pdfium_column), ("pdf.js", pdfjs_column)):
+            found = read(out / f"{name}.pdf", turned)
+            assert len(found) == len(expected), f"{name}, {engine}: {len(found)} lines"
+            # The engine has to put every line where the operations do, broken or not.
+            differ = max(abs(a - b) for a, b in zip(found, expected))
+            wrong = off_the_margin(found, justified)
+            wanted = off_the_margin(expected, justified) if broken else []
+            ok = wrong == wanted and differ <= ALLOWED and (not broken or len(wanted) >= 3)
+            failed += not ok
+            result = (
+                f"{len(wrong)} of {len(wanted)} caught, at most {max(map(abs, found)):.1f} points off"
+                if broken
+                else f"{len(found) - len(wrong)} of {len(found)} lines right"
+            )
+            print(f"{'PASS' if ok else 'FAIL'}  {name}, {engine}: {result}", *([] if ok else [found]))
+    assert files >= 45, f"only {files} columns"
+    return failed
 
 
 def main():
@@ -100,6 +185,7 @@ def main():
             failed += not ok
             found = f"{len(wrong)} of {len(wanted)} caught" if broken else f"{len(rows) - len(wrong)} of {len(rows)} right"
             print(f"{'PASS' if ok else 'FAIL'}  {name}, {engine}: {found}, at most {worst:.3f} points off", *([] if ok else [wrong]))
+    failed += check_columns(out)
     print("every text is as wide as it was measured" if not failed else f"{failed} failed")
     sys.exit(1 if failed or not files else 0)
 

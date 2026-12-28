@@ -27,7 +27,11 @@ defmodule Tincture.MeasuredWidthTest do
   }
 
   # "Hyphens" is Liberation Sans with a kerning between every letter and a hyphen.
-  @embedded ["Sans", "Serif", "Hyphens"]
+  # "Ligatures" is Liberation Sans with ligatures, which it does not have: other
+  # letters of it stand for them, none as wide as the letters they replace.
+  @embedded ["Sans", "Serif", "Hyphens", "Ligatures"]
+  @ligatures %{"ffl" => "ﬄ", "ffi" => "ﬃ", "ff" => "ﬀ", "fi" => "ﬁ", "fl" => "ﬂ"}
+  @stand_ins %{"ﬄ" => ?i, "ﬃ" => ?o, "ﬀ" => ?m, "ﬁ" => ?W, "ﬂ" => ?w}
   @fonts @embedded ++ Map.keys(@columns)
 
   @size 10
@@ -56,7 +60,28 @@ defmodule Tincture.MeasuredWidthTest do
     sans = pdf.embedded_fonts["Sans"]
     kerns = for letter <- ?a..?z, into: sans.ttf_metrics.gpos_pair_kerns, do: {{letter, ?-}, -200}
     hyphens = put_in(sans, [:ttf_metrics, :gpos_pair_kerns], kerns)
-    pdf = %{pdf | embedded_fonts: Map.put(pdf.embedded_fonts, "Hyphens", hyphens)}
+
+    cmap =
+      for {<<ligature::utf8>>, letter} <- @stand_ins, into: sans.ttf_metrics.cmap_by_code do
+        {ligature, sans.ttf_metrics.cmap_by_code[letter]}
+      end
+
+    ligatures =
+      update_in(
+        sans.ttf_metrics,
+        &%{
+          &1
+          | cmap_by_code: cmap,
+            gsub_ligatures: @ligatures,
+            gsub_ligatures_all: @ligatures,
+            gsub_substitutions_all: @ligatures,
+            gsub_features: ["liga"],
+            gsub_scripts: ["latn"]
+        }
+      )
+
+    fonts = Map.merge(pdf.embedded_fonts, %{"Hyphens" => hyphens, "Ligatures" => ligatures})
+    pdf = %{pdf | embedded_fonts: fonts}
 
     %{pdf: pdf, widths: widths(pdf)}
   end
@@ -130,6 +155,113 @@ defmodule Tincture.MeasuredWidthTest do
         end
       end
     end
+  end
+
+  # Through 0.5.12 a word was measured in the font that was asked for, and a
+  # ligature as its letters, whatever was drawn.
+  describe "with fallback fonts and ligatures" do
+    for {name, opts} <- [
+          {"fallback fonts", [fallback_fonts: ["Sans"]]},
+          {"two fallback fonts", [fallback_fonts: ["Hyphens", "Serif"]]},
+          {"Latin ligatures", [shaping: :latin_ligatures]},
+          {"GSUB ligatures", [shaping: :gsub_ligatures]},
+          {"both", [fallback_fonts: ["Ligatures"], shaping: :gsub_ligatures]}
+        ],
+        kerning <- [:off, :gpos] do
+      @opts [kerning: kerning] ++ opts
+
+      test "every line ends at the margin with #{name}, kerning: #{inspect(kerning)}", context do
+        for font <- @fonts,
+            tagged? <- [false, true],
+            more <- [[], [hyphenate: :en_gb], [bidi: :basic], [line_break: :optimal]] do
+          opts = [align: :right] ++ more ++ @opts
+          drawn = pieces_of(context, font, opts, tagged?)
+          assert length(drawn) > 10
+
+          for {_words, text, right} <- drawn,
+              do: assert_in_delta(right, @margin, 0.001, "#{font}, #{inspect(more)}: #{text}")
+
+          # What the check is for has to be in the lines.
+          text = Enum.map_join(drawn, &elem(&1, 1))
+          ligatures? = "Ligatures" in [font | @opts[:fallback_fonts] || []]
+          if @opts[:shaping] && ligatures?, do: assert(text =~ ~r/[ﬀﬁﬂﬃﬄ]/u, font)
+          if @opts[:fallback_fonts], do: assert(text =~ "Ω" and text =~ "Ж", font)
+        end
+      end
+
+      test "justified text stays in its column with #{name}, kerning: #{inspect(kerning)}",
+           context do
+        for font <- @fonts, text <- mixed(@opts) do
+          rich = RichText.from_plain(text, font: font, size: @size)
+          opts = [align: :justified] ++ @opts
+          pdf = Tincture.text_paragraph(context.pdf, @left, 700, rich, @width, opts)
+          [{_words, _text, last} | others] = pdf |> drawn_lines(context.widths) |> Enum.reverse()
+          assert last <= @margin + 0.001, "#{font}: #{text}"
+
+          for {words, line, right} <- others, words > 1 do
+            assert_in_delta right, @margin, 0.001, "#{font}: #{line}"
+          end
+        end
+      end
+    end
+
+    # The worst case: Helvetica has none of the letters, so each had no width, the
+    # paragraph was one line, and it ran off the page.
+    for {name, text} <- [
+          {"Greek", "Αθήνα είναι μεγάλη πόλη"},
+          {"Cyrillic", "Договор вступает в силу после подписания"}
+        ],
+        align <- [:left, :right, :justified],
+        line_break <- [:greedy, :optimal] do
+      @text String.duplicate(text <> " ", 40)
+      @opts [align: align, line_break: line_break]
+
+      test "a long #{name} paragraph in Helvetica breaks into lines, #{align}, #{line_break}",
+           %{pdf: pdf, widths: widths} do
+        lay_out = fn font, opts ->
+          rich = RichText.from_plain(@text, font: font, size: @size)
+          Tincture.text_paragraph(pdf, @left, 2000, rich, @width, @opts ++ opts)
+        end
+
+        drawn = lay_out.("Helvetica", fallback_fonts: ["Sans"])
+        lines = drawn_lines(drawn, widths)
+        assert length(lines) > 40
+
+        for {_words, line, right} <- lines, do: assert(right <= @margin + 0.001, line)
+        for {:text_at, x, _, _, _} <- texts(drawn), do: assert(x >= @left - 0.001)
+
+        # All of the text is there, in the fallback font.
+        assert Enum.map_join(lines, &elem(&1, 1)) == String.replace(@text, " ", "")
+        assert Enum.all?(texts(drawn), &match?({:text_at, _, _, _, {"Sans", @size}}, &1))
+      end
+    end
+  end
+
+  # Text with characters that only a fallback font has, where there is one.
+  defp mixed(opts) do
+    latin = ["office affluent first 1.111,11 fluffy AVATAR efficient information typography ff"]
+
+    if opts[:fallback_fonts],
+      do: [
+        "Ωmega ΤΥΠΟΣ Total office ΑΥΤΑ. Жук Договор responsibility 1.111,11Ω λόγος",
+        "שלום עולם office תודה רבה Total Ω Ж"
+        | latin
+      ],
+      else: latin
+  end
+
+  defp pieces_of(%{pdf: pdf, widths: widths}, font, opts, tagged?) do
+    for text <- mixed(opts),
+        line <-
+          pdf
+          |> lay_out(
+            font,
+            String.duplicate(text <> " ", 3),
+            tagged?,
+            &Tincture.text_paragraph(&1, @left, 700, &2, @width, opts)
+          )
+          |> drawn_lines(widths),
+        do: line
   end
 
   describe "a single text" do

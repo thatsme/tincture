@@ -521,7 +521,8 @@ jobs:
           $CHECKS scripts/standard_font_check.py tmp/standard-fonts
 
       # Where a text ends on the page must be where Tincture measured that it
-      # does. The documents include some laid out with the defect of 0.5.11, and
+      # does. The documents include some laid out with the defects of 0.5.11 and
+      # 0.5.12, fallback fonts and ligatures measured as they are not drawn, and
       # every wrong line in those has to be caught.
       - name: Check the measured widths in PDFium and pdf.js
         run: |
