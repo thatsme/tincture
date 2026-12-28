@@ -22,6 +22,7 @@ defmodule Tincture.PDF.FontEmbed do
   import Bitwise
   require Logger
 
+  alias Tincture.Font
   alias Tincture.Font.CFF.CIDKeyed
   alias Tincture.PDF
   alias Tincture.PDF.Object
@@ -52,6 +53,12 @@ defmodule Tincture.PDF.FontEmbed do
   #   * `:whole` - fonts embedded whole, without subsetting;
   #   * `:whole_cmap` - fonts with a code for every character of their cmap,
   #     as far as there are codes, because someone may type any of them.
+  #
+  # With `standard_fonts: true` the text modes also have `:win_ansi_page` for
+  # each Latin standard font that draws a character outside ASCII in one of
+  # `stream_keys`. It holds for all of them: without an encoding such a font
+  # draws "'" as a curly quote, and with one it does not, so a font that had
+  # both would show both in one document.
   @doc false
   def build_embedded_font_objects_for_streams(pdf, stream_keys, start_object_id, opts \\ []) do
     whole_cmap = Keyword.get(opts, :whole_cmap, MapSet.new())
@@ -131,6 +138,11 @@ defmodule Tincture.PDF.FontEmbed do
       if Keyword.get(opts, :tagged_streams, false),
         do: objects,
         else: Enum.map(objects, &stream_iodata/1)
+
+    text_modes =
+      if Keyword.get(opts, :standard_fonts, false),
+        do: Map.merge(win_ansi_modes(pdf, usage), text_modes),
+        else: text_modes
 
     {refs, objects, text_modes, next_object_id}
   end
@@ -290,6 +302,16 @@ defmodule Tincture.PDF.FontEmbed do
   end
 
   defp ascii_codes(_text, _codes), do: :other
+
+  # The fields' own streams, which are in the usage too, draw with embedded
+  # fonts only.
+  defp win_ansi_modes(pdf, usage) do
+    for {font_name, {:full_range, _texts}} <- usage,
+        not is_map_key(pdf.embedded_fonts, font_name),
+        Font.latin_standard_font?(font_name),
+        into: %{},
+        do: {font_name, :win_ansi_page}
+  end
 
   defp sorted_codes(:full_range), do: []
   defp sorted_codes(codes), do: codes |> Map.keys() |> Enum.sort()

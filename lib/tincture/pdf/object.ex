@@ -83,21 +83,34 @@ defmodule Tincture.PDF.Object do
   end
 
   def encode_text(text, :win_ansi) do
+    {:literal, text |> String.to_charlist() |> Enum.map_join(&win_ansi_byte(&1, text))}
+  end
+
+  # Page text in WinAnsi. Unlike a field's text it may have control characters,
+  # and they are written as in text that is all ASCII.
+  @doc false
+  @spec format_page_text(String.t()) :: String.t()
+  def format_page_text(text) do
     escaped =
       text
       |> String.to_charlist()
-      |> Enum.map_join(fn codepoint ->
-        case WinAnsi.code(codepoint) do
-          nil ->
-            raise ArgumentError,
-                  "WinAnsi cannot encode #{inspect(<<codepoint::utf8>>)} in #{inspect(text)}"
-
-          byte ->
-            escape_byte(byte)
-        end
+      |> Enum.map_join(fn
+        codepoint when codepoint < 128 -> escape_byte(codepoint)
+        codepoint -> win_ansi_byte(codepoint, text)
       end)
 
-    {:literal, escaped}
+    "(#{escaped})"
+  end
+
+  defp win_ansi_byte(codepoint, text) do
+    case WinAnsi.code(codepoint) do
+      nil ->
+        raise ArgumentError,
+              "WinAnsi cannot encode #{inspect(<<codepoint::utf8>>)} in #{inspect(text)}"
+
+      byte ->
+        escape_byte(byte)
+    end
   end
 
   @doc """

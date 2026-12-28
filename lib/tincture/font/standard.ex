@@ -28,6 +28,13 @@ defmodule Tincture.Font.Standard do
     font_name in @base_14
   end
 
+  # Symbol and ZapfDingbats have encodings of their own. The other twelve have
+  # the characters of WinAnsi.
+  @spec latin?(String.t()) :: boolean()
+  def latin?(font_name) when is_binary(font_name) do
+    font_name in @base_14 and font_name not in ["Symbol", "ZapfDingbats"]
+  end
+
   @spec fetch_metrics(String.t()) ::
           {:ok,
            %{
@@ -67,11 +74,34 @@ defmodule Tincture.Font.Standard do
     |> Path.wildcard()
     |> Enum.reduce(%{}, fn path, acc ->
       case parse_module_file(path) do
-        {:ok, {font_name, metrics}} -> Map.put(acc, font_name, metrics)
+        {:ok, {font_name, metrics}} -> Map.put(acc, font_name, corrected(font_name, metrics))
         :error -> acc
       end
     end)
   end
+
+  # The metric files give the widths in the order of the WinAnsi codes, but for
+  # three: they have no Euro and no no-break space, and give the soft hyphen
+  # the width of the minus sign. Adobe's AFM files have the Euro; the other two
+  # are drawn with the glyphs of the space and the hyphen.
+  defp corrected(font_name, %{widths_by_code: widths} = metrics) do
+    if latin?(font_name) do
+      widths =
+        Map.merge(widths, %{
+          0x80 => euro_width(font_name),
+          0xA0 => Map.fetch!(widths, ?\s),
+          0xAD => Map.fetch!(widths, ?-)
+        })
+
+      %{metrics | widths_by_code: widths}
+    else
+      metrics
+    end
+  end
+
+  defp euro_width("Courier" <> _), do: 600
+  defp euro_width("Helvetica" <> _), do: 556
+  defp euro_width("Times-" <> _), do: 500
 
   defp parse_module_file(path) do
     contents = File.read!(path)

@@ -58,11 +58,26 @@ defmodule Tincture.Layout.ContinuedParagraphsTest do
       for _ <- 1..150,
           do: Enum.map_join(1..Enum.random(1..25), "", fn _ -> Enum.random(pieces) end)
 
-    for text <- ["aa \u00A0 \u00A0 bb \u00A0\n\u00A0\ncc", "", "\n\n a \n \n" | random],
+    # Helvetica cannot draw U+2003 and U+3000. Liberation Sans has the first,
+    # and here draws with the same glyph the characters it has not.
+    sans =
+      Tincture.new()
+      |> Tincture.register_ttf_font("Sans", "examples/fonts/LiberationSans-Regular.ttf")
+      |> update_in([Access.key!(:embedded_fonts), "Sans", :ttf_metrics, :cmap_by_code], fn cmap ->
+        for character <- [0x3000, ?\r], into: cmap, do: {character, Map.fetch!(cmap, 0x2003)}
+      end)
+
+    texts = ["aa \u00A0 \u00A0 bb \u00A0\n\u00A0\ncc", "", "\n\n a \n \n" | random]
+    in_helvetica = Enum.reject(texts, &(&1 =~ ~r/[\x{2003}\x{3000}]/u))
+    assert length(in_helvetica) > 20
+
+    for {font, texts} <- [{"Sans", texts}, {"Helvetica", in_helvetica}],
+        text <- texts,
         opts <- [[], [line_break: :optimal], [hyphenate: :en_gb]],
         width <- [12, 60] do
       boxes = for _ <- 1..60, do: {0, 700, width, 13}
-      {_pdf, result} = Box.flow_across_boxes(Tincture.new(), rich(text), boxes, opts)
+      rich = RichText.from_plain(text, font: font, size: 10)
+      {_pdf, result} = Box.flow_across_boxes(sans, rich, boxes, opts)
       drawn = for box <- result.box_results, line <- box.lines, token <- line.tokens, do: token
       read = Enum.map_join(drawn, "", &own_text/1) <> result.spill_text
       assert letters(read) == letters(text)

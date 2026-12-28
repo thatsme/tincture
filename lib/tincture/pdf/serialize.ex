@@ -79,7 +79,11 @@ defmodule Tincture.PDF.Serialize do
         pdf,
         PDF.stream_keys(pdf),
         embedded_fonts_start_id,
-        [{:tagged_streams, true}, {:compress, compress?} | field_font_plan(pdf, appearances)]
+        [
+          {:tagged_streams, true},
+          {:compress, compress?},
+          {:standard_fonts, true} | field_font_plan(pdf, appearances)
+        ]
       )
 
     {image_object_refs, image_objects, form_xobjects_start_id} =
@@ -299,7 +303,8 @@ defmodule Tincture.PDF.Serialize do
   # for a page and for a form XObject: the aliases its operators use, and the
   # resource dictionary entries that define them.
   defp stream_resources(operations, refs) do
-    {font_aliases, font_resources} = font_resources(operations, refs.embedded_font_refs)
+    {font_aliases, font_resources} =
+      font_resources(operations, refs.embedded_font_refs, refs.embedded_font_text_modes)
 
     xobject_resources =
       xobject_resources(operations, refs.image_object_refs, refs.form_xobject_refs)
@@ -1219,7 +1224,9 @@ defmodule Tincture.PDF.Serialize do
   @doc false
   @spec font_resources([PDF.op()], %{optional(String.t()) => pos_integer()}) ::
           {%{optional(String.t()) => String.t()}, String.t()}
-  def font_resources(operations, embedded_font_refs) do
+  @spec font_resources([PDF.op()], %{optional(String.t()) => pos_integer()}, map()) ::
+          {%{optional(String.t()) => String.t()}, String.t()}
+  def font_resources(operations, embedded_font_refs, text_modes \\ %{}) do
     fonts = FontEmbed.font_names_from_operations(operations)
 
     aliases =
@@ -1235,7 +1242,12 @@ defmodule Tincture.PDF.Serialize do
       |> Enum.map_join(" ", fn {font_name, index} ->
         case Map.get(embedded_font_refs, font_name) do
           nil ->
-            "/F#{index} << /Type /Font /Subtype /Type1 /BaseFont /#{font_name} >>"
+            encoding =
+              if text_modes[font_name] == :win_ansi_page,
+                do: " /Encoding /WinAnsiEncoding",
+                else: ""
+
+            "/F#{index} << /Type /Font /Subtype /Type1 /BaseFont /#{font_name}#{encoding} >>"
 
           object_id ->
             "/F#{index} #{object_id} 0 R"
@@ -2350,6 +2362,9 @@ defmodule Tincture.PDF.Serialize do
   defp image_color_space_name(:device_rgb), do: "/DeviceRGB"
   defp image_color_space_name(:device_cmyk), do: "/DeviceCMYK"
 
+  defp shown_text(text, :win_ansi_page), do: Object.format_page_text(text)
+  defp shown_text(text, text_mode), do: FontEmbed.format_text(text, text_mode)
+
   defp content_stream(operations, aliases, refs) do
     %{fonts: font_aliases, states: gs_aliases, shadings: shading_aliases} = aliases
     embedded_font_text_modes = refs.embedded_font_text_modes
@@ -2385,15 +2400,13 @@ defmodule Tincture.PDF.Serialize do
 
       {:text_at, x, y, text, {font_name, size}} ->
         font_ref = Map.fetch!(font_aliases, font_name)
-        text_mode = Map.get(embedded_font_text_modes, font_name, :pdf_text)
-        encoded_text = FontEmbed.format_text(text, text_mode)
+        encoded_text = shown_text(text, Map.get(embedded_font_text_modes, font_name, :pdf_text))
 
         "BT\n/#{font_ref} #{Object.num(size)} Tf\n#{Object.num(x)} #{Object.num(y)} Td\n#{encoded_text} Tj\nET\n"
 
       {:text_at_rotated, x, y, angle_degrees, text, {font_name, size}} ->
         font_ref = Map.fetch!(font_aliases, font_name)
-        text_mode = Map.get(embedded_font_text_modes, font_name, :pdf_text)
-        encoded_text = FontEmbed.format_text(text, text_mode)
+        encoded_text = shown_text(text, Map.get(embedded_font_text_modes, font_name, :pdf_text))
         {a, b, c, d} = rotation_matrix(angle_degrees)
 
         "BT\n/#{font_ref} #{Object.num(size)} Tf\n#{Object.num(a)} #{Object.num(b)} #{Object.num(c)} #{Object.num(d)} #{Object.num(x)} #{Object.num(y)} Tm\n#{encoded_text} Tj\nET\n"

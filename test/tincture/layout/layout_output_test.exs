@@ -7,6 +7,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
   # rotated paragraph as a whole, which changed the cases in the fourth. Version
   # 0.5.8 corrects where lines stand and how text goes on from box to box, which
   # changed those in the fifth: nearly all, since the first line of a box moved.
+  # Version 0.5.11 measures a no-break space in the standard fonts, which had no
+  # width: the cases in the sixth.
   use ExUnit.Case, async: true
 
   alias Tincture.Test.LayoutCases
@@ -16,7 +18,8 @@ defmodule Tincture.Layout.LayoutOutputTest do
     "test/fixtures/layout/0.5.5.txt" => 6,
     "test/fixtures/layout/0.5.6.txt" => 9,
     "test/fixtures/layout/0.5.7.txt" => 114,
-    "test/fixtures/layout/0.5.8.txt" => 238
+    "test/fixtures/layout/0.5.8.txt" => 238,
+    "test/fixtures/layout/0.5.11.txt" => 7
   }
 
   @exercised MapSet.new([
@@ -43,7 +46,7 @@ defmodule Tincture.Layout.LayoutOutputTest do
     assert length(recorded) == LayoutCases.count()
 
     for {file, count} <- @changed, do: assert(map_size(changed_cases(file)) == count)
-    expected = recorded_until("0.5.8")
+    expected = recorded_until("0.5.11")
 
     pdf = LayoutCases.document()
 
@@ -111,16 +114,29 @@ defmodule Tincture.Layout.LayoutOutputTest do
     end
   end
 
+  test "0.5.11 changed exactly the cases with a character whose width was wrong" do
+    # Of the characters outside ASCII in the cases, "é" and "ï" were measured
+    # right, and so was a no-break space in an embedded font.
+    changed = changed_cases("test/fixtures/layout/0.5.11.txt") |> Map.keys() |> Enum.sort()
+
+    with_no_break_space =
+      for i <- 1..LayoutCases.count(), LayoutCases.text_of(i) =~ "\u00A0", do: i
+
+    assert changed == with_no_break_space
+  end
+
   # What every case gives in `version`: as in 0.5.2, but for what changed since.
   defp recorded_until(version) do
     changed =
-      for {file, _count} <- Enum.sort(@changed),
-          Path.basename(file, ".txt") <= version,
+      for file <- @changed |> Map.keys() |> Enum.sort_by(&version_of/1, Version),
+          Version.compare(version_of(file), version) != :gt,
           reduce: %{},
           do: (cases -> Map.merge(cases, changed_cases(file)))
 
     lines(@fixture) |> Enum.with_index(1) |> Enum.map(fn {line, i} -> changed[i] || line end)
   end
+
+  defp version_of(file), do: Path.basename(file, ".txt")
 
   defp changed_cases(file) do
     Map.new(lines(file), fn line ->

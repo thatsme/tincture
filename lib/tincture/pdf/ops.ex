@@ -80,12 +80,13 @@ defmodule Tincture.PDF.Ops do
   end
 
   # The one check, for page text and for fields alike: the characters of
-  # `text` that the embedded font `font_name` draws as glyph 0, as
-  # `{font_name, codepoint}` in the order they occur. A code point with no
-  # cmap entry, or one mapped to glyph 0, is drawn with glyph 0 alike: a
-  # format 0 cmap lists every byte, with 0 for the ones the font lacks. A
-  # standard-14 font is not checked. Every registered embedded font has cmap
-  # data: a font without it is refused at registration.
+  # `text` that the font `font_name` cannot draw, as `{font_name, codepoint}`
+  # in the order they occur. In an embedded font these are the ones drawn as
+  # glyph 0. A code point with no cmap entry, or one mapped to glyph 0, is
+  # drawn with glyph 0 alike: a format 0 cmap lists every byte, with 0 for the
+  # ones the font lacks. Every registered embedded font has cmap data: a font
+  # without it is refused at registration. In a font that is not embedded they
+  # are the ones its encoding lacks (Tincture.Font.draws?/2).
   @doc false
   @spec missing_glyphs(PDF.t(), String.t(), String.t()) :: [{String.t(), non_neg_integer()}]
   def missing_glyphs(%PDF{} = pdf, font_name, text) do
@@ -96,9 +97,19 @@ defmodule Tincture.PDF.Ops do
             not Unicode.default_ignorable?(codepoint),
             do: {font_name, codepoint}
 
+      nil ->
+        if Font.ascii?(text), do: [], else: not_encoded(font_name, text)
+
       _other ->
         []
     end
+  end
+
+  defp not_encoded(font_name, text) do
+    for codepoint <- String.to_charlist(text),
+        not Font.draws?(font_name, codepoint),
+        not Unicode.default_ignorable?(codepoint),
+        do: {font_name, codepoint}
   end
 
   defp refuse_missing_glyphs([]), do: :ok
@@ -110,8 +121,40 @@ defmodule Tincture.PDF.Ops do
   @doc false
   @spec missing_glyph_message([{String.t(), non_neg_integer()}, ...]) :: String.t()
   def missing_glyph_message([_ | _] = recorded) do
-    missing = Enum.uniq(recorded)
+    {not_encoded, no_glyph} =
+      recorded
+      |> Enum.uniq()
+      |> Enum.split_with(fn {font_name, _codepoint} -> Font.font_available?(font_name) end)
 
+    Enum.join(no_glyph_message(no_glyph) ++ not_encoded_messages(not_encoded), " ")
+  end
+
+  defp not_encoded_messages(missing) do
+    for font_name <- missing |> Enum.map(&elem(&1, 0)) |> Enum.uniq() do
+      characters = for {^font_name, codepoint} <- missing, do: describe_character(codepoint)
+
+      {kind, encoding} =
+        cond do
+          Font.latin_standard_font?(font_name) ->
+            {"the standard font", "its encoding is WinAnsi"}
+
+          Font.standard_font?(font_name) ->
+            {"the standard font", "it has an encoding of its own, reached by ASCII only"}
+
+          true ->
+            {"the font", "it is known by its AFM file, and draws ASCII only"}
+        end
+
+      them = if length(characters) == 1, do: "the character", else: "the characters"
+
+      "#{kind} #{inspect(font_name)} cannot draw #{Enum.join(characters, ", ")}: #{encoding}. " <>
+        "Register a TrueType or OpenType font that has #{them}, and draw the text with it."
+    end
+  end
+
+  defp no_glyph_message([]), do: []
+
+  defp no_glyph_message(missing) do
     fonts =
       missing
       |> Enum.map(fn {font_name, _codepoint} -> font_name end)
@@ -133,7 +176,7 @@ defmodule Tincture.PDF.Ops do
             "characters."
       end
 
-    fonts <> tail
+    [fonts <> tail]
   end
 
   defp describe_character(codepoint) do

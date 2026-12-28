@@ -4,6 +4,7 @@ defmodule Tincture.Font do
   alias Tincture.Font.AFM
   alias Tincture.Font.Metrics
   alias Tincture.Font.Standard
+  alias Tincture.PDF.WinAnsi
   alias Tincture.Unicode
 
   @spec registered_fonts() :: [String.t()]
@@ -25,6 +26,23 @@ defmodule Tincture.Font do
   def font_available?(font_name) when is_binary(font_name) do
     standard_font?(font_name) or match?({:ok, _}, afm(font_name))
   end
+
+  @spec latin_standard_font?(String.t()) :: boolean()
+  def latin_standard_font?(font_name) when is_binary(font_name), do: Standard.latin?(font_name)
+
+  # Whether a font that is not embedded can draw a character on a page. ASCII
+  # is written as it is, in the font's own encoding; the Latin standard fonts
+  # also have the rest of WinAnsi. Symbol, ZapfDingbats and a font known only
+  # by its AFM file have encodings of their own, which Tincture does not map.
+  @spec draws?(String.t(), non_neg_integer()) :: boolean()
+  def draws?(_font_name, codepoint) when codepoint < 128, do: true
+
+  def draws?(font_name, codepoint),
+    do: Standard.latin?(font_name) and WinAnsi.code(codepoint) != nil
+
+  @spec ascii?(binary()) :: boolean()
+  def ascii?(<<byte, rest::binary>>) when byte < 128, do: ascii?(rest)
+  def ascii?(rest), do: rest == ""
 
   # Resolves the standard 14 fonts and AFM files only. An embedded TrueType
   # font has no AFM - its metrics are parsed at registration and live on the
@@ -77,6 +95,8 @@ defmodule Tincture.Font do
         :error -> raise ArgumentError, "unknown font: #{font_name}"
       end
 
+    latin? = Standard.latin?(font_name)
+
     {total_units, _prev_code} =
       text
       |> String.to_charlist()
@@ -84,7 +104,7 @@ defmodule Tincture.Font do
         if skip_unmapped_zero_advance_codepoint?(codepoint) do
           {acc, prev_code}
         else
-          code = if codepoint >= 0 and codepoint <= 255, do: codepoint, else: -1
+          code = standard_code(latin?, codepoint)
           width = Map.get(metrics.widths_by_code, code, 0)
 
           # credo:disable-for-lines:2 Credo.Check.Refactor.Nesting
@@ -101,9 +121,17 @@ defmodule Tincture.Font do
     total_units
   end
 
+  defp standard_code(_latin?, codepoint) when codepoint < 128, do: codepoint
+  defp standard_code(true, codepoint), do: WinAnsi.code(codepoint) || -1
+  defp standard_code(false, codepoint) when codepoint <= 255, do: codepoint
+  defp standard_code(false, _codepoint), do: -1
+
+  # A default-ignorable code point, such as a soft hyphen, is left out of the
+  # text drawn (Tincture.Font.Context.drawn_text/3), so it has no width.
   defp skip_unmapped_zero_advance_codepoint?(codepoint)
-       when is_integer(codepoint) and codepoint > 255 do
-    Unicode.zero_advance_codepoint?(codepoint)
+       when is_integer(codepoint) and codepoint > 127 do
+    Unicode.default_ignorable?(codepoint) or
+      (codepoint > 255 and Unicode.zero_advance_codepoint?(codepoint))
   end
 
   defp skip_unmapped_zero_advance_codepoint?(_codepoint), do: false

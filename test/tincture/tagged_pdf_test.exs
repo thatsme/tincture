@@ -274,11 +274,12 @@ defmodule Tincture.TaggedPDFTest do
         Tincture.new()
         |> Tincture.set_language("en-GB")
         |> Tincture.set_metadata(title: "Test document")
-        |> Tincture.set_font("Helvetica", 12)
-        |> Tincture.tag(:span, [actual_text: "ffi"], &Tincture.text_at(&1, 10, 10, "ﬃ"))
+        |> Tincture.register_ttf_font("Sans", "examples/fonts/LiberationSans-Regular.ttf")
+        |> Tincture.set_font("Sans", 12)
+        |> Tincture.tag(:span, [actual_text: "fi"], &Tincture.text_at(&1, 10, 10, "ﬁ"))
         |> export()
 
-      assert decoded(binary) =~ "/ActualText (ffi)"
+      assert decoded(binary) =~ "/ActualText (fi)"
     end
 
     test "an element can override the document language" do

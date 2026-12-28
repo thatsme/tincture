@@ -143,8 +143,10 @@ defmodule Tincture.Font.Context do
   # so it is left out of the content stream rather than written as glyph 0;
   # it is measured as left out, too. One the font has is drawn as any other
   # character, and so is a variation selector the font's format 14 subtable
-  # lists. A standard-14 font draws the text unchanged. Every registered
-  # embedded font has cmap data: a font without it is refused at registration.
+  # lists. A font that is not embedded draws none of them: the one that WinAnsi
+  # has, the soft hyphen, would be drawn as a hyphen, and no line is divided
+  # there. Every registered embedded font has cmap data: a font without it is
+  # refused at registration.
   @doc false
   def drawn_text(%__MODULE__{embedded: embedded}, font_name, text) when is_binary(text) do
     case Map.get(embedded, font_name) do
@@ -154,8 +156,16 @@ defmodule Tincture.Font.Context do
           else: without_missing_default_ignorables(ttf_metrics, text)
 
       _other ->
-        text
+        if Font.ascii?(text), do: text, else: without_default_ignorables(text)
     end
+  end
+
+  defp without_default_ignorables(text) do
+    codepoints = String.to_charlist(text)
+
+    if Enum.any?(codepoints, &Unicode.default_ignorable?/1),
+      do: codepoints |> Enum.reject(&Unicode.default_ignorable?/1) |> List.to_string(),
+      else: text
   end
 
   defp without_missing_default_ignorables(%{cmap_by_code: cmap} = ttf_metrics, text)

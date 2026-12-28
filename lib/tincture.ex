@@ -589,7 +589,8 @@ defmodule Tincture do
   with any other character raises `ArgumentError` when the field is created.
   A line break is fine in the value of a `multiline: true` field, whose
   appearance breaks the line there; in a single-line value it raises like any
-  other character. For other characters, use an embedded font.
+  other character. For other characters, use an embedded font. A soft hyphen
+  is left out of the appearance and kept in the value.
 
   ## Embedded fonts
 
@@ -1140,6 +1141,13 @@ defmodule Tincture do
   is left out of the text drawn, and measured as left out, so it is not in
   the page's `ToUnicode` map either. 0.3.13 warned instead of raising, and
   wrote a default-ignorable code point the font lacks as glyph 0.
+
+  The standard 14 fonts raise in the same way. The Latin ones can draw what
+  WinAnsi encodes: `"Größe – 5 €"`, but not `"Ελλάδα"`. Symbol, ZapfDingbats
+  and a font known by its AFM file draw ASCII only, each character as the
+  glyph that the font's own encoding has at its code: `"abW"` in Symbol is αβΩ.
+  They leave out every default-ignorable code point. Through 0.5.10 a text
+  with a character outside ASCII was drawn wrong in all of these fonts.
   """
   @spec text_at(PDF.t(), number(), number(), String.t()) :: PDF.t()
   def text_at(%PDF{} = pdf, x, y, text) do
@@ -3378,7 +3386,10 @@ defmodule Tincture do
   defp font_supports_codepoint?(%PDF{} = pdf, font_name, codepoint)
        when is_integer(codepoint) and codepoint >= 0 do
     if Font.font_available?(font_name) do
-      codepoint <= 255
+      # The Latin standard fonts have some characters above U+00FF too, such as
+      # the Euro, but a fallback font that has one is preferred, as it always was.
+      codepoint <= 255 and
+        (Font.draws?(font_name, codepoint) or Unicode.default_ignorable?(codepoint))
     else
       embedded_font_supports_codepoint?(Map.get(pdf.embedded_fonts, font_name), codepoint)
     end

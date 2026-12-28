@@ -1,0 +1,433 @@
+# The glyph and the width that Adobe's AFM files for the standard 14 fonts
+# (Core14) give each character Tincture draws in them.
+#
+#   Latin         Unicode, glyph name, then the width in Courier, Helvetica,
+#                 Helvetica-Bold, Times-Roman, Times-Bold, Times-Italic and
+#                 Times-BoldItalic. The other Courier fonts have the widths of
+#                 Courier, and each Helvetica oblique those of its upright font.
+#   Symbol,       the code, which is an ASCII character's, glyph name, width.
+#   ZapfDingbats
+#
+# The Latin characters are those of Windows code page 1252. The names are joined
+# to Unicode by the Adobe Glyph List; the no-break space and the soft hyphen are
+# the glyphs "space" and "hyphen" (ISO 32000-1, Table D.2, notes 5 and 6).
+#
+# This is a modified extract of the AFM files: other columns, and only these
+# characters. Copyright (c) 1985, 1987, 1988, 1989, 1990, 1991, 1992, 1993, 1997
+# Adobe Systems Incorporated. All Rights Reserved. Their readme says:
+#
+# This file and the 14 PostScript(R) AFM files it accompanies may be used, copied,
+# and distributed for any purpose and without charge, with or without modification,
+# provided that all copyright notices are retained; that the AFM files are not
+# distributed without this file; that all modifications to this file or any of
+# the AFM files are prominently noted in the modified file(s); and that this
+# paragraph is not modified. Adobe Systems has no responsibility or obligation
+# to support the use of the AFM files.
+Latin	0020	space	600	278	278	250	250	250	250
+Latin	0021	exclam	600	278	333	333	333	333	389
+Latin	0022	quotedbl	600	355	474	408	555	420	555
+Latin	0023	numbersign	600	556	556	500	500	500	500
+Latin	0024	dollar	600	556	556	500	500	500	500
+Latin	0025	percent	600	889	889	833	1000	833	833
+Latin	0026	ampersand	600	667	722	778	833	778	778
+Latin	0027	quotesingle	600	191	238	180	278	214	278
+Latin	0028	parenleft	600	333	333	333	333	333	333
+Latin	0029	parenright	600	333	333	333	333	333	333
+Latin	002A	asterisk	600	389	389	500	500	500	500
+Latin	002B	plus	600	584	584	564	570	675	570
+Latin	002C	comma	600	278	278	250	250	250	250
+Latin	002D	hyphen	600	333	333	333	333	333	333
+Latin	002E	period	600	278	278	250	250	250	250
+Latin	002F	slash	600	278	278	278	278	278	278
+Latin	0030	zero	600	556	556	500	500	500	500
+Latin	0031	one	600	556	556	500	500	500	500
+Latin	0032	two	600	556	556	500	500	500	500
+Latin	0033	three	600	556	556	500	500	500	500
+Latin	0034	four	600	556	556	500	500	500	500
+Latin	0035	five	600	556	556	500	500	500	500
+Latin	0036	six	600	556	556	500	500	500	500
+Latin	0037	seven	600	556	556	500	500	500	500
+Latin	0038	eight	600	556	556	500	500	500	500
+Latin	0039	nine	600	556	556	500	500	500	500
+Latin	003A	colon	600	278	333	278	333	333	333
+Latin	003B	semicolon	600	278	333	278	333	333	333
+Latin	003C	less	600	584	584	564	570	675	570
+Latin	003D	equal	600	584	584	564	570	675	570
+Latin	003E	greater	600	584	584	564	570	675	570
+Latin	003F	question	600	556	611	444	500	500	500
+Latin	0040	at	600	1015	975	921	930	920	832
+Latin	0041	A	600	667	722	722	722	611	667
+Latin	0042	B	600	667	722	667	667	611	667
+Latin	0043	C	600	722	722	667	722	667	667
+Latin	0044	D	600	722	722	722	722	722	722
+Latin	0045	E	600	667	667	611	667	611	667
+Latin	0046	F	600	611	611	556	611	611	667
+Latin	0047	G	600	778	778	722	778	722	722
+Latin	0048	H	600	722	722	722	778	722	778
+Latin	0049	I	600	278	278	333	389	333	389
+Latin	004A	J	600	500	556	389	500	444	500
+Latin	004B	K	600	667	722	722	778	667	667
+Latin	004C	L	600	556	611	611	667	556	611
+Latin	004D	M	600	833	833	889	944	833	889
+Latin	004E	N	600	722	722	722	722	667	722
+Latin	004F	O	600	778	778	722	778	722	722
+Latin	0050	P	600	667	667	556	611	611	611
+Latin	0051	Q	600	778	778	722	778	722	722
+Latin	0052	R	600	722	722	667	722	611	667
+Latin	0053	S	600	667	667	556	556	500	556
+Latin	0054	T	600	611	611	611	667	556	611
+Latin	0055	U	600	722	722	722	722	722	722
+Latin	0056	V	600	667	667	722	722	611	667
+Latin	0057	W	600	944	944	944	1000	833	889
+Latin	0058	X	600	667	667	722	722	611	667
+Latin	0059	Y	600	667	667	722	722	556	611
+Latin	005A	Z	600	611	611	611	667	556	611
+Latin	005B	bracketleft	600	278	333	333	333	389	333
+Latin	005C	backslash	600	278	278	278	278	278	278
+Latin	005D	bracketright	600	278	333	333	333	389	333
+Latin	005E	asciicircum	600	469	584	469	581	422	570
+Latin	005F	underscore	600	556	556	500	500	500	500
+Latin	0060	grave	600	333	333	333	333	333	333
+Latin	0061	a	600	556	556	444	500	500	500
+Latin	0062	b	600	556	611	500	556	500	500
+Latin	0063	c	600	500	556	444	444	444	444
+Latin	0064	d	600	556	611	500	556	500	500
+Latin	0065	e	600	556	556	444	444	444	444
+Latin	0066	f	600	278	333	333	333	278	333
+Latin	0067	g	600	556	611	500	500	500	500
+Latin	0068	h	600	556	611	500	556	500	556
+Latin	0069	i	600	222	278	278	278	278	278
+Latin	006A	j	600	222	278	278	333	278	278
+Latin	006B	k	600	500	556	500	556	444	500
+Latin	006C	l	600	222	278	278	278	278	278
+Latin	006D	m	600	833	889	778	833	722	778
+Latin	006E	n	600	556	611	500	556	500	556
+Latin	006F	o	600	556	611	500	500	500	500
+Latin	0070	p	600	556	611	500	556	500	500
+Latin	0071	q	600	556	611	500	556	500	500
+Latin	0072	r	600	333	389	333	444	389	389
+Latin	0073	s	600	500	556	389	389	389	389
+Latin	0074	t	600	278	333	278	333	278	278
+Latin	0075	u	600	556	611	500	556	500	556
+Latin	0076	v	600	500	556	500	500	444	444
+Latin	0077	w	600	722	778	722	722	667	667
+Latin	0078	x	600	500	556	500	500	444	500
+Latin	0079	y	600	500	556	500	500	444	444
+Latin	007A	z	600	500	500	444	444	389	389
+Latin	007B	braceleft	600	334	389	480	394	400	348
+Latin	007C	bar	600	260	280	200	220	275	220
+Latin	007D	braceright	600	334	389	480	394	400	348
+Latin	007E	asciitilde	600	584	584	541	520	541	570
+Latin	20AC	Euro	600	556	556	500	500	500	500
+Latin	201A	quotesinglbase	600	222	278	333	333	333	333
+Latin	0192	florin	600	556	556	500	500	500	500
+Latin	201E	quotedblbase	600	333	500	444	500	556	500
+Latin	2026	ellipsis	600	1000	1000	1000	1000	889	1000
+Latin	2020	dagger	600	556	556	500	500	500	500
+Latin	2021	daggerdbl	600	556	556	500	500	500	500
+Latin	02C6	circumflex	600	333	333	333	333	333	333
+Latin	2030	perthousand	600	1000	1000	1000	1000	1000	1000
+Latin	0160	Scaron	600	667	667	556	556	500	556
+Latin	2039	guilsinglleft	600	333	333	333	333	333	333
+Latin	0152	OE	600	1000	1000	889	1000	944	944
+Latin	017D	Zcaron	600	611	611	611	667	556	611
+Latin	2018	quoteleft	600	222	278	333	333	333	333
+Latin	2019	quoteright	600	222	278	333	333	333	333
+Latin	201C	quotedblleft	600	333	500	444	500	556	500
+Latin	201D	quotedblright	600	333	500	444	500	556	500
+Latin	2022	bullet	600	350	350	350	350	350	350
+Latin	2013	endash	600	556	556	500	500	500	500
+Latin	2014	emdash	600	1000	1000	1000	1000	889	1000
+Latin	02DC	tilde	600	333	333	333	333	333	333
+Latin	2122	trademark	600	1000	1000	980	1000	980	1000
+Latin	0161	scaron	600	500	556	389	389	389	389
+Latin	203A	guilsinglright	600	333	333	333	333	333	333
+Latin	0153	oe	600	944	944	722	722	667	722
+Latin	017E	zcaron	600	500	500	444	444	389	389
+Latin	0178	Ydieresis	600	667	667	722	722	556	611
+Latin	00A0	space	600	278	278	250	250	250	250
+Latin	00A1	exclamdown	600	333	333	333	333	389	389
+Latin	00A2	cent	600	556	556	500	500	500	500
+Latin	00A3	sterling	600	556	556	500	500	500	500
+Latin	00A4	currency	600	556	556	500	500	500	500
+Latin	00A5	yen	600	556	556	500	500	500	500
+Latin	00A6	brokenbar	600	260	280	200	220	275	220
+Latin	00A7	section	600	556	556	500	500	500	500
+Latin	00A8	dieresis	600	333	333	333	333	333	333
+Latin	00A9	copyright	600	737	737	760	747	760	747
+Latin	00AA	ordfeminine	600	370	370	276	300	276	266
+Latin	00AB	guillemotleft	600	556	556	500	500	500	500
+Latin	00AC	logicalnot	600	584	584	564	570	675	606
+Latin	00AD	hyphen	600	333	333	333	333	333	333
+Latin	00AE	registered	600	737	737	760	747	760	747
+Latin	00AF	macron	600	333	333	333	333	333	333
+Latin	00B0	degree	600	400	400	400	400	400	400
+Latin	00B1	plusminus	600	584	584	564	570	675	570
+Latin	00B2	twosuperior	600	333	333	300	300	300	300
+Latin	00B3	threesuperior	600	333	333	300	300	300	300
+Latin	00B4	acute	600	333	333	333	333	333	333
+Latin	00B5	mu	600	556	611	500	556	500	576
+Latin	00B6	paragraph	600	537	556	453	540	523	500
+Latin	00B7	periodcentered	600	278	278	250	250	250	250
+Latin	00B8	cedilla	600	333	333	333	333	333	333
+Latin	00B9	onesuperior	600	333	333	300	300	300	300
+Latin	00BA	ordmasculine	600	365	365	310	330	310	300
+Latin	00BB	guillemotright	600	556	556	500	500	500	500
+Latin	00BC	onequarter	600	834	834	750	750	750	750
+Latin	00BD	onehalf	600	834	834	750	750	750	750
+Latin	00BE	threequarters	600	834	834	750	750	750	750
+Latin	00BF	questiondown	600	611	611	444	500	500	500
+Latin	00C0	Agrave	600	667	722	722	722	611	667
+Latin	00C1	Aacute	600	667	722	722	722	611	667
+Latin	00C2	Acircumflex	600	667	722	722	722	611	667
+Latin	00C3	Atilde	600	667	722	722	722	611	667
+Latin	00C4	Adieresis	600	667	722	722	722	611	667
+Latin	00C5	Aring	600	667	722	722	722	611	667
+Latin	00C6	AE	600	1000	1000	889	1000	889	944
+Latin	00C7	Ccedilla	600	722	722	667	722	667	667
+Latin	00C8	Egrave	600	667	667	611	667	611	667
+Latin	00C9	Eacute	600	667	667	611	667	611	667
+Latin	00CA	Ecircumflex	600	667	667	611	667	611	667
+Latin	00CB	Edieresis	600	667	667	611	667	611	667
+Latin	00CC	Igrave	600	278	278	333	389	333	389
+Latin	00CD	Iacute	600	278	278	333	389	333	389
+Latin	00CE	Icircumflex	600	278	278	333	389	333	389
+Latin	00CF	Idieresis	600	278	278	333	389	333	389
+Latin	00D0	Eth	600	722	722	722	722	722	722
+Latin	00D1	Ntilde	600	722	722	722	722	667	722
+Latin	00D2	Ograve	600	778	778	722	778	722	722
+Latin	00D3	Oacute	600	778	778	722	778	722	722
+Latin	00D4	Ocircumflex	600	778	778	722	778	722	722
+Latin	00D5	Otilde	600	778	778	722	778	722	722
+Latin	00D6	Odieresis	600	778	778	722	778	722	722
+Latin	00D7	multiply	600	584	584	564	570	675	570
+Latin	00D8	Oslash	600	778	778	722	778	722	722
+Latin	00D9	Ugrave	600	722	722	722	722	722	722
+Latin	00DA	Uacute	600	722	722	722	722	722	722
+Latin	00DB	Ucircumflex	600	722	722	722	722	722	722
+Latin	00DC	Udieresis	600	722	722	722	722	722	722
+Latin	00DD	Yacute	600	667	667	722	722	556	611
+Latin	00DE	Thorn	600	667	667	556	611	611	611
+Latin	00DF	germandbls	600	611	611	500	556	500	500
+Latin	00E0	agrave	600	556	556	444	500	500	500
+Latin	00E1	aacute	600	556	556	444	500	500	500
+Latin	00E2	acircumflex	600	556	556	444	500	500	500
+Latin	00E3	atilde	600	556	556	444	500	500	500
+Latin	00E4	adieresis	600	556	556	444	500	500	500
+Latin	00E5	aring	600	556	556	444	500	500	500
+Latin	00E6	ae	600	889	889	667	722	667	722
+Latin	00E7	ccedilla	600	500	556	444	444	444	444
+Latin	00E8	egrave	600	556	556	444	444	444	444
+Latin	00E9	eacute	600	556	556	444	444	444	444
+Latin	00EA	ecircumflex	600	556	556	444	444	444	444
+Latin	00EB	edieresis	600	556	556	444	444	444	444
+Latin	00EC	igrave	600	278	278	278	278	278	278
+Latin	00ED	iacute	600	278	278	278	278	278	278
+Latin	00EE	icircumflex	600	278	278	278	278	278	278
+Latin	00EF	idieresis	600	278	278	278	278	278	278
+Latin	00F0	eth	600	556	611	500	500	500	500
+Latin	00F1	ntilde	600	556	611	500	556	500	556
+Latin	00F2	ograve	600	556	611	500	500	500	500
+Latin	00F3	oacute	600	556	611	500	500	500	500
+Latin	00F4	ocircumflex	600	556	611	500	500	500	500
+Latin	00F5	otilde	600	556	611	500	500	500	500
+Latin	00F6	odieresis	600	556	611	500	500	500	500
+Latin	00F7	divide	600	584	584	564	570	675	570
+Latin	00F8	oslash	600	611	611	500	500	500	500
+Latin	00F9	ugrave	600	556	611	500	556	500	556
+Latin	00FA	uacute	600	556	611	500	556	500	556
+Latin	00FB	ucircumflex	600	556	611	500	556	500	556
+Latin	00FC	udieresis	600	556	611	500	556	500	556
+Latin	00FD	yacute	600	500	556	500	500	444	444
+Latin	00FE	thorn	600	556	611	500	556	500	500
+Latin	00FF	ydieresis	600	500	556	500	500	444	444
+Symbol	0020	space	250
+Symbol	0021	exclam	333
+Symbol	0022	universal	713
+Symbol	0023	numbersign	500
+Symbol	0024	existential	549
+Symbol	0025	percent	833
+Symbol	0026	ampersand	778
+Symbol	0027	suchthat	439
+Symbol	0028	parenleft	333
+Symbol	0029	parenright	333
+Symbol	002A	asteriskmath	500
+Symbol	002B	plus	549
+Symbol	002C	comma	250
+Symbol	002D	minus	549
+Symbol	002E	period	250
+Symbol	002F	slash	278
+Symbol	0030	zero	500
+Symbol	0031	one	500
+Symbol	0032	two	500
+Symbol	0033	three	500
+Symbol	0034	four	500
+Symbol	0035	five	500
+Symbol	0036	six	500
+Symbol	0037	seven	500
+Symbol	0038	eight	500
+Symbol	0039	nine	500
+Symbol	003A	colon	278
+Symbol	003B	semicolon	278
+Symbol	003C	less	549
+Symbol	003D	equal	549
+Symbol	003E	greater	549
+Symbol	003F	question	444
+Symbol	0040	congruent	549
+Symbol	0041	Alpha	722
+Symbol	0042	Beta	667
+Symbol	0043	Chi	722
+Symbol	0044	Delta	612
+Symbol	0045	Epsilon	611
+Symbol	0046	Phi	763
+Symbol	0047	Gamma	603
+Symbol	0048	Eta	722
+Symbol	0049	Iota	333
+Symbol	004A	theta1	631
+Symbol	004B	Kappa	722
+Symbol	004C	Lambda	686
+Symbol	004D	Mu	889
+Symbol	004E	Nu	722
+Symbol	004F	Omicron	722
+Symbol	0050	Pi	768
+Symbol	0051	Theta	741
+Symbol	0052	Rho	556
+Symbol	0053	Sigma	592
+Symbol	0054	Tau	611
+Symbol	0055	Upsilon	690
+Symbol	0056	sigma1	439
+Symbol	0057	Omega	768
+Symbol	0058	Xi	645
+Symbol	0059	Psi	795
+Symbol	005A	Zeta	611
+Symbol	005B	bracketleft	333
+Symbol	005C	therefore	863
+Symbol	005D	bracketright	333
+Symbol	005E	perpendicular	658
+Symbol	005F	underscore	500
+Symbol	0060	radicalex	500
+Symbol	0061	alpha	631
+Symbol	0062	beta	549
+Symbol	0063	chi	549
+Symbol	0064	delta	494
+Symbol	0065	epsilon	439
+Symbol	0066	phi	521
+Symbol	0067	gamma	411
+Symbol	0068	eta	603
+Symbol	0069	iota	329
+Symbol	006A	phi1	603
+Symbol	006B	kappa	549
+Symbol	006C	lambda	549
+Symbol	006D	mu	576
+Symbol	006E	nu	521
+Symbol	006F	omicron	549
+Symbol	0070	pi	549
+Symbol	0071	theta	521
+Symbol	0072	rho	549
+Symbol	0073	sigma	603
+Symbol	0074	tau	439
+Symbol	0075	upsilon	576
+Symbol	0076	omega1	713
+Symbol	0077	omega	686
+Symbol	0078	xi	493
+Symbol	0079	psi	686
+Symbol	007A	zeta	494
+Symbol	007B	braceleft	480
+Symbol	007C	bar	200
+Symbol	007D	braceright	480
+Symbol	007E	similar	549
+ZapfDingbats	0020	space	278
+ZapfDingbats	0021	a1	974
+ZapfDingbats	0022	a2	961
+ZapfDingbats	0023	a202	974
+ZapfDingbats	0024	a3	980
+ZapfDingbats	0025	a4	719
+ZapfDingbats	0026	a5	789
+ZapfDingbats	0027	a119	790
+ZapfDingbats	0028	a118	791
+ZapfDingbats	0029	a117	690
+ZapfDingbats	002A	a11	960
+ZapfDingbats	002B	a12	939
+ZapfDingbats	002C	a13	549
+ZapfDingbats	002D	a14	855
+ZapfDingbats	002E	a15	911
+ZapfDingbats	002F	a16	933
+ZapfDingbats	0030	a105	911
+ZapfDingbats	0031	a17	945
+ZapfDingbats	0032	a18	974
+ZapfDingbats	0033	a19	755
+ZapfDingbats	0034	a20	846
+ZapfDingbats	0035	a21	762
+ZapfDingbats	0036	a22	761
+ZapfDingbats	0037	a23	571
+ZapfDingbats	0038	a24	677
+ZapfDingbats	0039	a25	763
+ZapfDingbats	003A	a26	760
+ZapfDingbats	003B	a27	759
+ZapfDingbats	003C	a28	754
+ZapfDingbats	003D	a6	494
+ZapfDingbats	003E	a7	552
+ZapfDingbats	003F	a8	537
+ZapfDingbats	0040	a9	577
+ZapfDingbats	0041	a10	692
+ZapfDingbats	0042	a29	786
+ZapfDingbats	0043	a30	788
+ZapfDingbats	0044	a31	788
+ZapfDingbats	0045	a32	790
+ZapfDingbats	0046	a33	793
+ZapfDingbats	0047	a34	794
+ZapfDingbats	0048	a35	816
+ZapfDingbats	0049	a36	823
+ZapfDingbats	004A	a37	789
+ZapfDingbats	004B	a38	841
+ZapfDingbats	004C	a39	823
+ZapfDingbats	004D	a40	833
+ZapfDingbats	004E	a41	816
+ZapfDingbats	004F	a42	831
+ZapfDingbats	0050	a43	923
+ZapfDingbats	0051	a44	744
+ZapfDingbats	0052	a45	723
+ZapfDingbats	0053	a46	749
+ZapfDingbats	0054	a47	790
+ZapfDingbats	0055	a48	792
+ZapfDingbats	0056	a49	695
+ZapfDingbats	0057	a50	776
+ZapfDingbats	0058	a51	768
+ZapfDingbats	0059	a52	792
+ZapfDingbats	005A	a53	759
+ZapfDingbats	005B	a54	707
+ZapfDingbats	005C	a55	708
+ZapfDingbats	005D	a56	682
+ZapfDingbats	005E	a57	701
+ZapfDingbats	005F	a58	826
+ZapfDingbats	0060	a59	815
+ZapfDingbats	0061	a60	789
+ZapfDingbats	0062	a61	789
+ZapfDingbats	0063	a62	707
+ZapfDingbats	0064	a63	687
+ZapfDingbats	0065	a64	696
+ZapfDingbats	0066	a65	689
+ZapfDingbats	0067	a66	786
+ZapfDingbats	0068	a67	787
+ZapfDingbats	0069	a68	713
+ZapfDingbats	006A	a69	791
+ZapfDingbats	006B	a70	785
+ZapfDingbats	006C	a71	791
+ZapfDingbats	006D	a72	873
+ZapfDingbats	006E	a73	761
+ZapfDingbats	006F	a74	762
+ZapfDingbats	0070	a203	762
+ZapfDingbats	0071	a75	759
+ZapfDingbats	0072	a204	759
+ZapfDingbats	0073	a76	892
+ZapfDingbats	0074	a77	892
+ZapfDingbats	0075	a78	788
+ZapfDingbats	0076	a79	784
+ZapfDingbats	0077	a81	438
+ZapfDingbats	0078	a82	138
+ZapfDingbats	0079	a83	277
+ZapfDingbats	007A	a84	415
+ZapfDingbats	007B	a97	392
+ZapfDingbats	007C	a98	392
+ZapfDingbats	007D	a99	668
+ZapfDingbats	007E	a100	668

@@ -2143,7 +2143,7 @@ defmodule TinctureTest do
       |> Tincture.text_at_with_fallback(50, 700, "A‍B☃", ["FallbackSnowman"])
 
     assert [
-             {:text_at, 50.0, 700, "A‍B", {"Helvetica", 12}},
+             {:text_at, 50.0, 700, "AB", {"Helvetica", 12}},
              {:text_at, x2, 700, "☃", {"FallbackSnowman", 12}}
            ] = pdf.operations
 
@@ -2196,18 +2196,30 @@ defmodule TinctureTest do
   test "text_at_with_fallback/5 treats unmapped combining marks as zero-width with built-in primary fonts" do
     fallback_path = write_test_ttf_fallback_snowman!()
 
-    pdf =
-      Tincture.new()
-      |> Tincture.register_ttf_font("FallbackSnowman", fallback_path)
-      |> Tincture.text_at_with_fallback(50, 700, "ÁB☃", ["FallbackSnowman"])
+    pdf = Tincture.register_ttf_font(Tincture.new(), "FallbackSnowman", fallback_path)
+    draw = &Tincture.text_at_with_fallback(&1, 50, 700, "ÁB☃", ["FallbackSnowman"])
+
+    # Helvetica has no combining mark. It takes no width, and cannot be drawn.
+    assert Tincture.Font.text_width("Helvetica", 12, "ÁB") ==
+             Tincture.Font.text_width("Helvetica", 12, "AB")
+
+    assert_raise ArgumentError, ~r/"Helvetica" cannot draw .*\(U\+0301\)/u, fn -> draw.(pdf) end
+
+    # A font that has it draws it, and what follows stands where it would without.
+    sans =
+      pdf
+      |> Tincture.register_ttf_font("Sans", "examples/fonts/LiberationSans-Regular.ttf")
+      |> Tincture.set_font("Sans", 12)
 
     assert [
-             {:text_at, 50.0, 700, "ÁB", {"Helvetica", 12}},
+             {:text_at, 50.0, 700, "ÁB", {"Sans", 12}},
              {:text_at, x2, 700, "☃", {"FallbackSnowman", 12}}
-           ] = pdf.operations
+           ] = draw.(sans).operations
 
-    expected_x2 = 50.0 + Tincture.Font.text_width("Helvetica", 12, "AB")
-    assert_in_delta x2, expected_x2, 0.001
+    width =
+      Tincture.Font.Context.text_width(Tincture.Font.Context.from_pdf(sans), "Sans", 12, "AB")
+
+    assert_in_delta x2, 50.0 + width, 0.001
 
     File.rm(fallback_path)
   end
@@ -3633,14 +3645,25 @@ defmodule TinctureTest do
     assert decoded(pdf_binary) =~ "/F2 10 Tf"
   end
 
-  test "export/1 encodes unicode glyphs as UTF-16BE hex text strings" do
+  test "export/1 writes page text outside ASCII so that the font draws it" do
+    path = write_test_ttf_fallback_snowman!()
+
     pdf_binary =
       Tincture.new()
+      |> Tincture.register_ttf_font("Snowman", path)
       |> Tincture.set_font("Helvetica", 12)
-      |> Tincture.text_at(50, 700, "Snowman ☃")
+      |> Tincture.text_at(50, 700, "Schnee: Größe")
+      |> Tincture.set_font("Snowman", 12)
+      |> Tincture.text_at(50, 680, "☃")
       |> Tincture.export()
 
-    assert decoded(pdf_binary) =~ "<#{utf16be_hex_with_bom("Snowman ☃")}> Tj"
+    # One byte for each character in the standard font, one code of two bytes in
+    # the embedded one, and never the byte order mark of a text string.
+    assert decoded(pdf_binary) =~ "(Schnee: Gr\\366\\337e) Tj"
+    assert decoded(pdf_binary) =~ ~r/<[0-9A-F]{4}> Tj/
+    refute decoded(pdf_binary) =~ ~r/<FEFF[0-9A-F]*> Tj/
+
+    File.rm(path)
   end
 
   test "export/1 encodes unicode metadata and bookmark titles as UTF-16BE hex strings" do
@@ -4036,24 +4059,26 @@ defmodule TinctureTest do
   end
 
   test "text_paragraph/6 with bidi: :basic applies baseline RTL visual order" do
-    rich = RichText.from_plain("ABC אב", font: "Helvetica", size: 12)
+    rich = RichText.from_plain("ABC אב", font: "Sans", size: 12)
 
     pdf =
       Tincture.new()
+      |> Tincture.register_ttf_font("Sans", "examples/fonts/LiberationSans-Regular.ttf")
       |> Tincture.text_paragraph(50, 700, rich, 300, bidi: :basic)
 
     assert [
-             {:text_at, _, 700.0, "ABC", {"Helvetica", 12}},
-             {:text_at, _, 700.0, "בא", {"Helvetica", 12}}
+             {:text_at, _, 700.0, "ABC", {"Sans", 12}},
+             {:text_at, _, 700.0, "בא", {"Sans", 12}}
            ] = pdf.operations
   end
 
   test "text_paragraph/6 with bidi: :basic resolves neutrals between runs of different direction" do
-    rtl_first = RichText.from_plain("אב ABC גד", font: "Helvetica", size: 12)
-    ltr_first = RichText.from_plain("ABC אב DEF", font: "Helvetica", size: 12)
+    rtl_first = RichText.from_plain("אב ABC גד", font: "Sans", size: 12)
+    ltr_first = RichText.from_plain("ABC אב DEF", font: "Sans", size: 12)
 
     visual_order = fn rich ->
       Tincture.new()
+      |> Tincture.register_ttf_font("Sans", "examples/fonts/LiberationSans-Regular.ttf")
       |> Tincture.text_paragraph(50, 700, rich, 300, bidi: :basic)
       |> Map.fetch!(:operations)
       |> Enum.map(fn {:text_at, _x, _y, text, _font} -> text end)

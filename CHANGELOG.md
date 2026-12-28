@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Text in the standard fonts is right with "ä", "€" and quotation marks.** Since 0.1.0,
+page text in Helvetica, Times or Courier was drawn wrong as soon as it had a character
+outside ASCII: "Geräte" appeared as "þÿG e r ä t e". Documents whose text in these fonts is
+all ASCII, or that use embedded fonts only, are written as before, byte for byte
+([design](https://github.com/thatsme/tincture/blob/main/docs/design/0.5.11-standard-font-text.md)).
+
+### Fixed
+
+- **Page text in a standard font** is written in WinAnsi, the encoding form fields already
+  use, and the font says so. This holds for every function that draws text. In a document
+  where a font draws such a character, its `'` and `` ` `` are straight on every page; in an
+  all-ASCII document they stay curly, as before.
+- **€ – — ‘ ’ “ ” … •**, the other WinAnsi characters above U+00FF and the no-break space
+  have their real widths. They were measured as zero, so what followed was drawn over them,
+  and a right-aligned form field with "€" stood too far to the right. Lines with these
+  characters can break elsewhere now.
+- **A soft hyphen, a zero-width space** and other characters with no glyph of their own are
+  left out of text in a standard font, and have no width.
+
+### Changed
+
+- **A character a standard font cannot draw raises `ArgumentError`**, as in an embedded font
+  and in form fields, naming the character, the font and the solution. It was drawn as other
+  characters. In Symbol, in ZapfDingbats and in a font from `:afm_path` this holds for every
+  character outside ASCII; ASCII is drawn as before.
+  *Migration:* register a TrueType or OpenType font that has the character, and draw the text
+  with it.
+
+### Testing
+
+- `scripts/standard_font_check.py`, run by CI, draws every character of the 14 fonts in
+  PDFium and pdf.js and compares it with the glyph of that name, at the place that Adobe's
+  widths give it.
+
 ## [0.5.10] — 2026-12-28
 
 **Long documents export a third faster.** Exporting 1,000 pages takes 2.12 s instead of

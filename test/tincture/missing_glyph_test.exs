@@ -128,11 +128,12 @@ defmodule Tincture.MissingGlyphTest do
     end
   end
 
-  test "a standard-14 font does not raise, whatever the text" do
+  test "a standard-14 font does not raise for text it can draw, and does for the rest" do
     pdf = Tincture.set_font(Tincture.new(), "Helvetica", 12)
 
     assert refusal(fn -> Tincture.text_at(pdf, 50, 700, "plain text") end) == nil
-    assert refusal(fn -> Tincture.text_at(pdf, 50, 700, "★") end) == nil
+    assert refusal(fn -> Tincture.text_at(pdf, 50, 700, "Größe – 5 €") end) == nil
+    assert refusal(fn -> Tincture.text_at(pdf, 50, 700, "★") end) =~ ~s["★" (U+2605)]
   end
 
   test "a variation selector is not a missing character" do
