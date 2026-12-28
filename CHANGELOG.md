@@ -39,6 +39,11 @@ pages.** Documents without them are written as before, byte for byte
 - **Paragraphs with `shaping:` take about a quarter of the time**, 8 ms a page where it was 35:
   the ligatures of a font are looked up once for a paragraph, not for every word.
 
+### Known defect
+
+- **With `bidi: :basic` and `kerning: :gpos`**, a right-to-left word that contains Latin letters
+  can miss the margin, by 1.1 points at size 10 in the word tried. 0.5.12 does the same.
+
 ### Testing
 
 - `test/tincture/measured_width_test.exs` covers fallback fonts, ligatures and both, and long
