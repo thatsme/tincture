@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.12] — 2026-12-28
+
 **Text is as wide on the page as it was measured, so it stays inside its margin.** Text was
 measured with kerning and drawn without it: right-aligned text, among it amounts with "11" in
 many embedded fonts, ran up to a few points past its margin, and so did justified lines.
@@ -2175,7 +2177,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.11...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.12...HEAD
+[0.5.12]: https://github.com/thatsme/tincture/compare/v0.5.11...v0.5.12
 [0.5.11]: https://github.com/thatsme/tincture/compare/v0.5.10...v0.5.11
 [0.5.10]: https://github.com/thatsme/tincture/compare/v0.5.9...v0.5.10
 [0.5.9]: https://github.com/thatsme/tincture/compare/v0.5.8...v0.5.9
