@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.13] — 2026-12-28
+
 **A paragraph with `fallback_fonts:` could run off the page, and one with `shaping:` past its
 margin; both stay in their column now.** The first was so since 0.1.0 and the second since
 0.2.0, in `Tincture.text_paragraph/6`: a word was measured in the font that was asked for,
@@ -2222,7 +2224,8 @@ the public API under this name is new and may still move before 1.0.
 - Dialyzer passing, with a documented ignore file for defensive clauses that
   keep functions total.
 
-[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.12...HEAD
+[Unreleased]: https://github.com/thatsme/tincture/compare/v0.5.13...HEAD
+[0.5.13]: https://github.com/thatsme/tincture/compare/v0.5.12...v0.5.13
 [0.5.12]: https://github.com/thatsme/tincture/compare/v0.5.11...v0.5.12
 [0.5.11]: https://github.com/thatsme/tincture/compare/v0.5.10...v0.5.11
 [0.5.10]: https://github.com/thatsme/tincture/compare/v0.5.9...v0.5.10
