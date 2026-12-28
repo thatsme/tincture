@@ -18,10 +18,13 @@ many embedded fonts, ran up to a few points past its margin, and so did justifie
 
 ### Upgrading from 0.5.11
 
-- **Text in a font with kerning moves**, unless it is left-aligned and fits its line. Lines
-  that were wider than their column break earlier, so a paragraph can get a line more, and a
-  document a page. Right-aligned and centred text moves to the left, and `:auto` columns, the
-  areas of links and the bounding boxes of figures get wider. In Courier nothing changes.
+- **Text in a font with kerning moves.** In left-aligned text too: the words after a word
+  with kerning stand further right, since the space after that word has its full width
+  again. It was narrower by the kerning that had been measured in the word and not drawn.
+- **Lines that were wider than their column** break earlier, so a paragraph can get a line
+  more, and a document a page.
+- **Right-aligned and centred text** starts further left, and `:auto` columns, the areas of
+  links and the bounding boxes of figures get wider. In Courier nothing changes.
 - **`Tincture.Font.Context.text_width/5` and `measure/4`** leave out kerning for a context
   from `from_pdf/1`. Code that measures text and then draws it needs no change: the width is
   now the one that is drawn.
