@@ -59,8 +59,8 @@ and paragraphs can be hyphenated
 0.5.9: large tables and text in embedded fonts take a fraction of the time, with the
 same output
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/lookup-and-table-time.md)).
-0.5.10: a long document is exported with less memory and in less time, with the same
-output
+0.5.10: a long document is exported in a third less time, and usually with less memory,
+with the same output
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md)).
 
 **Everything else, roughly in order**
@@ -578,22 +578,22 @@ dependency.
 
 Separately, `export/1` builds the entire document in memory. A streaming
 export would bound memory for large documents — a thousand-page statement run
-currently holds everything at once. Measured after 0.5.9, with pages of 400
-words in one embedded font, on one machine with OTP 28:
+currently holds everything at once. Measured at 0.5.10, with pages of 400
+words in one embedded font, on one machine with OTP 27:
 
-| | 100 pages | 1,000 pages | 10,000 pages |
-|---|---|---|---|
-| The document before export | 6.6 MB | 59 MB | 583 MB |
-| Peak that export adds | 27 MB | 107 MB | 1.4 GB |
-| Export | 0.10 s | 1.3 s | 18 s |
-| of it, garbage collection | 37% | 50% | 65% |
-| The file | 0.5 MB | 5.1 MB | 50 MB |
+| | 100 pages | 1,000 pages |
+|---|---|---|
+| Peak that export adds | 32 MB | 160 MB |
+| Export | 0.19 s | 2.12 s |
+| The file | 0.5 MB | 5.1 MB |
 
-In proportion to 1,000 pages, 10,000 would take 13 s and add 1.1 GB. The
-figures in its column are measured, in one run each, and are higher because the garbage
-collector goes through the whole document again and again. It is the document that
-takes the memory, about 59 KB a page against 5 KB in the file, so a streaming
-export has to let go of finished pages. It **waits for someone who needs it**.
+The peak depends on the document and the OTP version: on OTP 28, 1,000 pages added
+142 MB. An earlier measurement, on another machine with OTP 28, looked
+at the document itself: before export it took 6.6 MB at 100 pages, 59 MB at 1,000 and
+583 MB at 10,000. Exporting the 10,000 pages, in one run, took 18 s and added 1.4 GB,
+because the garbage collector goes through the whole document again and again. It is the
+document that takes the memory, about 59 KB a page against 5 KB in the file, so a
+streaming export has to let go of finished pages. It **waits for someone who needs it**.
 What was tried without it is in
 [the design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md),
 and an earlier measurement, of longer pages, in [9](#9-operability).

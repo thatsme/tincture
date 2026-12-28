@@ -54,8 +54,8 @@ byte, and those with text that is not valid UTF-8 were refused with the same mes
 
 ### Measured again for 0.5.10
 
-On another machine, an Intel Core i7-13700 with Windows 11, Elixir 1.19.5 and OTP 27,
-with other text: the changelog as of 0.5.8, 400 words to a page. Each export ran in a
+On another machine, an Intel Core i7-13700 with Windows 11, Elixir 1.19.5 and OTP 27.
+The pages hold the changelog as of 0.5.8, 400 words to a page. Each export ran in a
 fresh VM, straight after the document was drawn. Time and peak are from the same
 export, with a second process that read the memory of the VM without pause. Each figure
 is the middle one of three runs at 1,000 pages and of five at 100.

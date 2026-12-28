@@ -9,26 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.5.10] — 2026-12-28
 
-**Lighter, with the same output.** Exporting a long document adds less memory at its
-peak: 160 MB instead of 258 MB for 1,000 pages. It is faster too: 2.1 s instead of
-3.2 s. There is nothing to change when upgrading from 0.5.9: no function, option or
-result changes, and the exported files were the same, byte for byte
+**Long documents export a third faster.** Exporting 1,000 pages takes 2.12 s instead of
+3.15 s. The peak memory is usually lower too, by an amount that depends on the document
+and the OTP version: here, in the same exports, it is 160 MB instead of 258 MB. There is
+nothing to change when upgrading from 0.5.9: no function, option or result changes, and
+the exported files were the same, byte for byte
 ([design](https://github.com/thatsme/tincture/blob/main/docs/design/export-memory.md)).
 
-| Export | 0.5.9 | 0.5.10 |
-|---|---|---|
-| 1,000 pages: memory added at the peak | 258 MB | 160 MB |
-| 1,000 pages: time | 3.15 s | 2.12 s |
-| 100 pages: memory added at the peak | 51 MB | 32 MB |
-| 100 pages: time | 0.25 s | 0.19 s |
-
-Memory and time are from the same runs, on one machine: an Intel Core i7-13700 with
-Windows 11, Elixir 1.19.5 and OTP 27. Each figure is the middle one of three runs at
-1,000 pages and of five at 100. The pages hold 400 words of prose in one embedded font.
-
-How much memory is saved depends on when the VM collects garbage. From 250 to 1,500
-pages, on OTP 27 and 28, it was between 8% and 45%. At 100 pages on OTP 28 the peak
-did not go down.
+Measured on an Intel Core i7-13700 with Windows 11, Elixir 1.19.5 and OTP 27, with pages
+of 400 words in one embedded font. The time and the memory of each version are from the
+same export, the one with the middle time of three.
 
 ### Fixed
 
